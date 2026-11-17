@@ -113,7 +113,7 @@ public final class SettingsPanelDemo implements Demo {
                 back ? () -> { } : null);
         b.panel = p;
         p.master(b.enabled, "Enable")
-                .footer("minuit 2.2.0")
+                .footer("minuit 2.2.1")
                 .railHeading("VIEW")
                 .tab("camera", Icon.CHIP, "Camera")
                 .group("Third person")
@@ -177,7 +177,7 @@ public final class SettingsPanelDemo implements Demo {
         Setting<Boolean> shadows = store.of(model, "shadows", false);
         model.begin();
         SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "World options", () -> { }, null);
-        p.footer("minuit 2.2.0")
+        p.footer("minuit 2.2.1")
                 .tab("world", Icon.CHIP, "World")
                 .section("terrain", "Terrain")
                 .toggle(caves, "Caves", "Carves caves under the surface")

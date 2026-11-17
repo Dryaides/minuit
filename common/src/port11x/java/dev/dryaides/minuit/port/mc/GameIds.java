@@ -17,7 +17,7 @@ public final class GameIds {
 
     /** Null when the text is no valid id. */
     public static ResourceLocation id(String text) {
-        return ResourceLocation.tryParse(text);
+        return ResourceLocation.tryParse(oldSkin(text));
     }
 
     /** {@code namespace:path}; tryParse, as the two-string constructor throws on a bad path. */
@@ -41,5 +41,20 @@ public final class GameIds {
     public static TagKey<Item> itemTag(String tag) {
         ResourceLocation parsed = id(tag);
         return parsed == null ? null : TagKey.create(Registry.ITEM_REGISTRY, parsed);
+    }
+
+    /**
+     * The 1.19.3+ default skin path ({@code textures/entity/player/wide|slim/<name>.png}) as this game has
+     * it: only steve (wide) and alex (slim) exist, at {@code textures/entity/}, so a wide skin draws as steve
+     * and a slim one as alex, as the old game picks a default skin. Other texts are returned unchanged.
+     */
+    private static String oldSkin(String text) {
+        String prefix = "minecraft:textures/entity/player/";
+        if (text == null || !text.startsWith(prefix)) {
+            return text;
+        }
+        String rest = text.substring(prefix.length());
+        boolean slim = rest.startsWith("slim/") || rest.equals("wide/alex.png");
+        return "minecraft:textures/entity/" + (slim ? "alex" : "steve") + ".png";
     }
 }

@@ -19,7 +19,7 @@ repositories {
 ```groovy
 dependencies {
     // ForgeGradle
-    implementation fg.deobf("dev.dryaides:minuit-forge-1.20.1:2.2.0")
+    implementation fg.deobf("dev.dryaides:minuit-forge-1.20.1:2.2.1")
 }
 ```
 

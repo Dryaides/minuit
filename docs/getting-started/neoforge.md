@@ -18,7 +18,7 @@ repositories {
 
 ```groovy
 dependencies {
-    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.2.0"
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.2.1"
 }
 ```
 

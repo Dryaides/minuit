@@ -23,6 +23,10 @@ public class ProgressComponent extends BaseComponent {
     private BarTrail trail;
     private int segments = 1;
     private int segmentGap = 2;
+    private float lockFrom;
+    private float lockTo;
+    private FillPattern lockPattern = FillPattern.HATCH;
+    private int lockInk;
 
     public ProgressComponent(Box box) {
         super(box);
@@ -116,6 +120,53 @@ public class ProgressComponent extends BaseComponent {
         return this.segments;
     }
 
+    /**
+     * Marks the part of the track from {@code from} to {@code to} (fractions of the bar, 0 to 1) as out of reach: it
+     * shows the empty track with {@link #lockedPattern} over it, and the value's fill stops at {@code from} when it
+     * would cross it. A measured bar, segmented or not, with no {@link #restColor}. {@code from >= to} clears it.
+     */
+    @Incubating
+    public ProgressComponent locked(float from, float to) {
+        this.lockFrom = Math.max(0F, Math.min(1F, from));
+        this.lockTo = Math.max(0F, Math.min(1F, to));
+        return this;
+    }
+
+    /** The pattern of the {@link #locked} range, {@link FillPattern#HATCH} by default. */
+    @Incubating
+    public ProgressComponent lockedPattern(FillPattern pattern) {
+        this.lockPattern = pattern == null ? FillPattern.NONE : pattern;
+        return this;
+    }
+
+    /** The pattern's ink; 0, the default, takes {@link FillPattern#ink}. */
+    @Incubating
+    public ProgressComponent lockedInk(int ink) {
+        this.lockInk = ink;
+        return this;
+    }
+
+    /** The value the fill shows: {@code value}, stopped at the {@link #locked} range when it would cross it. */
+    float reach(float value) {
+        return this.lockTo > this.lockFrom && value > this.lockFrom ? this.lockFrom : value;
+    }
+
+    /** The pattern over the locked part of a bar at bx, bw wide; {@code part} and {@code parts} place it among segments. */
+    private void lockedRange(Draw d, Palette p, int bx, int bw, int part, int parts) {
+        if (!(this.lockTo > this.lockFrom) || bw <= 2 || this.h <= 2) {
+            return;
+        }
+        float from = Math.max(0F, Math.min(1F, this.lockFrom * parts - part));
+        float to = Math.max(0F, Math.min(1F, this.lockTo * parts - part));
+        int inner = bw - 2;
+        int x0 = bx + 1 + Math.round(from * inner);
+        int x1 = bx + 1 + Math.round(to * inner);
+        if (x1 > x0) {
+            this.lockPattern.paintFace(d, bx + 1, this.y + 1, inner, this.h - 2, Math.max(0, Math.min(2, (this.h - 2) / 2)),
+                    x0, x1, this.x + 1, this.y + 1, this.lockInk != 0 ? this.lockInk : FillPattern.ink(p));
+        }
+    }
+
     /** The x and width of segment {@code index} in a bar from {@code x}, {@code w} wide: spare pixels go to the first segments. */
     static int[] segment(int x, int w, int count, int gap, int index) {
         int room = w - gap * (count - 1);
@@ -142,22 +193,25 @@ public class ProgressComponent extends BaseComponent {
         }
         if (this.fraction >= 0 && this.trail != null) {
             long now = clock().getAsLong();
-            float value = Math.min(1F, this.fraction);
+            float value = reach(Math.min(1F, this.fraction));
             this.trail.set(value, now, motion());
             theme.frame().bar(d, p, this.x, this.y, this.w, this.h, value, fill, this.trail.at(now, motion()),
                     BarTrail.shade(p, fill));
+            lockedRange(d, p, this.x, this.w, 0, 1);
             return;
         }
         if (this.fraction >= 0 && this.segments > 1 && this.w - this.segmentGap * (this.segments - 1) >= this.segments * 3) {
-            float value = Math.min(1F, this.fraction) * this.segments;
+            float value = reach(Math.min(1F, this.fraction)) * this.segments;
             for (int i = 0; i < this.segments; i++) {
                 int[] at = segment(this.x, this.w, this.segments, this.segmentGap, i);
                 theme.frame().bar(d, p, at[0], this.y, at[1], this.h, Math.max(0F, Math.min(1F, value - i)), fill);
+                lockedRange(d, p, at[0], at[1], i, this.segments);
             }
             return;
         }
         if (this.fraction >= 0) {
-            theme.frame().bar(d, p, this.x, this.y, this.w, this.h, this.fraction, fill);
+            theme.frame().bar(d, p, this.x, this.y, this.w, this.h, reach(this.fraction), fill);
+            lockedRange(d, p, this.x, this.w, 0, 1);
             return;
         }
         theme.frame().bar(d, p, this.x, this.y, this.w, this.h, 0F, fill);

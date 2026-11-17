@@ -21,9 +21,9 @@ Depend on the build for your game version:
 ```groovy
 dependencies {
     // 1.21.1 and older (Loom remaps the jar)
-    modImplementation "dev.dryaides:minuit-fabric-1.21.1:2.2.0"
+    modImplementation "dev.dryaides:minuit-fabric-1.21.1:2.2.1"
     // 26.x
-    implementation "dev.dryaides:minuit-fabric-26.1.2:2.2.0"
+    implementation "dev.dryaides:minuit-fabric-26.1.2:2.2.1"
 }
 ```
 

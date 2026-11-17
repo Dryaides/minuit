@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -81,7 +80,7 @@ public final class EntityDraw {
         return MADE.computeIfAbsent(type, id -> {
             Identifier parsed = GameIds.id(id);
             EntityType<?> entityType = parsed == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).orElse(null);
-            Entity entity = entityType == null ? null : entityType.create(level, EntitySpawnReason.LOAD);
+            Entity entity = entityType == null ? null : GameScreens.previewEntity(entityType, level);
             if (entity != null) {
                 entity.setId(nextId--);
             }

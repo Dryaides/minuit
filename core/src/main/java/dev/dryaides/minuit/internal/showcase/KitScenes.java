@@ -315,7 +315,7 @@ public final class KitScenes {
         Setting<Boolean> shadows = setting(m, "shadows", false);
         m.begin();
         return new SettingsPanel(t, McScenes.words, PAD, PAD, m, "World options", () -> { }, null)
-                .footer("minuit 2.2.0")
+                .footer("minuit 2.2.1")
                 .tab("world", Icon.CHIP, "World")
                 .section("terrain", "Terrain")
                 .toggle(caves, "Caves", "Carves caves under the surface")

@@ -308,7 +308,7 @@ public final class Shapes {
         return (squareSides & SQUARE_RIGHT) != 0 ? 0 : inset;
     }
 
-    private static int rowInset(int r, int h, int row) {
+    static int rowInset(int r, int h, int row) {
         if (row < r) {
             return cornerInset(r, row);
         }

@@ -63,4 +63,9 @@ public final class GameScreens {
     public static AdvancementType advancementType(DisplayInfo display) {
         return display.type();
     }
+
+    /** An entity for a preview, never added to the level; from 26.2 a monster in a peaceful world needs its checks skipped. */
+    public static net.minecraft.world.entity.Entity previewEntity(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.Level level) {
+        return type.create(level, new net.minecraft.world.entity.EntitySpawnRequest(net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+    }
 }

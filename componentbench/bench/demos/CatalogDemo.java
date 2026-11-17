@@ -239,9 +239,10 @@ public final class CatalogDemo implements Demo {
         StackComponent sheetBody(World w) {
             int width = SHEET_W - 20;
             StackComponent stack = new StackComponent(new Box("sheet_body", 0, 0, width, 0)).gap(4);
-            // Rich text turns the URL into a short link; the line count is measured so the box is as tall as the text.
-            String about = w.about + " https://example.org/worlds/" + w.id;
-            int lines = RichText.parse(about).wrap(TextMeasure.draw(), width).size();
+            // Rich text turns the URL into a short link. The line break puts it on its own line: the last-line rule
+            // works per paragraph, so it takes no word from the sentence above.
+            String about = w.about + "\nhttps://example.org/worlds/" + w.id;
+            int lines = RichText.parse(w.about).wrap(TextMeasure.draw(), width).size() + 1;
             stack.add(new RichTextComponent(new Box("about", 0, 0, 0, lines * 10), about).lines(lines)
                     .color(s.palette().textSoft()));
             DescriptionListComponent facts = new DescriptionListComponent(new Box("facts", 0, 0, width, 0))

@@ -32,7 +32,7 @@ public final class DemoScreen extends MinuitScreen {
 
     @Override
     protected PanelComponent build(int screenWidth, int screenHeight) {
-        return new ShowcasePanel(words(), Themes.byId(this.ownThemeId), screenWidth, screenHeight, this.place, next -> {
+        return ShowcasePanel.page(words(), Themes.byId(this.ownThemeId), screenWidth, screenHeight, this.place, next -> {
             this.place = next;
             rebuildPanel();
         }, this::onClose);
