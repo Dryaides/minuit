@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
  * A closed button with an arrow; a click lays its list over the panel through {@link PanelComponent#overlay}.
@@ -62,6 +63,9 @@ public final class DropdownComponent extends BaseComponent {
     private List<String> choices = List.of();
     private int selected = -1;
     private IntConsumer onSelect;
+    private IconArt[] icons = new IconArt[0];
+    private int iconSize = 16;
+    private IntSupplier marked;
 
     /**
      * @param show the panel's overlay setter: the list to open it, null to close it; null for none, and the
@@ -73,6 +77,39 @@ public final class DropdownComponent extends BaseComponent {
         this.listX = listX;
         this.listW = listW;
         this.show = show != null ? show : open -> this.openList = open;
+    }
+
+    @Incubating
+    public DropdownComponent label(String label) {
+        this.label = label;
+        return this;
+    }
+
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
+    @Incubating
+    public DropdownComponent primary(boolean primary) {
+        this.primary = primary;
+        return this;
+    }
+
+    @Incubating
+    public boolean primary() {
+        return this.primary;
+    }
+
+    @Incubating
+    public DropdownComponent lines(List<Line> lines) {
+        this.lines = lines;
+        return this;
+    }
+
+    @Incubating
+    public List<Line> lines() {
+        return this.lines;
     }
 
     /**
@@ -91,6 +128,16 @@ public final class DropdownComponent extends BaseComponent {
         dropdown.onSelect = onSelect;
         dropdown.fill(selected);
         return dropdown;
+    }
+
+    /**
+     * A 1 px line in the theme's accent under the name on line {@code index} of the open list, read on every
+     * frame; -1 for none. For the value an automatic choice resolves to, beside the one chosen.
+     */
+    @Incubating
+    public DropdownComponent marked(IntSupplier index) {
+        this.marked = index;
+        return this;
     }
 
     /** As {@link #of(Box, List, int, IntConsumer)} over values, each shown by {@code label}. */
@@ -118,6 +165,73 @@ public final class DropdownComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * An icon before the name of line {@code index} of {@link #lines} (the entry's index in a dropdown built by
+     * {@code of}): an item, a texture or a 16x16 glyph; null removes it. Once a line has one, every entry row grows to
+     * the tallest icon plus a pixel above and below, capped by {@link #iconSize}, and the names move right of the
+     * icon column. A list with no icon keeps its 12 px rows.
+     */
+    @Incubating
+    public DropdownComponent icon(int index, IconArt art) {
+        if (index < 0) {
+            return this;
+        }
+        if (this.icons.length <= index) {
+            this.icons = java.util.Arrays.copyOf(this.icons, index + 1);
+        }
+        this.icons[index] = art;
+        return this;
+    }
+
+    /** The icon column's cap in GUI px (default 16); taller art shrinks to it on whole screen pixels. */
+    @Incubating
+    public DropdownComponent iconSize(int size) {
+        this.iconSize = Math.max(1, size);
+        return this;
+    }
+
+    private IconArt iconOf(int line) {
+        return line < this.icons.length ? this.icons[line] : null;
+    }
+
+    /** The icon column's width: the tallest icon capped by {@link #iconSize}, 0 with no icon. */
+    private int iconColumn() {
+        int tallest = 0;
+        for (int i = 0; i < this.icons.length && i < this.lines.size(); i++) {
+            if (this.icons[i] != null && this.lines.get(i) instanceof Entry) {
+                tallest = Math.max(tallest, Math.max(this.icons[i].width(), this.icons[i].height()));
+            }
+        }
+        return Math.min(this.iconSize, tallest);
+    }
+
+    /** An entry row's height: {@link #LINE}, or the icon column plus a pixel above and below. */
+    private int entryHeight() {
+        int column = iconColumn();
+        return column == 0 ? LINE : Math.max(LINE, column + 2);
+    }
+
+    /** This dropdown's open list height in the vanilla family, icon rows included. */
+    @Incubating
+    public int popupHeight() {
+        return popupHeight(FrameStyles.VANILLA);
+    }
+
+    /** This dropdown's open list height in {@code frame}, icon rows included: the room to reserve for it. */
+    @Incubating
+    public int popupHeight(FrameStyle frame) {
+        int entry = entryHeight();
+        if (entry == LINE) {
+            return listHeight(frame, this.lines);
+        }
+        Insets in = PopupList.inset(frame);
+        int h = in.top() + in.bottom();
+        for (Line line : this.lines) {
+            h += line instanceof Header ? HEADER : entry;
+        }
+        return h;
+    }
+
     /** Opens the list through a panel's overlay instead of the layer: {@link SettingsPanel} keeps its own. */
     DropdownComponent hostedBy(Consumer<BaseComponent> show) {
         this.show = show;
@@ -141,12 +255,18 @@ public final class DropdownComponent extends BaseComponent {
         this.lines = entries;
     }
 
-    /** The list's height for these lines, frame included, in the vanilla family. */
+    /**
+     * The list's height for these lines, frame included, in the vanilla family, with {@link #LINE} rows: a dropdown
+     * with icons can be taller, see {@link #popupHeight()}.
+     */
     public static int listHeight(List<Line> lines) {
         return listHeight(FrameStyles.VANILLA, lines);
     }
 
-    /** The list's height for these lines in {@code frame}: the rows keep {@link PopupList#inset} on every side. */
+    /**
+     * The list's height for these lines in {@code frame}: the rows keep {@link PopupList#inset} on every side. Rows
+     * are {@link #LINE} high; with icons use {@link #popupHeight(FrameStyle)}.
+     */
     public static int listHeight(FrameStyle frame, List<Line> lines) {
         Insets in = PopupList.inset(frame);
         int h = in.top() + in.bottom();
@@ -269,7 +389,7 @@ public final class DropdownComponent extends BaseComponent {
 
         Popup() {
             super(DropdownComponent.this.listX, DropdownComponent.this.y + DropdownComponent.this.h + 1, DropdownComponent.this.listW,
-                    listHeight(DropdownComponent.this.lines));
+                    DropdownComponent.this.popupHeight(FrameStyles.VANILLA));
         }
 
         /** Under the dropdown, above it when the area holds more there, and kept inside the area. */
@@ -277,7 +397,7 @@ public final class DropdownComponent extends BaseComponent {
         protected void placeOverlay(Theme theme, Box area) {
             DropdownComponent o = DropdownComponent.this;
             Insets bleed = FrameStyle.bleedOf(theme.frame());
-            this.h = listHeight(theme.frame(), o.lines);
+            this.h = o.popupHeight(theme.frame());
             // clear of the band a family draws under and over the dropdown's box
             int below = o.y + o.h + 1 + bleed.bottom();
             int above = o.y - 1 - bleed.top() - this.h;
@@ -295,30 +415,45 @@ public final class DropdownComponent extends BaseComponent {
             this.tooltip = null;
             theme.frame().popup(d, p, this.x, this.y, this.w, this.h);
             int y = this.y + this.in.top();
-            for (Line line : DropdownComponent.this.lines) {
+            int rh = DropdownComponent.this.entryHeight();
+            int column = DropdownComponent.this.iconColumn();
+            List<Line> all = DropdownComponent.this.lines;
+            for (int index = 0; index < all.size(); index++) {
+                Line line = all.get(index);
                 if (line instanceof Header header) {
                     d.textIn(header.text(), new Box("", this.x + 8, y + 1, this.w - 12, HEADER - 1), p.textSoft());
                     y += HEADER;
                     continue;
                 }
                 Entry entry = (Entry) line;
-                boolean over = mx >= this.x && mx < this.x + this.w && my >= y && my < y + LINE;
+                boolean over = mx >= this.x && mx < this.x + this.w && my >= y && my < y + rh;
                 boolean clickable = clickable(entry);
                 if (over && clickable) {
-                    theme.frame().row(d, p, this.x + in.left(), y, this.w - in.left() - in.right(), LINE, p.raisedHover());
+                    theme.frame().row(d, p, this.x + in.left(), y, this.w - in.left() - in.right(), rh, p.raisedHover());
                     this.tooltip = entry.tooltip().isEmpty() ? null : entry.tooltip();
                 } else if (over && !entry.tooltip().isEmpty()) {
                     this.tooltip = entry.tooltip();
                 }
-                drawEntry(d, theme, p, entry, y, over && clickable);
-                if (DropdownComponent.this.lines.indexOf(line) == this.keyed) {
-                    theme.frame().plate(d, p, this.x + in.left() - 1, y - 1, this.w - in.left() - in.right() + 2, LINE + 2, 0, p.text());
+                drawEntry(d, theme, p, entry, y, rh, column, DropdownComponent.this.iconOf(index), over && clickable);
+                IntSupplier mark = DropdownComponent.this.marked;
+                if (mark != null && mark.getAsInt() == index) {
+                    // under the name's 8 px cell, as drawEntry places it; the same line a segment's mark draws
+                    int nameX = this.x + 20 + (column > 0 ? column + 3 : 0);
+                    int under = y + (rh - LINE) / 2 + 1 + (LINE - 10) / 2 + 8;
+                    int nameW = Math.min(d.width(entry.name()), this.x + 112 - nameX - 4);
+                    d.fill(nameX, under, nameX + Math.max(0, nameW), under + 1, p.accent());
                 }
-                y += LINE;
+                if (DropdownComponent.this.lines.indexOf(line) == this.keyed) {
+                    theme.frame().plate(d, p, this.x + in.left() - 1, y - 1, this.w - in.left() - in.right() + 2, rh + 2, 0, p.text());
+                }
+                y += rh;
             }
         }
 
-        private void drawEntry(Draw d, Theme theme, Palette p, Entry entry, int y, boolean lit) {
+        private void drawEntry(Draw d, Theme theme, Palette p, Entry entry, int top, int rh, int column, IconArt art,
+                               boolean lit) {
+            // Text and marks keep their 12 px row, centred down a taller row.
+            int y = top + (rh - LINE) / 2;
             boolean faint = entry.state() == State.DISABLED;
             // the lit row sits on raisedHover, so its ink is the button ink, not the surface text
             int litInk = Shapes.textFor(p, p.raisedText(), p.raisedHover());
@@ -340,6 +475,10 @@ public final class DropdownComponent extends BaseComponent {
                 }
             }
             int nameX = this.x + 20;
+            if (column > 0) {
+                ItemArt.inRow(d, p, art, nameX, top, rh, column, text, !faint);
+                nameX += column + 3;
+            }
             int detailX = this.x + 112;
             int sizeRight = this.x + this.w - 92;
             d.textIn(entry.name(), new Box("", nameX, y + 1, detailX - nameX - 4, LINE - 2), text);
@@ -376,8 +515,9 @@ public final class DropdownComponent extends BaseComponent {
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
             int y = this.y + this.in.top();
+            int rh = DropdownComponent.this.entryHeight();
             for (Line line : DropdownComponent.this.lines) {
-                int h = line instanceof Header ? HEADER : LINE;
+                int h = line instanceof Header ? HEADER : rh;
                 if (line instanceof Entry entry && my >= y && my < y + h) {
                     pick(entry);
                     return true;

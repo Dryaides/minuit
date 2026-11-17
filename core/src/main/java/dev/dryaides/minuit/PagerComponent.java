@@ -3,6 +3,7 @@ package dev.dryaides.minuit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 /**
@@ -18,6 +19,7 @@ public class PagerComponent extends BaseComponent {
     private final IntConsumer show;
     private final ButtonComponent prev;
     private final ButtonComponent next;
+    private IntFunction<String> label;
 
     /** @param page the page shown, from 0; @param pages how many; @param show asked to show page n, any n */
     public PagerComponent(Box box, IntSupplier page, IntSupplier pages, IntConsumer show) {
@@ -27,6 +29,21 @@ public class PagerComponent extends BaseComponent {
         this.show = show;
         this.prev = new ButtonComponent(new Box("prev", 0, 0, 0, 0), "", () -> turn(-1)).icon(Icon.PREV);
         this.next = new ButtonComponent(new Box("next", 0, 0, 0, 0), "", () -> turn(1)).icon(Icon.NEXT);
+    }
+
+    /**
+     * The words between the buttons for page n (from 0), in place of "n/m": "Step 2/4: Arm the guard". Cut with dots
+     * when longer than the room, shown whole as the tip. Null gives back "n/m".
+     */
+    @Incubating
+    public PagerComponent label(IntFunction<String> label) {
+        this.label = label;
+        return this;
+    }
+
+    private String labelText() {
+        String own = this.label == null ? null : this.label.apply(this.page.getAsInt());
+        return own != null ? own : (this.page.getAsInt() + 1) + "/" + this.pages.getAsInt();
     }
 
     private boolean shown() {
@@ -58,8 +75,11 @@ public class PagerComponent extends BaseComponent {
         place();
         this.prev.draw(d, theme, mx, my, this.delta);
         this.next.draw(d, theme, mx, my, this.delta);
-        String label = (this.page.getAsInt() + 1) + "/" + this.pages.getAsInt();
-        d.centered(label, this.x + this.w / 2, RowLook.textY(this.y, this.h), theme.palette().textSoft());
+        String text = labelText();
+        if (this.label != null) {
+            text = d.ellipsize(text, Math.max(0, this.w - 2 * this.h - 8));
+        }
+        d.centered(text, this.x + this.w / 2, RowLook.textY(this.y, this.h), theme.palette().textSoft());
     }
 
     @Override

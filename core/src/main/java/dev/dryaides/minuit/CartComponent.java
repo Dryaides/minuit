@@ -208,8 +208,7 @@ public class CartComponent extends BaseComponent {
         list.x = x;
         list.y = y;
         list.w = w;
-        list.max = Math.max(ROW, h - footerH(theme));
-        list.h = list.max;
+        list.heightGiven(Math.max(ROW, h - footerH(theme)));
         list.active = active;
         checkout.x = x;
         checkout.w = w;

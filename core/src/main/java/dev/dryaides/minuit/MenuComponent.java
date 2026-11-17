@@ -84,6 +84,13 @@ public class MenuComponent extends BaseComponent {
         return this;
     }
 
+    /** The button's icon as any art: an item, a texture, a 16x16 glyph such as {@code Icon.LIST.glyph16()}. */
+    @Incubating
+    public MenuComponent icon(IconArt icon) {
+        this.button.icon(icon);
+        return this;
+    }
+
     /** Text on the button beside its icon; none by default. */
     public MenuComponent label(String label) {
         this.button.label = label;

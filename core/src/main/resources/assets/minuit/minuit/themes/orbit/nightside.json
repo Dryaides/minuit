@@ -1,0 +1,39 @@
+{
+  "order": 1,
+  "variants": {
+    "dark": {
+      "frame": "#FF3B463C",
+      "frameDark": "#F0000000",
+      "frameLight": "#FF6F7C69",
+      "trim": "#FF6CBF86",
+      "surface": "#E0070907",
+      "surfaceEdge": "#FF263027",
+      "section": "#10A8C8A8",
+      "well": "#A6000000",
+      "wellEdge": "#FF2A342B",
+      "text": "#FFCBC4B5",
+      "textSoft": "#FF9E978A",
+      "textFaint": "#FF7E786D",
+      "raised": "#E0141A15",
+      "raisedHover": "#E01E271F",
+      "raisedText": "#FFCBC4B5",
+      "primary": "#FF1E5631",
+      "primaryHover": "#FF276B3E",
+      "primaryText": "#FFE9E3D5",
+      "accent": "#FF6CC489",
+      "accentDeep": "#FF2A6440",
+      "good": "#FFA6D673",
+      "warn": "#FFE3A94C",
+      "bad": "#FFF0705F",
+      "destructive": "#FF6A2420",
+      "destructiveHover": "#FF82302A",
+      "destructiveText": "#FFF2E6DC",
+      "track": "#FF1C231D",
+      "disabled": "#A0121612",
+      "disabledText": "#FF6E7268",
+      "shadow": "#80000000",
+      "backdrop": "#FF020302",
+      "series": ["#FF6CC489", "#FFB867B0", "#FF4FA3B5", "#FFCBC4B5", "#FFE3A94C", "#FFF0705F"]
+    }
+  }
+}

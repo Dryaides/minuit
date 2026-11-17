@@ -1,8 +1,10 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.HostState;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * The settings grid's columns at the window sizes of the full-screen design's table (FT3): the space left beside the
@@ -59,5 +61,29 @@ class FullScreenTest {
         assertEquals(4F, ScreenBackground.coverScale(480, 270, 1920, 1080));
         assertEquals(5F, ScreenBackground.coverScale(400, 270, 1920, 1080));
         assertEquals(0.5F, ScreenBackground.coverScale(3840, 2160, 1920, 1080));
+    }
+
+    private static final class Bare extends FullScreenPanel {
+        Bare() {
+            super(FullScreen.Mode.FRAMED, Themes.MINIMALIST, (k, a) -> k, 960, 540);
+        }
+    }
+
+    /** No game host: the panel wears the client config's no-file defaults, face 80 % and dim 75 %; a host's values win. */
+    @Test
+    void aPanelWearsTheHostsLookOrTheConfigDefaults() {
+        HostState.FullScreenLook was = HostState.fullScreen();
+        try {
+            HostState.fullScreen(null);
+            Palette defaults = Themes.MINIMALIST.withFace(0.80F, 75).palette();
+            assertEquals(defaults, new Bare().theme().palette());
+
+            HostState.fullScreen(new HostState.FullScreenLook(40, 50, true, null));
+            Palette player = Themes.MINIMALIST.withFace(0.40F, 50).palette();
+            assertNotEquals(defaults, player);
+            assertEquals(player, new Bare().theme().palette());
+        } finally {
+            HostState.fullScreen(was);
+        }
     }
 }

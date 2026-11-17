@@ -27,9 +27,13 @@ public class HintBarComponent extends BaseComponent {
 
     /**
      * Adds a hint: {@code keys} in {@link InputLine} syntax ({@code "{Esc}"}, {@code "{mouse:left}"}), then the verb.
+     * A bare key with no braces ({@code "Esc"}, {@code "Ctrl+Z"}) reads as one key cap.
      * A non-null {@code run} also runs on a click on the hint and on its first key.
      */
     public HintBarComponent hint(String keys, String verb, Runnable run) {
+        if (keys != null && !keys.isBlank() && keys.indexOf('{') < 0) {
+            keys = "{" + keys.trim() + "}";
+        }
         InputLine line = InputLine.parse(keys).words(" " + verb);
         this.hints.add(new Hint(line, firstKey(keys), run));
         return this;

@@ -54,7 +54,7 @@
       "primary": "#FF568533",
       "primaryHover": "#FF62953C",
       "primaryText": "#FFFFFFFF",
-      "accent": "#FFA0CE7E",
+      "accent": "#FF92E654",
       "accentDeep": "#FF406625",
       "good": "#FF55FF55",
       "warn": "#FFFFAA00",
@@ -66,7 +66,7 @@
       "disabled": "#FF262626",
       "disabledText": "#FF6A6A6A",
       "shadow": "#66000000",
-      "mark": "#FF91BF6F"
+      "mark": "#FF84DC42"
     }
   }
 }

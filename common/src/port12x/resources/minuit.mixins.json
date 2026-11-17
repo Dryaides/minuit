@@ -7,11 +7,13 @@
   "mixins": [],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.AdvancementToastMixin",
     "client.ButtonLabelMixin",
     "client.ClientTextTooltipMixin",
     "client.GuiGraphicsAccessor",
     "client.GameRendererFovMixin",
     "client.GuiGraphicsMixin",
+    "client.GuiSubtitlesAccessor",
     "client.MinecraftMixin",
     "client.PackRepositoryMixin",
     "client.PanelTextMixin",

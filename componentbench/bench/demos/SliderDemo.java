@@ -38,5 +38,12 @@ public final class SliderDemo implements Demo {
         stage.state("notches crowded", 120, 44, s ->
                 s.add(new SliderComponent(new Box("v", 8, 8, 104, 28), 0, 100, 20, v -> { })
                         .step(10).notches(v -> v + " blocks")));
+        stage.state("decimal two keys right", 180, 36, s -> {
+            SliderComponent slider = s.add(SliderComponent.decimal(new Box("v", 8, 10, 164, 16), 0.0, 1.0, 0.05, 0.5,
+                    v -> { }, null));
+            s.focus(slider);
+            s.key(InputKey.RIGHT);
+            s.key(InputKey.RIGHT);
+        });
     }
 }

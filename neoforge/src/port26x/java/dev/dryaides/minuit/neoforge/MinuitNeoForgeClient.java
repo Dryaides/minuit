@@ -29,10 +29,14 @@ import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import dev.dryaides.minuit.client.ThemeKey;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 /**
  * Reads the player's theme choice before any screen asks for a theme, and the theme files on each
@@ -49,6 +53,8 @@ public final class MinuitNeoForgeClient {
         WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLLoader.getCurrent().isProduction());
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(ThemeKey.KEY));
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ThemeKey.tick());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
         modBus.addListener(RegisterClientTooltipComponentFactoriesEvent.class,
@@ -61,6 +67,8 @@ public final class MinuitNeoForgeClient {
                 Identifier.fromNamespaceAndPath("minuit", "hud"), HudFeed::render));
         modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> event.register(WirePayload.HELLO,
                 (payload, context) -> context.reply(new WirePayload(WirePayload.HELLO, Handshakes.clientHello()))));
+        NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> BubbleLayer.surfaces(
+                event.getPoseStack(), event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState));
         ClientForms.connect((channel, bytes) -> ClientPacketDistributor.sendToServer(WirePayload.of(channel, bytes)), FormScreen.HOST);
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Minecraft.getInstance().execute(ClientForms::left));

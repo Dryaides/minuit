@@ -61,6 +61,21 @@ public final class TipDelay {
      * and the GUI scale stay the same, so a steady tip draws without building anything.
      */
     public void draw(Draw d, Theme theme, Tip shown, int mx, int my, Box area) {
+        draw(d, theme, shown, mx, my, area, null);
+    }
+
+    /** As {@link #draw(Draw, Theme, Tip, int, int, Box)}, the popup kept off {@code avoid} when it is given. */
+    @Incubating
+    public void draw(Draw d, Theme theme, Tip shown, int mx, int my, Box area, Box avoid) {
+        draw(d, theme, shown, mx, my, area, avoid, null);
+    }
+
+    /**
+     * As {@link #draw(Draw, Theme, Tip, int, int, Box, Box)}; when the popup can sit neither under nor above {@code avoid}, it goes
+     * inside {@code room} if it fits there, else under {@code avoid}.
+     */
+    @Incubating
+    public void draw(Draw d, Theme theme, Tip shown, int mx, int my, Box area, Box avoid, Box room) {
         if (HostState.itemTips() == ItemTips.VANILLA) {
             theme = null;
         }
@@ -68,6 +83,9 @@ public final class TipDelay {
         if (shown == null ? this.tip != null : !shown.equals(this.tip)) {
             this.tip = shown;
             this.since = now;
+            if (this.layout != null) {
+                this.layout.replayShine();
+            }
         }
         if (shown == null || shown.isEmpty()) {
             return;
@@ -76,6 +94,8 @@ public final class TipDelay {
             Redraw.ask();
             return;
         }
+        HeldKeys keys = shown.hasHeld() ? BaseComponent.heldKeys() : null;
+        shown = shown.form(keys != null && keys.shift());
         if ((shown.hasGameContent() || theme == null && !plainLines(shown)) && d.tip(shown, mx, my, theme, area)) {
             return;
         }
@@ -87,15 +107,17 @@ public final class TipDelay {
         }
         // An item's lines change under the same stack (damage, count, data), which Tip.equals cannot see.
         if (this.layout == null || shown.hasGameContent() || !this.layout.matches(shown, theme, d.pixelScale())) {
+            TipLayout old = this.layout;
             this.layout = TipLayout.of(d, shown, theme);
+            this.layout.keepShine(old);
         }
         if (this.layout.isEmpty()) {
             return;
         }
-        int w = this.layout.w + 2 * PAD;
-        int h = this.layout.h + 2 * PAD;
+        int w = this.layout.w + 2 * PAD + this.layout.markReach();
+        int h = this.layout.h + 2 * PAD + this.layout.markReach();
         int[] at = place(mx, my, w, h, area, (int) (Platform.screens().guiWidth() / d.atScale()),
-                (int) (Platform.screens().guiHeight() / d.atScale()));
+                (int) (Platform.screens().guiHeight() / d.atScale()), avoid, room);
         this.layout.draw(d, at[0], at[1]);
     }
 
@@ -109,7 +131,7 @@ public final class TipDelay {
         }
         this.plainOf = tip;
         this.plain = null;
-        if (tip.icon() != null || tip.title() != null || tip.badge() != null) {
+        if (tip.icon() != null || tip.title() != null || tip.badge() != null || tip.subtitle() != null) {
             return false;
         }
         List<String> kept = new ArrayList<>();
@@ -131,6 +153,19 @@ public final class TipDelay {
      * {@code area}'s when given, else the screen's; a size of 0 (no screen known) never clamps.
      */
     static int[] place(int mx, int my, int w, int h, Box area, int screenW, int screenH) {
+        return place(mx, my, w, h, area, screenW, screenH, null);
+    }
+
+    /** As the pointer rule, but the popup sits 2 px under {@code avoid}, as the game puts an item's tip below the pointer; 2 px above it when it would cross the bottom. */
+    static int[] place(int mx, int my, int w, int h, Box area, int screenW, int screenH, Box avoid) {
+        return place(mx, my, w, h, area, screenW, screenH, avoid, null);
+    }
+
+    /**
+     * As the avoid rule, but when the popup can sit neither under nor above {@code avoid} and fits in {@code room}, it sits in
+     * {@code room} at the height of {@code avoid}'s top, pulled up when that would cross {@code room}'s bottom.
+     */
+    static int[] place(int mx, int my, int w, int h, Box area, int screenW, int screenH, Box avoid, Box room) {
         int left = 0;
         int top = 0;
         int right = screenW;
@@ -150,6 +185,20 @@ public final class TipDelay {
             y = bottom - 2 - h;
         }
         y = Math.max(top + 2, y);
+        if (avoid != null) {
+            int above = avoid.y() - 2 - h;
+            int under = avoid.bottom() + 2;
+            if (bottom <= 0 || under + h <= bottom - 2) {
+                y = under;
+            } else if (above >= top + 2) {
+                y = above;
+            } else if (room != null && w <= room.w() && h <= room.h()) {
+                x = room.x();
+                y = Math.min(Math.max(avoid.y(), room.y()), room.bottom() - h);
+            } else {
+                y = under;
+            }
+        }
         return new int[] {x, y};
     }
 }

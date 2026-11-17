@@ -44,6 +44,17 @@ public class CheckboxComponent extends BaseComponent {
         this.onChange = onChange;
     }
 
+    @Incubating
+    public CheckboxComponent label(String label) {
+        this.label = label;
+        return this;
+    }
+
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
     /** The state now. */
     public State state() {
         return state;

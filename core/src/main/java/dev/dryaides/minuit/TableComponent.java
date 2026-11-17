@@ -152,6 +152,11 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
     private final RowLook.HoverFade hover = new RowLook.HoverFade();
     private boolean itemTooltips = true;
     private int lastClickRow = -1;
+    private ListComponent.RowWidgets<T> rowWidgets;
+    /** Each view row's widgets, with where each sits from the first row's top left, as built. */
+    private final List<List<BaseComponent>> widgets = new ArrayList<>();
+    private final List<List<int[]>> widgetOffsets = new ArrayList<>();
+    private int widgetsBuiltWidth = -1;
     private long lastClickAt;
 
     /** @param rowHeight the height of a row in pixels; the header starts at the same height, at least 14 */
@@ -198,6 +203,89 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
     public TableComponent<T> emptyText(String text) {
         emptyText = text;
         return this;
+    }
+
+    /**
+     * Gives every row the widgets {@code build} makes (a button, a badge), placed inside the row's box as it is with
+     * the table scrolled to the top, in the order shown: they follow the sort. They are built again whenever the
+     * rows or the sort change, and when the body's width changes. They take the clicks, the keyboard and Tab before
+     * the row does, as in {@link ListComponent#rowWidgets}.
+     */
+    @Incubating
+    public TableComponent<T> rowWidgets(ListComponent.RowWidgets<T> build) {
+        rowWidgets = build;
+        buildWidgets();
+        return this;
+    }
+
+    /** The widgets of the row at {@code index} of {@link #view()}, in screen coordinates as drawn now. */
+    @Incubating
+    public List<BaseComponent> widgetsOf(int index) {
+        ensureWidgets();
+        if (index < 0 || index >= widgets.size()) {
+            return List.of();
+        }
+        placeWidgets(index);
+        return List.copyOf(widgets.get(index));
+    }
+
+    private void buildWidgets() {
+        widgets.clear();
+        widgetOffsets.clear();
+        widgetsBuiltWidth = contentWidth();
+        if (rowWidgets == null) {
+            return;
+        }
+        int width = widgetsBuiltWidth;
+        for (int i = 0; i < view.size(); i++) {
+            Box row = new Box("row", bodyX(), rowsTop() + i * rowHeight, width, rowHeight);
+            List<BaseComponent> made = new ArrayList<>(rowWidgets.build(view.get(i), i, row));
+            List<int[]> offsets = new ArrayList<>();
+            for (BaseComponent widget : made) {
+                offsets.add(new int[] {widget.x - bodyX(), widget.y - rowsTop()});
+            }
+            widgets.add(made);
+            widgetOffsets.add(offsets);
+        }
+    }
+
+    private void ensureWidgets() {
+        if (rowWidgets != null && widgetsBuiltWidth != contentWidth()) {
+            buildWidgets();
+        }
+    }
+
+    /** Puts a row's widgets where the table is and has scrolled to, as {@code shownScroll} eases. */
+    private void placeWidgets(int index) {
+        List<BaseComponent> row = widgets.get(index);
+        List<int[]> offsets = widgetOffsets.get(index);
+        int scroll = (int) Math.round(shownScroll);
+        for (int i = 0; i < row.size(); i++) {
+            row.get(i).x = bodyX() + offsets.get(i)[0];
+            row.get(i).y = rowsTop() + offsets.get(i)[1] - scroll;
+        }
+    }
+
+    private List<BaseComponent> allWidgets() {
+        ensureWidgets();
+        List<BaseComponent> all = new ArrayList<>();
+        for (int i = 0; i < widgets.size(); i++) {
+            placeWidgets(i);
+            all.addAll(widgets.get(i));
+        }
+        return all;
+    }
+
+    /** Scrolls the row holding {@code stop} into view; the panel calls it when the keyboard lands there. */
+    void revealStop(BaseComponent stop) {
+        for (int i = 0; i < widgets.size(); i++) {
+            for (BaseComponent widget : widgets.get(i)) {
+                if (widget == stop || widget.stops().contains(stop)) {
+                    revealIndex(i);
+                    return;
+                }
+            }
+        }
     }
 
     /** Called when the player changes the selection. */
@@ -294,6 +382,7 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
             view = sorted;
         }
         relocateSelection();
+        buildWidgets();
     }
 
     private void relocateSelection() {
@@ -539,6 +628,26 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
         return index >= 0 && index < view.size() ? index : -1;
     }
 
+    /** True when the point lies in the rows' view, where the row widgets show. */
+    boolean inRows(double mouseX, double mouseY) {
+        return isOver(mouseX, mouseY) && mouseY >= rowsTop() && mouseY < rowsTop() + rowsHeight()
+                && mouseX >= bodyX() && mouseX < bodyX() + bodyWidth();
+    }
+
+    /** False when {@code stop} is a widget of a row scrolled wholly out of the rows' view. */
+    boolean showsStop(BaseComponent stop) {
+        int offset = (int) Math.round(shownScroll);
+        for (int i = 0; i < widgets.size(); i++) {
+            for (BaseComponent widget : widgets.get(i)) {
+                if (widget == stop || widget.stops().contains(stop)) {
+                    int rowY = i * rowHeight - offset;
+                    return rowY + rowHeight > 0 && rowY < rowsHeight();
+                }
+            }
+        }
+        return true;
+    }
+
     /** The item under a point, or null. */
     public T rowAt(double mouseX, double mouseY) {
         int index = indexAt(mouseX, mouseY);
@@ -552,6 +661,14 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
         Palette p = theme.palette();
         frame = theme.frame();
         frame.well(d, p, x, y, w, h, focused && active);
+        ensureWidgets();
+        if (!focused) {
+            for (List<BaseComponent> row : widgets) {
+                for (BaseComponent widget : row) {
+                    widget.focused = false;
+                }
+            }
+        }
         int[] edges = columnEdges();
         drawRows(d, theme, edges, mouseX, mouseY, hovered);
         drawHeader(d, theme, edges, mouseX, mouseY, hovered);
@@ -600,6 +717,13 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
             if (!RowLook.textCut(rowY, rowHeight, top, height)) {
                 int ink = RowLook.ink(p, face, isSelected, active);
                 drawCells(d, theme, edges, view.get(row), row - first, rowY, isHovered, isSelected, ink);
+            }
+            boolean over = active && hovered && mouseX < barX();
+            if (row < widgets.size()) {
+                placeWidgets(row);
+                for (BaseComponent widget : widgets.get(row)) {
+                    widget.draw(d, theme, over ? mouseX : Integer.MIN_VALUE, over ? mouseY : Integer.MIN_VALUE, delta);
+                }
             }
         }
         d.endScissor();
@@ -758,7 +882,35 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
     }
 
     @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        BaseComponent widget = tipWidget(mx, my);
+        return widget != null ? widget.tooltipBox(mx, my, room) : null;
+    }
+
+    private BaseComponent tipWidget(double mx, double my) {
+        for (BaseComponent widget : widgetsOf(indexAt(mx, my))) {
+            if (widget.visible && widget.tooltipAt(mx, my) != null) {
+                return widget;
+            }
+        }
+        return null;
+    }
+
+    @Override
     public List<String> tooltipAt(double mouseX, double mouseY) {
+        BaseComponent widget = tipWidget(mouseX, mouseY);
+        if (widget != null) {
+            return widget.tooltipAt(mouseX, mouseY);
+        }
         List<String> own = super.tooltipAt(mouseX, mouseY);
         if (own != null && !own.isEmpty()) {
             return own;
@@ -819,6 +971,16 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
             deselect();
             return true;
         }
+        if (rowWidgets != null) {
+            for (BaseComponent widget : allWidgets()) {
+                widget.focused = focused && widget.visible && widget.active && widget.takesFocus() && widget.isOver(mouseX, mouseY);
+            }
+            for (BaseComponent widget : widgetsOf(row)) {
+                if (widget.visible && widget.mouseClicked(mouseX, mouseY, button)) {
+                    return true;
+                }
+            }
+        }
         long now = BaseComponent.clock().getAsLong();
         boolean twice = row == lastClickRow && now - lastClickAt <= DOUBLE_CLICK_MS;
         lastClickRow = twice ? -1 : row;
@@ -834,16 +996,25 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return bar.drag(mouseY);
+        if (bar.drag(mouseY)) {
+            return true;
+        }
+        for (BaseComponent widget : allWidgets()) {
+            if (widget.visible && widget.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (!bar.dragging()) {
-            return false;
-        }
+        boolean any = bar.dragging();
         bar.release();
-        return true;
+        for (BaseComponent widget : allWidgets()) {
+            any |= widget.mouseReleased(mouseX, mouseY, button);
+        }
+        return any;
     }
 
     @Override
@@ -859,6 +1030,52 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
     @Override
     protected boolean takesFocus() {
         return active;
+    }
+
+    @Override
+    public List<BaseComponent> stops() {
+        List<BaseComponent> stops = new ArrayList<>(super.stops());
+        for (BaseComponent widget : allWidgets()) {
+            if (widget.visible && widget.active) {
+                stops.addAll(widget.stops());
+            }
+        }
+        return stops;
+    }
+
+    @Override
+    protected void enter(boolean forward) {
+        allWidgets().forEach(widget -> widget.focused = false);
+    }
+
+    @Override
+    public boolean charTyped(int codepoint) {
+        for (BaseComponent widget : allWidgets()) {
+            if (widget.focused && widget.charTyped(codepoint)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        ensureWidgets();
+        for (int i = 0; i < widgets.size(); i++) {
+            placeWidgets(i);
+            for (BaseComponent widget : widgets.get(i)) {
+                widget.tick();
+            }
+        }
+    }
+
+    @Override
+    protected void panelClosed() {
+        for (List<BaseComponent> row : widgets) {
+            for (BaseComponent widget : row) {
+                widget.panelClosed();
+            }
+        }
     }
 
     @Override
@@ -901,6 +1118,11 @@ public class TableComponent<T> extends BaseComponent implements ItemSource, Dese
     public boolean keyPressed(InputKey key, boolean shift) {
         if (!active || view.isEmpty()) {
             return false;
+        }
+        for (BaseComponent widget : allWidgets()) {
+            if (widget.focused && widget.keyPressed(key, shift)) {
+                return true;
+            }
         }
         switch (key) {
             case UP:

@@ -47,6 +47,7 @@ public class SideRailComponent extends BaseComponent {
     private Style style = Style.OVERLAP;
     /** The family last drawn with: its lip and press travel set the tab geometry. */
     private FrameStyle frame;
+    private int iconSize;
 
     /** A rail against {@code edge} of {@code panel}; it grows downward as tabs are added. */
     public SideRailComponent(Box panel, Edge edge) {
@@ -152,12 +153,26 @@ public class SideRailComponent extends BaseComponent {
     /** One square side for every tab: {@link #SIZE}, or more when a mod's art needs room. */
     int side() {
         int side = SIZE;
+        if (this.iconSize > 0) {
+            return Math.max(SIZE, this.iconSize + 2 * ART_PAD);
+        }
         for (Tab tab : this.tabs) {
             if (tab.art != null) {
                 side = Math.max(side, Math.max(tab.art.width(), tab.art.height()) + 2 * ART_PAD);
             }
         }
         return side;
+    }
+
+    /**
+     * The icon's slot in GUI px: every tab becomes {@code iconSize + 4} square (16 at least), kit icons and a mod's art
+     * alike, and art taller than the slot shrinks to it on whole screen pixels. 0, the default, keeps 16 px tabs that
+     * grow only for a mod's own art, drawn at its size.
+     */
+    @Incubating
+    public SideRailComponent iconSize(int size) {
+        this.iconSize = Math.max(0, size);
+        return attach(this.panel);
     }
 
     private SideRailComponent add(Tab tab) {
@@ -357,7 +372,12 @@ public class SideRailComponent extends BaseComponent {
         /** {@code art} centred in the box, moved by dx, dy and cut to the box. */
         private void icon(Draw d, IconArt art, int ink, int x0, int y0, int x1, int y1, int dx, int dy) {
             d.scissor(x0, y0, x1, y1);
-            d.icon(art, x0 + (x1 - x0 - art.width()) / 2 + dx, y0 + (y1 - y0 - art.height()) / 2 + dy, ink);
+            int slot = SideRailComponent.this.iconSize;
+            if (slot > 0) {
+                ItemArt.fit(d, null, art, x0 + (x1 - x0 - slot) / 2 + dx, y0 + (y1 - y0 - slot) / 2 + dy, slot, ink, true);
+            } else {
+                d.icon(art, x0 + (x1 - x0 - art.width()) / 2 + dx, y0 + (y1 - y0 - art.height()) / 2 + dy, ink);
+            }
             d.endScissor();
         }
 

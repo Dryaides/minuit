@@ -34,9 +34,17 @@ class ClientConfigFileTest {
     void newShapeKeepsGlobalAndEachMod() {
         ThemeChoices read = ClientConfigFile.parse("""
                 {"global": {"family": "slate", "chroma": "teal", "variant": "dark"},
-                 "mods": {"goodboy": {"family": "leather", "chroma": "paper", "variant": "light"}, "broken": 4}}""").choices();
+                 "mods": {"goodboy": {"family": "bubbly", "chroma": "cream", "variant": "light"}, "broken": 4}}""").choices();
         assertEquals(TEAL_SLATE, read.global());
-        assertEquals(Map.of("goodboy", new ThemeChoice("leather", "paper", ThemeChoice.Variant.LIGHT)), read.mods());
+        assertEquals(Map.of("goodboy", new ThemeChoice("bubbly", "cream", ThemeChoice.Variant.LIGHT)), read.mods());
+    }
+
+    /** Leather and Paper are gone, a saved leather choice reads as Bubbly in Cream. */
+    @Test
+    void savedLeatherAndPaperReadAsBubblyCream() {
+        ThemeChoices read = ClientConfigFile.parse("""
+                {"mods": {"goodboy": {"family": "leather", "chroma": "paper", "variant": "light"}}}""").choices();
+        assertEquals(new ThemeChoice("bubbly", "cream", ThemeChoice.Variant.LIGHT), read.forMod("goodboy"));
     }
 
     /**
@@ -78,7 +86,7 @@ class ClientConfigFileTest {
     @Test
     void accentIsKeptPerModAndUnknownReadsAsNone() {
         ThemeChoices picked = new ThemeChoices(TEAL_SLATE.withAccent("violet"),
-                Map.of("goodboy", new ThemeChoice("leather", "paper", ThemeChoice.Variant.LIGHT, "rose")));
+                Map.of("goodboy", new ThemeChoice("bubbly", "cream", ThemeChoice.Variant.LIGHT, "rose")));
         ThemeChoices back = ClientConfigFile.parse(ClientConfigFile.write(
                 new ClientConfigFile.Settings(picked, false))).choices();
         assertEquals("violet", back.global().accent());

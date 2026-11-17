@@ -1,6 +1,7 @@
 package dev.dryaides.minuit;
 
 import dev.dryaides.minuit.internal.OfficialPalettes;
+import java.util.Arrays;
 
 /**
  * What the data widgets (donut, gauge, sparkline, heatmap, steps, timeline, kanban) draw the same way: the
@@ -94,12 +95,25 @@ final class DataLook {
 
     /**
      * Draws a square picture of cells, one a pixel, as horizontal runs: runs never overlap, so a translucent colour
-     * stays even and no seam can show between two rectangles of a curve. A cell of -1 is left out, and so is a
-     * colour with no alpha. Allocates nothing.
+     * stays even and no seam can show between two rectangles of a curve. A run equal to one in the row above extends
+     * it down, and all go out as one {@link Draw#fills} group. A cell of -1 is left out, and so is a colour with no
+     * alpha. A frame allocates nothing.
      */
     static void cells(Draw d, int left, int top, int side, int[] cells, int[] colours) {
+        int[][] s = CELL_SCRATCH.get();
+        if (s[1].length < side + 1) {
+            s[1] = new int[side + 1];
+            s[2] = new int[side + 1];
+        }
+        int[] rects = s[0];
+        int[] prev = s[1];
+        int[] cur = s[2];
+        int n = 0;
+        int prevN = 0;
         int at = 0;
         for (int row = 0; row < side; row++) {
+            int curN = 0;
+            int p = 0;
             int runColor = 0;
             int runFrom = 0;
             for (int col = 0; col <= side; col++) {
@@ -110,14 +124,45 @@ final class DataLook {
                 }
                 if (color != runColor) {
                     if (runColor >>> 24 != 0) {
-                        d.fill(left + runFrom, top + row, left + col, top + row + 1, runColor);
+                        int x0 = left + runFrom;
+                        int x1 = left + col;
+                        while (p < prevN && rects[prev[p] * 5] < x0) {
+                            p++;
+                        }
+                        int k = p < prevN ? prev[p] : -1;
+                        if (k >= 0 && rects[k * 5] == x0 && rects[k * 5 + 2] == x1 && rects[k * 5 + 4] == runColor) {
+                            rects[k * 5 + 3] = top + row + 1;
+                        } else {
+                            if ((n + 1) * 5 > rects.length) {
+                                rects = Arrays.copyOf(rects, rects.length * 2);
+                                s[0] = rects;
+                            }
+                            k = n++;
+                            rects[k * 5] = x0;
+                            rects[k * 5 + 1] = top + row;
+                            rects[k * 5 + 2] = x1;
+                            rects[k * 5 + 3] = top + row + 1;
+                            rects[k * 5 + 4] = runColor;
+                        }
+                        cur[curN++] = k;
                     }
                     runColor = color;
                     runFrom = col;
                 }
             }
+            int[] swap = prev;
+            prev = cur;
+            cur = swap;
+            prevN = curN;
+        }
+        if (n > 0) {
+            d.fills(rects, n);
         }
     }
+
+    /** This thread's buffers for {@link #cells}: the runs, x0, y0, x1, y1, argb each, and two rows of run indices. */
+    private static final ThreadLocal<int[][]> CELL_SCRATCH =
+            ThreadLocal.withInitial(() -> new int[][] {new int[5 * 256], new int[0], new int[0]});
 
     /** A one pixel outline, corners included once, so a translucent colour stays even. */
     static void outline(Draw d, int left, int top, int width, int height, int color) {

@@ -16,6 +16,7 @@ import dev.dryaides.minuit.SettingsModel;
 import dev.dryaides.minuit.SettingsPanel;
 import dev.dryaides.minuit.SwatchPickerComponent;
 import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.ToggleComponent;
 
 import java.util.HashMap;
 import java.util.List;
@@ -68,6 +69,8 @@ public final class SettingsPanelDemo implements Demo {
         @Override public boolean mouseDragged(double mx, double my, int b, double dx, double dy) { return panel.mouseDragged(mx, my, b, dx, dy); }
         @Override public boolean mouseScrolled(double mx, double my, double amount) { return panel.mouseScrolled(mx, my, amount); }
         @Override public List<String> tooltipAt(double mx, double my) { return panel.tooltipAt(mx, my); }
+        @Override public Box tooltipAvoids(double mx, double my) { return panel.tooltipAvoids(mx, my); }
+        @Override public Box tooltipRoom(double mx, double my) { return panel.tooltipRoom(mx, my); }
         @Override public void tick() { panel.tickAll(); }
     }
 
@@ -110,7 +113,7 @@ public final class SettingsPanelDemo implements Demo {
                 back ? () -> { } : null);
         b.panel = p;
         p.master(b.enabled, "Enable")
-                .footer("minuit 2.1.0")
+                .footer("minuit 2.2.0")
                 .railHeading("VIEW")
                 .tab("camera", Icon.CHIP, "Camera")
                 .group("Third person")
@@ -123,12 +126,15 @@ public final class SettingsPanelDemo implements Demo {
                 .enabledWhen(() -> reaction.get() != 0)
                 .tab("hands", Icon.WRENCH, "Hands")
                 .toggle(sounds, "Interface sounds", "A click on every button")
+                .details("Plays a short click when a button is pressed, a softer one on hover, and a low tick on every "
+                        + "toggle. Turn it off if the mod is used next to a streamer's microphone.")
                 .slider(volume, "Volume", "Applies to every sound the mod makes", 0, 100, 5, v -> v + " %")
                 .enabledWhen(sounds::get)
                 .keywords("loud", "quiet")
                 .color(b.outline, "Outline colour", "The ring around a punched block",
                         new int[]{0xFFFFFFFF, 0xFFF9801D, 0xFF3AB3DA, 0xFF80C71F})
                 .autoColor("Auto", "Follows the theme's accent")
+                .details("The ring is drawn one pixel wide around the block you punched and fades over half a second.")
                 .railHeading("CREATE")
                 .tab("faces", Icon.PALETTE, "Faces")
                 .text(nickname, "Nickname", "Shown over your head")
@@ -149,10 +155,187 @@ public final class SettingsPanelDemo implements Demo {
         return b;
     }
 
+    private enum Look { AUTO, LIGHT, DARK }
+
+    private enum Preset { POTATO, LOW, MEDIUM, HIGH, ULTRA }
+
+    /**
+     * A one-tab world page cut in four sections, with a status line and a choice whose "Auto" resolves to Dark;
+     * {@code after} sets the rail mode and the scroll.
+     */
+    private static SettingsPanel sections(Scene s, String sky, Consumer<SettingsPanel> after) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Boolean> caves = store.of(model, "caves", true);
+        Setting<Integer> height = store.of(model, "height", 256);
+        Setting<Look> look = store.of(model, "look", Look.AUTO);
+        Setting<Integer> stars = store.of(model, "stars", 0);
+        Setting<Integer> clouds = store.of(model, "clouds", 1);
+        Setting<Boolean> waves = store.of(model, "waves", true);
+        Setting<Integer> level = store.of(model, "level", 63);
+        Setting<Integer> distance = store.of(model, "distance", 12);
+        Setting<Boolean> shadows = store.of(model, "shadows", false);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "World options", () -> { }, null);
+        p.footer("minuit 2.2.0")
+                .tab("world", Icon.CHIP, "World")
+                .section("terrain", "Terrain")
+                .toggle(caves, "Caves", "Carves caves under the surface")
+                .slider(height, "Height", "The highest block", 128, 384, 16, null)
+                .section("sky", sky)
+                .choice(look, "Sky look", "Auto follows the time of day",
+                        l -> l.name().charAt(0) + l.name().substring(1).toLowerCase())
+                .marked(() -> Look.DARK.ordinal())
+                .dropdown(stars, "Stars", "How many stars show", List.of("Auto", "Few", "Many"))
+                .marked(() -> 2)
+                .steps(clouds, "Clouds", null, 0, 2, 1, i -> new String[]{"Off", "Fast", "Fancy"}[i])
+                .section("water", "Water")
+                .toggle(waves, "Waves", "Moves the surface of the sea")
+                .slider(level, "Sea level", null, 32, 96, 1, null)
+                .section("performance", "Performance")
+                .status("Chunks loaded", "Counted on the last frame", () -> "1,024 of 1,089")
+                .status("Generator", null, () -> "Ready")
+                .slider(distance, "View distance", "In chunks", 2, 32, 1, null)
+                .toggle(shadows, "Soft shadows", "Costs a few frames");
+        after.accept(p);
+        s.add(new Host(p));
+        return p;
+    }
+
+    /**
+     * A page of choices whose labels run long: a three-option choice forced to a dropdown with its third option
+     * marked, then a resolution choice forced to segments, whose labels get cut.
+     */
+    private static SettingsPanel choices(Scene s) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Integer> quality = store.of(model, "quality", 0);
+        Setting<Integer> preset = store.of(model, "preset", 0);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Capture", () -> { }, null);
+        p.tab("capture", Icon.CHIP, "Capture")
+                .choice(quality, "Quality", "Auto picks from the frame time", "Auto", "Fast", "Fancy")
+                .asDropdown()
+                .marked(() -> 2)
+                .choice(preset, "Size", "The picture saved", "Preset (512 x 512)", "Preset (1024 x 1024)",
+                        "Preset (2048 x 2048)", "Preset (4096 x 4096)")
+                .asSegments();
+        s.add(new Host(p));
+        return p;
+    }
+
+    /** A page of decimal sliders: a double in 0.05 steps with the default label, a float with its own format. */
+    private static void decimals(Scene s) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Double> gain = store.of(model, "gain", 0.35);
+        Setting<Float> speed = store.of(model, "speed", 1.25F);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Audio", () -> { }, null);
+        p.tab("audio", Icon.SPEAKER, "Audio")
+                .slider(gain, "Gain", "In steps of 0.05", 0.0, 1.0, 0.05, null)
+                .slider(speed, "Playback speed", "In quarter steps", 0.5F, 2F, 0.25F, v -> v + "x");
+        s.add(new Host(p));
+    }
+
+    /**
+     * A row whose description follows its value, one line, then one too long for two after a
+     * change and a tick: the row grows to two lines (DESCRIPTION_LINES) ending in "..." and the rows under it move down. {@code above} adds a choice slot over the list.
+     */
+    private static void growingText(Scene s, boolean above, int columns, boolean changed) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Boolean> fog = store.of(model, "fog", false);
+        Setting<Boolean> rain = store.of(model, "rain", true);
+        Setting<Boolean> snow = store.of(model, "snow", true);
+        Setting<Look> look = store.of(model, "look", Look.AUTO);
+        boolean[] grown = {false};
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
+        if (columns > 1) {
+            p.columns(columns, 0);
+        }
+        if (above) {
+            p.aboveRowsChoice(look, "Profile", l -> l.name().charAt(0) + l.name().substring(1).toLowerCase());
+        }
+        p.tab("world", Icon.CHIP, "World")
+                .toggle(fog, "Edge fog", "Hides the edge")
+                .descriptionFrom(() -> grown[0]
+                        ? "Hides the edge of the world behind a fog that thickens with distance, so the curve of the"
+                        + " horizon never shows a seam between the loaded chunks and the sky beyond them"
+                        : "Hides the edge")
+                .toggle(rain, "Rain", "Falls on the whole world")
+                .toggle(snow, "Snow", "Falls near the poles");
+        if (changed) {
+            // a write by the panel's own control does not rebuild the rows: only the tick sees the new text
+            grown[0] = true;
+            p.tick();
+        }
+        s.add(new Host(p));
+    }
+
+    /**
+     * Two columns under a five-cell preset slot: a seven-cell row kept on one line, a titled row across both columns
+     * with a live description. {@code hover} shows the preset slot's details.
+     */
+    private static SettingsPanel rowControls(Scene s, boolean hover) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Preset> preset = store.of(model, "preset", Preset.MEDIUM);
+        Setting<Integer> stars = store.of(model, "stars", 0);
+        Setting<Integer> relief = store.of(model, "relief", 3);
+        Setting<Boolean> fog = store.of(model, "fog", false);
+        Setting<Boolean> rain = store.of(model, "rain", true);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
+        p.columns(2, 0);
+        p.aboveRowsChoice(preset, "Preset", v -> v == Preset.POTATO ? "Potato" : v.name().charAt(0) + v.name().substring(1).toLowerCase())
+                .asSegments().oneLine().details("Sets every quality piece below at once");
+        p.tab("world", Icon.CHIP, "World")
+                .choice(stars, "Stars", null, "Auto", "0", "1", "2", "3", "4", "5").oneLine()
+                .toggle(fog, "Edge fog", "Hides the edge")
+                .choice(relief, "Far relief", "Shape of far terrain", "Auto", "Off", "1", "2", "3", "4", "5")
+                .spanColumns().descriptionFrom(() -> "Relief level " + relief.get() + ", read live")
+                .toggle(rain, "Rain", "Falls on the whole world");
+        s.add(new Host(p));
+        if (hover) {
+            s.move(0, 0);
+            for (int y = 20; y < 50; y += 2) {
+                for (int x = 20; x < 200; x += 8) {
+                    List<String> tip = p.tooltipAt(x, y);
+                    if (tip != null && tip.stream().anyMatch(l -> l.contains("quality piece"))) {
+                        s.move(x, y);
+                        return p;
+                    }
+                }
+            }
+        }
+        return p;
+    }
+
+    /** A preset slot greyed by enabledWhen above list rows that stay live. */
+    private static void greyedSlot(Scene s) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Preset> preset = store.of(model, "preset", Preset.MEDIUM);
+        Setting<Boolean> fog = store.of(model, "fog", false);
+        Setting<Boolean> rain = store.of(model, "rain", true);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
+        p.aboveRowsChoice(preset, "Preset", v -> v.name().charAt(0) + v.name().substring(1).toLowerCase())
+                .asSegments().oneLine().enabledWhen(() -> false);
+        p.tab("world", Icon.CHIP, "World")
+                .toggle(fog, "Edge fog", "Hides the edge")
+                .toggle(rain, "Rain", "Falls on the whole world");
+        p.tick();
+        s.add(new Host(p));
+    }
+
     @Override
     public void states(Stage stage) {
         int w = SettingsPanel.WIDTH;
         int h = SettingsPanel.HEIGHT;
+        stage.state("decimal rows double and float", w, h, s -> decimals(s));
         stage.state("camera tab: steps, segmented, cycler, dropdown greyed", w, h, s -> build(s, "camera", false));
         stage.state("hands tab: toggle, slider, colour with Auto", w, h, s -> build(s, "hands", false));
         stage.state("faces tab: text, keybind, custom, group, block, action", w, h, s -> build(s, "faces", false));
@@ -161,7 +344,89 @@ public final class SettingsPanelDemo implements Demo {
             b.hand.set(Hand.BOTH);
             b.outline.set(0xFF3AB3DA);
         }));
+        stage.state("row details: hover tooltip on the first row", w, h, s -> {
+            Built b = build(s, "hands", false);
+            s.move(0, 0);
+            for (int y = 20; y < h; y += 4) {
+                for (int x = 140; x < 260; x += 12) {
+                    if (b.panel.tooltipAt(x, y) != null) {
+                        s.move(x, y);
+                        return;
+                    }
+                }
+            }
+        });
+        stage.state("row details: hover tooltip on a lower row", w, h, s -> {
+            Built b = build(s, "hands", false);
+            s.move(0, 0);
+            for (int y = 100; y < h; y += 4) {
+                for (int x = 140; x < 260; x += 12) {
+                    if (b.panel.tooltipAt(x, y) != null) {
+                        s.move(x, y);
+                        return;
+                    }
+                }
+            }
+        });
         stage.state("master off: every row greyed", w, h, s -> build(s, "hands", false, b -> b.enabled.set(false)));
         stage.state("sub-page: back arrow, header buttons, no search", w, h, s -> build(s, "hands", true));
+        stage.state("sections: rail entry scrolled the list to Water", w, h,
+                s -> sections(s, "Sky", p -> p.railSections(true).scrollTo("water")));
+        stage.state("sections: rail light follows a wheel scroll down", w, h, s -> sections(s, "Sky", p -> {
+            p.railSections(true);
+            p.mouseScrolled(110, 120, -4);
+            p.tick();
+        }));
+        stage.state("sections: tab mode keeps headings and scrollTo", w, h,
+                s -> sections(s, "Sky", p -> p.scrollTo("performance")));
+        stage.state("status rows: read-only values under Performance", w, h,
+                s -> sections(s, "Sky", p -> p.railSections(true).scrollTo("performance")));
+        stage.state("wide rail: a long section name widens it", w, h,
+                s -> sections(s, "Sky and weather cycle", p -> p.railSections(true)));
+        stage.state("choice marker: Auto chosen and Dark marked", w, h,
+                s -> sections(s, "Sky", p -> p.railSections(true).scrollTo("sky")));
+        stage.state("choice marker: dropdown open on the marked line", w, h, s -> {
+            SettingsPanel p = choices(s);
+            // the first row's dropdown sits at the right of its line; the first click that opens a list stops
+            for (int x = w - 12; x > w / 2 && p.overlay() == null; x -= 6) {
+                for (int y = 30; y < 52 && p.overlay() == null; y += 4) {
+                    p.mouseClicked(x, y, 0);
+                }
+            }
+        });
+        stage.state("forced choices: dropdown for three options and cut segments", w, h, s -> choices(s));
+        stage.state("forced choices: a cut segment shows its whole label", w, h, s -> {
+            SettingsPanel p = choices(s);
+            // a segment knows it is cut once a frame has drawn it
+            s.move(0, 0);
+            for (int y = h - 20; y > 40; y -= 2) {
+                for (int x = 110; x < w - 10; x += 8) {
+                    List<String> tip = p.tooltipAt(x, y);
+                    if (tip != null && tip.contains("Preset (2048 x 2048)")) {
+                        s.move(x, y);
+                        return;
+                    }
+                }
+            }
+        });
+        stage.state("header slot: a switch stays above the scrolled rows", w, h,
+                s -> sections(s, "Sky", p -> p.aboveRows(14, box -> new ToggleComponent(box, "World generation on",
+                        true, on -> { })).scrollTo("water")));
+        stage.state("header slot: a choice row above the scrolled rows", w, h, s -> {
+            Look[] picked = {Look.AUTO};
+            sections(s, "Sky", p -> p.aboveRowsChoice(Setting.of("profile", Look.AUTO, () -> picked[0], v -> picked[0] = v),
+                    "Profile", l -> l.name().charAt(0) + l.name().substring(1).toLowerCase()).scrollTo("water"));
+        });
+        stage.state("live text: a row title and description from suppliers", w, h,
+                s -> sections(s, "Sky", p -> p.titleFrom(() -> "Soft shadows (needs restart)")
+                        .descriptionFrom(() -> "Changed by the mod after the page was built").scrollTo("performance")));
+        stage.state("live text: a description grows from one line to two", w, h, s -> growingText(s, false, 1, true));
+        stage.state("live text: a growing description under a choice slot", w, h, s -> growingText(s, true, 1, true));
+        stage.state("live text: a growing description under a choice slot in two columns", w, h,
+                s -> growingText(s, true, 2, true));
+        stage.state("live text: the one line description before the change", w, h, s -> growingText(s, true, 2, false));
+        stage.state("row controls: five-cell slot as segments and seven cells on one line and a spanning row with live text", w, h, s -> rowControls(s, false));
+        stage.state("row controls: details tooltip on the preset slot", w, h, s -> rowControls(s, true));
+        stage.state("row controls: a greyed preset slot over live rows", w, h, s -> greyedSlot(s));
     }
 }

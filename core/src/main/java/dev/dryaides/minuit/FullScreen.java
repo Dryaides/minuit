@@ -1,7 +1,7 @@
 package dev.dryaides.minuit;
 
-import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.internal.ClientConfigFile;
+import dev.dryaides.minuit.internal.HostState;
 
 import java.util.EnumSet;
 import java.util.Objects;
@@ -178,8 +178,9 @@ public final class FullScreen {
 
         /** This look against the player's current settings. */
         public Resolved resolve() {
-            return resolve(MinuitClient.faceOpacity(), MinuitClient.fullScreenDim(), MinuitClient.fullScreenBlur(),
-                    MinuitClient.background().id());
+            HostState.FullScreenLook player = HostState.fullScreen();
+            return resolve(player.faceOpacity(), player.dim(), player.blur(),
+                    ScreenBackground.byId(player.background()).id());
         }
 
         /**

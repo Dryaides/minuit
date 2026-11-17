@@ -156,7 +156,17 @@ public final class CommandPaletteComponent extends BaseComponent {
 
     private static final int ROW = 14;
     /** Art taller than an item is shrunk to 16 (by n/gs, crisp). */
-    private static final int ART_MAX = 16;
+    private int iconSize = 16;
+
+    /**
+     * The icon column's cap in GUI px (default 16): rows grow to fit art up to this size plus a pixel above and
+     * below, taller art shrinks to it on whole screen pixels. Set 9 for the old compact rows, 24 or 32 for large art.
+     */
+    @Incubating
+    public CommandPaletteComponent iconSize(int size) {
+        this.iconSize = Math.max(1, size);
+        return this;
+    }
     private static final int TITLE_H = 13;
     private static final int MARGIN = 4;
     private static final int LEFT = 3;
@@ -520,7 +530,7 @@ public final class CommandPaletteComponent extends BaseComponent {
         for (Entry entry : entries) {
             IconArt art = entry.command.iconArt;
             if (art != null) {
-                height = Math.max(height, Math.min(ART_MAX, art.height()) + 2);
+                height = Math.max(height, Math.min(this.iconSize, art.height()) + 2);
             }
         }
         return height;
@@ -880,7 +890,7 @@ public final class CommandPaletteComponent extends BaseComponent {
         IconArt art = command.art(t);
         if (art != null) {
             // Fitted to the row (crisp n/gs shrink), veiled when disabled: an item ignores the grey ink. No item tooltip.
-            int fitRoom = Math.min(ART_MAX, r.height - 2);
+            int fitRoom = Math.min(this.iconSize, r.height - 2);
             ItemArt.inRow(d, p, art, cx, ry, r.height, fitRoom, soft, command.enabled);
             cx += ItemArt.rowWidth(art, fitRoom) + GAP;
         }

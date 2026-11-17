@@ -7,8 +7,10 @@ import dev.dryaides.minuit.AtlasIcon;
 import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.FloatingParticlesComponent;
+import dev.dryaides.minuit.MotionStyle;
+import dev.dryaides.minuit.SlotComponent;
 
-/** Hearts rising over a panel after a burst. */
+/** Hearts rising over a panel after a burst; an ambient sparkle over a slot. */
 public final class FloatingParticlesDemo implements Demo {
 
     private static final int W = 160;
@@ -36,6 +38,26 @@ public final class FloatingParticlesDemo implements Demo {
                 HostState.reducedMotion(false);
             }
             s.paint((d, t) -> d.text(p.alive() == 0 ? "no particle" : "FAIL: " + p.alive(), 4, 4, t.palette().text()));
+        });
+        for (int ms : new int[] {400, 1100, 1900}) {
+            stage.state("ambient twinkle over a slot at " + ms + " ms", W, H, s -> {
+                SlotComponent slot = s.add(new SlotComponent(new Box("slot", 62, 32, 36, 36)));
+                s.add(FloatingParticlesComponent.over(slot).every(350).seed(11L));
+                s.waitMs(ms);
+                s.settle(0);
+            });
+        }
+        stage.state("ambient rise and fade", W, H, s -> {
+            s.add(hearts().every(250));
+            s.waitMs(1500);
+            s.settle(0);
+        });
+        stage.state("reduced motion steady mark", W, H, s -> {
+            SlotComponent slot = s.add(new SlotComponent(new Box("slot", 62, 32, 36, 36)));
+            FloatingParticlesComponent glint = s.add(FloatingParticlesComponent.over(slot).every(350).steadyWhenStill(true));
+            glint.motionStyle(MotionStyle.NONE);
+            s.waitMs(800);
+            s.paint((d, t) -> d.text(glint.alive() == 0 ? "steady mark" : "FAIL: " + glint.alive(), 4, 4, t.palette().text()));
         });
     }
 }

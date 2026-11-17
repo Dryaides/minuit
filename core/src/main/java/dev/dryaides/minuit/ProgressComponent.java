@@ -20,6 +20,9 @@ public class ProgressComponent extends BaseComponent {
      * value split in two, such as likes in {@code good} against dislikes in {@code bad}. 0 keeps the track.
      */
     public int restColor;
+    private BarTrail trail;
+    private int segments = 1;
+    private int segmentGap = 2;
 
     public ProgressComponent(Box box) {
         super(box);
@@ -29,6 +32,16 @@ public class ProgressComponent extends BaseComponent {
     @Incubating
     public ProgressComponent split(int restColor) {
         this.restColor = restColor;
+        return this;
+    }
+
+    /**
+     * Keeps the part just lost in a paler shade and drains it after a short delay, as a health bar after a hit; the
+     * player's motion setting "none" shows the new value at once. Only a measured bar with no {@link #restColor}.
+     */
+    @Incubating
+    public ProgressComponent lossTrail(boolean on) {
+        this.trail = on ? new BarTrail(Math.max(0F, Math.min(1F, this.fraction))) : null;
         return this;
     }
 
@@ -80,6 +93,38 @@ public class ProgressComponent extends BaseComponent {
         return this.restColor;
     }
 
+    /**
+     * Cuts a measured bar into {@code count} equal segments with {@code gap} pixels between them, each drawn as a
+     * bar of its own: a charge meter, the steps of a ritual. The value fills them left to right, the last reached
+     * one in part. 1 is the plain bar. A sliding block, {@link #split} and {@link #lossTrail} keep the plain bar.
+     */
+    @Incubating
+    public ProgressComponent segments(int count, int gap) {
+        this.segments = Math.max(1, count);
+        this.segmentGap = Math.max(0, gap);
+        return this;
+    }
+
+    /** As {@link #segments(int, int)} with a 2 pixel gap. */
+    @Incubating
+    public ProgressComponent segments(int count) {
+        return segments(count, 2);
+    }
+
+    @Incubating
+    public int segments() {
+        return this.segments;
+    }
+
+    /** The x and width of segment {@code index} in a bar from {@code x}, {@code w} wide: spare pixels go to the first segments. */
+    static int[] segment(int x, int w, int count, int gap, int index) {
+        int room = w - gap * (count - 1);
+        int base = room / count;
+        int spare = room - base * count;
+        int sx = x + index * (base + gap) + Math.min(index, spare);
+        return new int[] {sx, base + (index < spare ? 1 : 0)};
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
@@ -92,6 +137,22 @@ public class ProgressComponent extends BaseComponent {
                 d.scissor(this.x, this.y, cut, this.y + this.h);
                 theme.frame().bar(d, p, this.x, this.y, this.w, this.h, 1F, fill);
                 d.endScissor();
+            }
+            return;
+        }
+        if (this.fraction >= 0 && this.trail != null) {
+            long now = clock().getAsLong();
+            float value = Math.min(1F, this.fraction);
+            this.trail.set(value, now, motion());
+            theme.frame().bar(d, p, this.x, this.y, this.w, this.h, value, fill, this.trail.at(now, motion()),
+                    BarTrail.shade(p, fill));
+            return;
+        }
+        if (this.fraction >= 0 && this.segments > 1 && this.w - this.segmentGap * (this.segments - 1) >= this.segments * 3) {
+            float value = Math.min(1F, this.fraction) * this.segments;
+            for (int i = 0; i < this.segments; i++) {
+                int[] at = segment(this.x, this.w, this.segments, this.segmentGap, i);
+                theme.frame().bar(d, p, at[0], this.y, at[1], this.h, Math.max(0F, Math.min(1F, value - i)), fill);
             }
             return;
         }

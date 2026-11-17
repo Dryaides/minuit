@@ -4,11 +4,11 @@ package dev.dryaides.minuit;
  * The colours of a theme, by role. Widgets only ever ask for a role, so a mod changes its look by
  * changing this record and its {@link FrameStyle}, never a widget.
  *
- * @param frame        the outer frame: leather, slate
+ * @param frame        the outer frame: slate, bedrock
  * @param frameDark    its shadowed edge
  * @param frameLight   its lit edge, top left
  * @param trim         the detail on the frame: stitches, a shine line
- * @param surface      the panel's inside: paper, dark amethyst
+ * @param surface      the panel's inside: cream, dark amethyst
  * @param surfaceEdge  the line around the inside
  * @param section      a card on the surface
  * @param well         a sunken area: a field, a list, a meter

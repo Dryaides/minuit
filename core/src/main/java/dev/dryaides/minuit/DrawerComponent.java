@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /**
  * A sheet that slides in from an edge of its area, for more than a dialog should hold: filters, details, a
- * list of settings. It has a title, a wrapped message that scrolls when it does not fit, an optional child, up
+ * list of settings. It has a title, a wrapped message (rich text: a URL shows as a short link) that scrolls when it does not fit, an optional child, up
  * to three actions at the end, a close button, and a handle to drag it away.
  *
  * <pre>{@code
@@ -195,10 +195,7 @@ public class DrawerComponent extends BaseComponent {
     @Incubating
     public DrawerComponent push(BaseComponent sibling) {
         if (pushed != null) {
-            pushed.x = pushX;
-            pushed.y = pushY;
-            pushed.w = pushW;
-            pushed.h = pushH;
+            giveBack();
         }
         pushed = sibling;
         if (sibling != null) {
@@ -211,6 +208,23 @@ public class DrawerComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * Gives the sibling back its full size on the pushed axis only: across it the sibling may have moved or
+     * refit since the push (scrolled, new items), so the box read then is stale there.
+     */
+    private void giveBack() {
+        switch (side) {
+            case LEFT, RIGHT -> {
+                pushed.x = pushX;
+                pushed.widthGiven(pushW);
+            }
+            case TOP, BOTTOM -> {
+                pushed.y = pushY;
+                pushed.heightGiven(pushH);
+            }
+        }
+    }
+
     private void pushSibling() {
         if (pushed == null) {
             return;
@@ -221,15 +235,15 @@ public class DrawerComponent extends BaseComponent {
             case LEFT -> {
                 int cut = Math.max(0, x + room - pushX);
                 pushed.x = pushX + cut;
-                pushed.w = Math.max(0, pushW - cut);
+                pushed.widthGiven(Math.max(0, pushW - cut));
             }
-            case RIGHT -> pushed.w = Math.max(0, Math.min(pushW, x + w - room - pushX));
+            case RIGHT -> pushed.widthGiven(Math.max(0, Math.min(pushW, x + w - room - pushX)));
             case TOP -> {
                 int cut = Math.max(0, y + room - pushY);
                 pushed.y = pushY + cut;
-                pushed.h = Math.max(0, pushH - cut);
+                pushed.heightGiven(Math.max(0, pushH - cut));
             }
-            case BOTTOM -> pushed.h = Math.max(0, Math.min(pushH, y + h - room - pushY));
+            case BOTTOM -> pushed.heightGiven(Math.max(0, Math.min(pushH, y + h - room - pushY)));
         }
     }
 
@@ -466,7 +480,7 @@ public class DrawerComponent extends BaseComponent {
         int footerReserve = footer == null ? 0 : footerH + GAP;
         int room = Math.max(LINE, bottom - footerReserve - actionsH - flowTop);
 
-        List<String> lines = wrap(inner);
+        List<RichText> lines = wrap(inner);
         int viewW = inner;
         if (flowHeight(lines) > room) {
             viewW = Math.max(1, inner - SCROLL_ROOM);
@@ -486,7 +500,7 @@ public class DrawerComponent extends BaseComponent {
         List<BaseComponent> flow = new ArrayList<>();
         int flowY = flowTop;
         if (!lines.isEmpty()) {
-            flow.add(new TextBlock(new Box("message", left, flowY, viewW, lines.size() * LINE), lines));
+            flow.add(new MessageText(new Box("message", left, flowY, viewW, lines.size() * LINE), message));
             flowY += lines.size() * LINE + (content != null ? GAP : 0);
         }
         if (content != null) {
@@ -557,11 +571,11 @@ public class DrawerComponent extends BaseComponent {
         return List.of(TextMeasure.draw().ellipsize(title, width));
     }
 
-    private List<String> wrap(int width) {
-        return message.isEmpty() ? List.of() : TextMeasure.wrapAll(message, width);
+    private List<RichText> wrap(int width) {
+        return message.isEmpty() ? List.of() : RichText.parse(message).wrap(TextMeasure.draw(), width);
     }
 
-    private int flowHeight(List<String> lines) {
+    private int flowHeight(List<RichText> lines) {
         int height = lines.size() * LINE;
         if (content != null) {
             height += content.h + (lines.isEmpty() ? 0 : GAP);
@@ -753,6 +767,27 @@ public class DrawerComponent extends BaseComponent {
         }
         List<String> inner = body.tooltipAt(mx, my);
         return inner != null ? inner : List.of();
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!open || body == null) {
+            return null;
+        }
+        layout();
+        if (!sheet.contains(mx, my) || !active || shown.moving() || dragging || body.tooltipAt(mx, my) == null) {
+            return null;
+        }
+        return body.tooltipBox(mx, my, room);
     }
 
     // ---- input ----
@@ -992,24 +1027,17 @@ public class DrawerComponent extends BaseComponent {
         }
     }
 
-    /** The message: lines already wrapped to the width they sit in. */
-    private static final class TextBlock extends BaseComponent {
-        private final List<String> lines;
-
-        TextBlock(Box box, List<String> lines) {
-            super(box);
-            this.lines = lines;
+    /** The message as rich text in the drawer's soft ink: colour codes apply and a URL shows as a short link that opens. */
+    private static final class MessageText extends RichTextComponent {
+        MessageText(Box box, String message) {
+            super(box, message);
         }
 
         @Override
         protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
             Palette p = t.palette();
-            int ink = Ink.soft(p, p.surface() | 0xFF000000);
-            int line = y;
-            for (int i = 0; i < lines.size(); i++) {
-                d.text(lines.get(i), x, line, ink);
-                line += LINE;
-            }
+            color(Ink.soft(p, p.surface() | 0xFF000000));
+            super.render(d, t, mx, my, hovered);
         }
     }
 }

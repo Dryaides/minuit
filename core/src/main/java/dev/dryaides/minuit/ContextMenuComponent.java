@@ -245,7 +245,7 @@ public final class ContextMenuComponent extends BaseComponent {
         final ScrollBar bar = new ScrollBar();
         int cursor = -1;
 
-        Level(List<Item> items, int parentRow, Theme theme) {
+        Level(List<Item> items, int parentRow, Theme theme, int artMax) {
             this.items = items;
             this.parentRow = parentRow;
             this.tops = new int[items.size()];
@@ -253,7 +253,7 @@ public final class ContextMenuComponent extends BaseComponent {
             int rowH = ROW;
             for (Item item : items) {
                 if (item.hasIcon()) {
-                    rowH = Math.max(rowH, Math.min(ART_MAX, item.art(theme).height()) + 2);
+                    rowH = Math.max(rowH, Math.min(artMax, item.art(theme).height()) + 2);
                 }
             }
             for (Item item : items) {
@@ -326,7 +326,17 @@ public final class ContextMenuComponent extends BaseComponent {
     /** Height of a row of a menu, the same as the rows of a dropdown's list. */
     private static final int ROW = RowLook.POPUP_ROW;
     /** Art taller than an item is shrunk to 16 (by n/gs, crisp). */
-    private static final int ART_MAX = 16;
+    private int iconSize = 16;
+
+    /**
+     * The icon column's cap in GUI px (default 16): rows grow to fit art up to this size plus a pixel above and
+     * below, taller art shrinks to it on whole screen pixels. Set 9 for the old compact rows, 24 or 32 for large art.
+     */
+    @Incubating
+    public ContextMenuComponent iconSize(int size) {
+        this.iconSize = Math.max(1, size);
+        return this;
+    }
     private static final int SEPARATOR_H = 5;
     private static final int MARGIN = 2;
     /** A panel draws its keyboard ring after every widget, 2 outside the box: an opener's ring must not land on the menu. */
@@ -631,7 +641,7 @@ public final class ContextMenuComponent extends BaseComponent {
 
     private Level build(List<Item> items, int parentRow) {
         Theme theme = host.theme();
-        Level l = new Level(items, parentRow, theme);
+        Level l = new Level(items, parentRow, theme, this.iconSize);
         l.frame = theme.frame();
         l.inset = PopupList.inset(l.frame);
         int labelW = 0;
@@ -641,7 +651,7 @@ public final class ContextMenuComponent extends BaseComponent {
                 l.checkW = Math.max(l.checkW, theme.icon(Icon.CHECK).width());
             }
             if (item.hasIcon()) {
-                l.iconW = Math.max(l.iconW, Math.min(ART_MAX, item.art(theme).width()));
+                l.iconW = Math.max(l.iconW, Math.min(this.iconSize, item.art(theme).width()));
             }
             if (item.kind == Item.Kind.SUBMENU) {
                 l.sideW = Math.max(l.sideW, theme.icon(Icon.NEXT).width());
@@ -1023,7 +1033,7 @@ public final class ContextMenuComponent extends BaseComponent {
             IconArt art = item.art(t);
             if (art != null) {
                 // Fitted (crisp n/gs shrink), veiled when greyed: an item ignores the grey ink. No item tooltip: decorative.
-                int room = Math.min(ART_MAX, item.height() - 2);
+                int room = Math.min(this.iconSize, item.height() - 2);
                 int artW = ItemArt.rowWidth(art, room);
                 ItemArt.inRow(d, p, art, cx + (l.iconW - artW) / 2, ry, item.height(), room, soft, !item.greyed());
             }

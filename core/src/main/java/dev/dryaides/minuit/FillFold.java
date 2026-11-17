@@ -51,7 +51,9 @@ final class FillFold {
                 mask |= 1 << i;
             }
         }
-        long key = Long.MIN_VALUE | (long) kind << 52 | (long) w << 40 | (long) h << 28 | (long) extra << 16 | mask;
+        // A joined segment squares the corners that meet a neighbour: the same size then has up to four shapes.
+        long key = Long.MIN_VALUE | (long) Shapes.squareSides << 58 | (long) kind << 52 | (long) w << 40 | (long) h << 28
+                | (long) extra << 16 | mask;
         int[] plan = plan(key, shape, w, h, extra, mask);
         if (plan == null) {
             shape.draw(new Mapped(d, x, y, colors), w, h, extra);

@@ -23,6 +23,7 @@ public final class ItemTipLook implements TipInk {
     private static final double RULE = 3D;
     private static final float BAND_MIX = 0.28F;
     private static final int CORNER_MARK = 4;
+    private static final int CORNER_SQUARE = 12;
 
     private static boolean hooked;
     private static ItemTipLook game;
@@ -31,6 +32,11 @@ public final class ItemTipLook implements TipInk {
     private static int line;
     private static ItemTipLook last;
     private static int lastGeneration = -1;
+    private static boolean boxed;
+    private static int boxX;
+    private static int boxY;
+    private static int boxW;
+    private static int boxH;
 
     /** The game's own box (1.12.2 to 1.21.1 colours, TooltipRenderUtil): a face, a border fading top to bottom. */
     static final int GAME_FACE = 0xF0100010;
@@ -93,6 +99,7 @@ public final class ItemTipLook implements TipInk {
     public static ItemTipLook begin(boolean themed) {
         line = 0;
         open = null;
+        boxed = false;
         if (!themed) {
             return null;
         }
@@ -108,6 +115,7 @@ public final class ItemTipLook implements TipInk {
     @Internal
     public static ItemTipLook begin(Theme theme) {
         line = 0;
+        boxed = false;
         open = theme == null ? null : of(theme);
         return open;
     }
@@ -127,6 +135,28 @@ public final class ItemTipLook implements TipInk {
     public static void end() {
         open = null;
         line = 0;
+        boxed = false;
+    }
+
+    /**
+     * Where the game draws the box of the tooltip begun last, its lines filling {@code x, y, w, h}, in its own
+     * colours or this look's: the hooks call it after {@link #begin}, so that a minuit tip inside dresses the box
+     * ({@link TipLayout#drawInGameBox}). Forgotten at the next {@link #begin} or at {@link #end}.
+     */
+    public static void box(int x, int y, int w, int h) {
+        boxed = true;
+        boxX = x;
+        boxY = y;
+        boxW = w;
+        boxH = h;
+    }
+
+    /** The box recorded by {@link #box} when it holds the point {@code x, y}, as {x, y, w, h}; null otherwise. */
+    static int[] boxAround(int x, int y) {
+        if (!boxed || x < boxX || y < boxY || x > boxX + boxW || y > boxY + boxH) {
+            return null;
+        }
+        return new int[] {boxX, boxY, boxW, boxH};
     }
 
     /** The frame round lines that start at {@code x, y} and fill {@code w} by {@code h}, as the game measures them. */
@@ -144,6 +174,11 @@ public final class ItemTipLook implements TipInk {
      * and the header band down to {@code bandEnd} below the content's top (0: none).
      */
     void decor(Draw d, Tip tip, int x, int y, int w, int h, int bandEnd) {
+        decor(d, tip, x, y, w, h, 2 - PAD, bandEnd);
+    }
+
+    /** As {@link #decor(Draw, Tip, int, int, int, int, int)}, band and bar from {@code bandTop} below the content's top. */
+    void decor(Draw d, Tip tip, int x, int y, int w, int h, int bandTop, int bandEnd) {
         int c = decorColor(tip);
         if (c == 0) {
             return;
@@ -157,10 +192,13 @@ public final class ItemTipLook implements TipInk {
         if (tip.decor().contains(Tip.Decor.BAND) && bandEnd > 0) {
             int band = bandFace(c);
             if (f != null) {
-                f.plate(d, p, ox + 2, oy + 2, ow - 4, y + bandEnd - oy - 2, band, 0);
+                f.plate(d, p, ox + 2, y + bandTop, ow - 4, bandEnd - bandTop, band, 0);
             } else {
-                d.fill(ox + 2, oy + 2, ox + ow - 2, y + bandEnd, band);
+                d.fill(ox + 2, y + bandTop, ox + ow - 2, y + bandEnd, band);
             }
+        }
+        if (tip.decor().contains(Tip.Decor.BAR) && bandEnd > 0 && f != null) {
+            f.plate(d, p, ox + 2, y + bandTop, ow - 4, bandEnd - bandTop, c, 0);
         }
         if (tip.decor().contains(Tip.Decor.GLOW)) {
             int outer = Shapes.alpha(c, 0x40);
@@ -198,13 +236,77 @@ public final class ItemTipLook implements TipInk {
         }
     }
 
+    /**
+     * {@code tip}'s corner mark ({@link Tip.Builder#cornerMark}) over the bottom right corner of the frame round
+     * {@code x, y, w, h}: a {@link #CORNER_SQUARE} px {@link FrameStyle#plate} centred on the frame's border line at
+     * that corner, in the decor colour (the accent without one), its letter or 8 px picture in an ink that reads on
+     * it. The game's own box draws none.
+     */
+    void cornerMark(Draw d, Tip tip, int x, int y, int w, int h) {
+        if (this.theme == null || !hasMark(tip)) {
+            return;
+        }
+        int c = mark(tip);
+        int s = CORNER_SQUARE;
+        int sx = x + w + PAD - 2 - s / 2;
+        int sy = y + h + PAD - 2 - s / 2;
+        this.theme.frame().plate(d, this.palette, sx, sy, s, s, c, 0);
+        int ink = chipInk(c);
+        if (tip.cornerIcon() != null) {
+            new PlacedIcon(tip.cornerIcon(), TipLayout.INLINE_ICON).draw(d, sx + (s - TipLayout.INLINE_ICON) / 2,
+                    sy + (s - TipLayout.INLINE_ICON) / 2, ink, 1F);
+        } else {
+            d.styled(tip.cornerLetter(), sx + (s - d.width(tip.cornerLetter()) + 1) / 2, sy + 2, ink, 0);
+        }
+    }
+
+    private static boolean hasMark(Tip tip) {
+        return tip.cornerLetter() != null || tip.cornerIcon() != null;
+    }
+
+    /** How far {@code tip}'s corner mark reaches past the frame's outer right and bottom edges; 0 when none draws. */
+    int markReach(Tip tip) {
+        return this.theme == null || !hasMark(tip) ? 0 : CORNER_SQUARE / 2 - 2;
+    }
+
+    /** How far {@code tip}'s corner mark reaches into the content's bottom right corner; 0 when none draws. */
+    int markRoom(Tip tip) {
+        return this.theme == null || !hasMark(tip) ? 0 : CORNER_SQUARE / 2 + 2 - PAD;
+    }
+
+    /**
+     * The colour {@code role} takes in the theme's palette, its fallback when the chroma leaves it unset (0): link
+     * and mark take the accent, slot the well, value good.
+     */
+    private int paletteColor(Palette.Role role) {
+        return switch (role) {
+            case LINK -> this.palette.linkInk();
+            case MARK -> this.palette.markInk();
+            case SLOT -> this.palette.slotFace();
+            case VALUE -> this.palette.valueInk();
+            default -> this.palette.get(role);
+        };
+    }
+
+    /**
+     * The square a header picture sits in, {@code size} on a side: the family's {@link FrameStyle#iconFrame}, or a
+     * 1 px {@code ring} in the game's box.
+     */
+    void iconFrame(Draw d, int x, int y, int size, int ring) {
+        if (this.theme != null) {
+            this.theme.frame().iconFrame(d, this.palette, x, y, size);
+        } else {
+            Shapes.ring(d, x, y, size, size, 0, ring);
+        }
+    }
+
     /** The colour {@code tip}'s decorations take, moved until it reads 3:1 on the face; 0 when it wears none. */
     int decorColor(Tip tip) {
         if (tip.decor().isEmpty()) {
             return 0;
         }
         Palette.Role role = tip.decorRole();
-        int c = role == null ? tip.decorRgb() : this.theme != null ? this.palette.get(role) : gameInk(role);
+        int c = role == null ? tip.decorRgb() : this.theme != null ? paletteColor(role) : gameInk(role);
         return SeriesColors.reach(c | 0xFF000000, this.face, 0D, RULE) | 0xFF000000;
     }
 
@@ -270,8 +372,7 @@ public final class ItemTipLook implements TipInk {
                 return this.soft;
             }
         }
-        Palette p = this.palette;
-        int c = p.get(role);
+        int c = paletteColor(role);
         return Shapes.contrast(c | 0xFF000000, on) >= least ? c | 0xFF000000 : SeriesColors.reach(c, on, 0D, least) | 0xFF000000;
     }
 
@@ -281,7 +382,7 @@ public final class ItemTipLook implements TipInk {
             int line = this.theme != null ? this.palette.get(role) : 0xFF6A58B8;
             return SeriesColors.reach(line, this.face, 0D, RULE);
         }
-        return this.theme != null ? this.palette.get(role) : 0x30FFFFFF;
+        return this.theme != null ? paletteColor(role) : 0x30FFFFFF;
     }
 
     /** The palette key caps take in this box: the theme's tip palette, or dark caps that sit on the game's box. */
@@ -290,7 +391,12 @@ public final class ItemTipLook implements TipInk {
             return this.palette;
         }
         if (gameKeys == null) {
-            gameKeys = Palette.builder(Themes.SLATE.palette())
+            // Through TipPalettes so a tooltip draw does not load Themes and its Gson reader (the site's TeaVM build).
+            Palette base = dev.dryaides.minuit.internal.TipPalettes.gameKeysBase();
+            if (base == null) {
+                return this.palette;
+            }
+            gameKeys = Palette.builder(base)
                     .set(Palette.Role.SURFACE, GAME_FACE | 0xFF000000)
                     .set(Palette.Role.RAISED, 0xFF2C2440)
                     .set(Palette.Role.WELL_EDGE, 0xFF5A4C8C)
@@ -312,7 +418,7 @@ public final class ItemTipLook implements TipInk {
         if (role == null) {
             return this.theme != null ? this.palette.section() | 0xFF000000 : 0xFF373737;
         }
-        return (this.theme != null ? this.palette.get(role) : gameInk(role)) | 0xFF000000;
+        return (this.theme != null ? paletteColor(role) : gameInk(role)) | 0xFF000000;
     }
 
     /** Text on a chip filled with {@code fill}: white or near-black, whichever contrasts more. */

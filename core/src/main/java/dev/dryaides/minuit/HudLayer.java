@@ -43,7 +43,7 @@ public final class HudLayer {
     private int takenCount;
     private final VanillaHud last = new VanillaHud();
     private boolean laidOut;
-    private Function<String, Theme> themes = Themes::byId;
+    private Function<String, Theme> themes;
     private int themeGeneration = Integer.MIN_VALUE;
     private LayoutStore positions;
     private float scale = 1F;
@@ -102,9 +102,12 @@ public final class HudLayer {
         return null;
     }
 
-    /** The theme each part wears, by mod id; {@link Themes#byId} by default. A bench passes its own. */
+    /**
+     * The theme each part wears, by mod id; by default (or null) the game's lookup, {@link Themes#byId}. A bench
+     * passes its own.
+     */
     public HudLayer themes(Function<String, Theme> source) {
-        this.themes = source == null ? Themes::byId : source;
+        this.themes = source;
         this.themeGeneration = Integer.MIN_VALUE;
         return this;
     }
@@ -122,6 +125,12 @@ public final class HudLayer {
     /** Places the parts again on the next frame, after a player moved one through {@link #positions}. */
     public void relayout() {
         this.laidOut = false;
+    }
+
+    /** True while no mod has a part: {@link #render} would draw nothing, so the loader side may skip reading the game. */
+    @Incubating
+    public boolean idle() {
+        return this.parts.length == 0;
     }
 
     /**
@@ -207,7 +216,11 @@ public final class HudLayer {
             float ox = sx < 0 ? -(p.drawX + p.w) : sx > 0 ? sw - p.drawX : 0F;
             float oy = sy < 0 ? -(p.drawY + p.h) : sy > 0 ? sh - p.drawY : 0F;
             if (p.theme == null) {
-                p.theme = this.themes.apply(p.modId);
+                Function<String, Theme> source = this.themes != null ? this.themes : HostState.hudThemes();
+                if (source == null) {
+                    continue;
+                }
+                p.theme = source.apply(p.modId);
             }
             d.pushAlpha(here);
             p.draw(d, p.theme, Math.round(p.drawX + ox * away), Math.round(p.drawY + oy * away), partial);

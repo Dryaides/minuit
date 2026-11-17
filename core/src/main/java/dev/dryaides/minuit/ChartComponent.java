@@ -252,6 +252,7 @@ public class ChartComponent extends BaseComponent {
     private boolean axes = true;
     private boolean points;
     private boolean smooth;
+    private boolean curve = true;
     private final List<Smooth> smoothAreas = new ArrayList<>();
     private final List<Smooth> smoothLines = new ArrayList<>();
     private long columnsBuilt;
@@ -465,6 +466,24 @@ public class ChartComponent extends BaseComponent {
 
     public boolean smooth() {
         return smooth;
+    }
+
+    /**
+     * Lines and area tops bend through the samples, on by default: a monotone cubic that passes through each sample
+     * and never rises or dips past one. False joins samples with straight segments. With a sample per column or more
+     * the two look the same.
+     */
+    @Incubating
+    public ChartComponent curve(boolean curve) {
+        this.curve = curve;
+        columnsDirty = true;
+        smoothKey = Long.MIN_VALUE;
+        return this;
+    }
+
+    @Incubating
+    public boolean curve() {
+        return curve;
     }
 
     /** Rectangles the last smooth plot took, 0 when blocky. */
@@ -1311,7 +1330,15 @@ public class ChartComponent extends BaseComponent {
         }
     }
 
+    /** Under a column apart, samples join with a curve; denser ones already give a pixel each. */
+    private boolean curved() {
+        return curve && win > 2 && plotW > 1 && win - 1D < plotW - 1D;
+    }
+
     private double place(Series s, double at) {
+        if (curved()) {
+            return Curve.place(s::at, viewStart, at);
+        }
         int index = (int) Math.floor(at);
         double part = at - index;
         double a = s.at(viewStart + index);
@@ -1598,6 +1625,7 @@ public class ChartComponent extends BaseComponent {
         key = key * 31L + plotH;
         key = key * 31L + mode.ordinal();
         key = key * 31L + (points ? 1 : 0);
+        key = key * 31L + (curve ? 1 : 0);
         for (int i = 0; i < series.size(); i++) {
             Series s = series.get(i);
             key = key * 31L + (s.shown ? colourOf(s) : 7);
@@ -1662,6 +1690,7 @@ public class ChartComponent extends BaseComponent {
             double py = 0D;
             boolean had = false;
             boolean lone = false;
+            boolean bend = curved();
             for (int k = 0; k < win; k++) {
                 double v = s.at(viewStart + k);
                 if (v != v) {
@@ -1674,6 +1703,15 @@ public class ChartComponent extends BaseComponent {
                 double cx = xAt(k) * sub;
                 double cy = yAt(v) * sub;
                 if (had) {
+                    int pieces = bend ? (int) Math.ceil(Math.max(Math.abs(cx - px), Math.abs(cy - py)) / sub) : 1;
+                    for (int j = 1; j < pieces; j++) {
+                        double at = k - 1D + (double) j / pieces;
+                        double qx = xAt(at) * sub;
+                        double qy = yAt(Curve.place(s::at, viewStart, at)) * sub;
+                        line.capsule(px, py, qx, qy, 0.5D * sub);
+                        px = qx;
+                        py = qy;
+                    }
                     line.capsule(px, py, cx, cy, 0.5D * sub);
                     lone = false;
                 } else {
@@ -1739,10 +1777,16 @@ public class ChartComponent extends BaseComponent {
                 continue;
             }
             int color = colourOf(s);
-            for (int c = 0; c < plotW; c++) {
-                if (s.bottom[c] != -1) {
-                    d.fill(left + c, top + s.top[c], left + c + 1, top + s.bottom[c], color);
+            // Neighbour columns with the same span go out as one rect: flat stretches of a line cost one quad.
+            int from = 0;
+            for (int c = 1; c <= plotW; c++) {
+                if (c < plotW && s.bottom[c] == s.bottom[from] && s.top[c] == s.top[from]) {
+                    continue;
                 }
+                if (s.bottom[from] != -1) {
+                    d.fill(left + from, top + s.top[from], left + c, top + s.bottom[from], color);
+                }
+                from = c;
             }
         }
     }

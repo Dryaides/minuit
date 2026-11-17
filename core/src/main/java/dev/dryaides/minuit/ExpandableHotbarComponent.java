@@ -92,6 +92,18 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
         this.drop = new Glide(direction == Unfold.UP ? Slide.DOWN : Slide.UP, UNFOLD_MS);
     }
 
+    /** Sets {@link #unfoldsOnHover}. */
+    @Incubating
+    public ExpandableHotbarComponent unfoldsOnHover(boolean unfoldsOnHover) {
+        this.unfoldsOnHover = unfoldsOnHover;
+        return this;
+    }
+
+    @Incubating
+    public boolean unfoldsOnHover() {
+        return this.unfoldsOnHover;
+    }
+
     /**
      * A bar at the screen's bottom edge, centred, unfolding up: the HUD bar flush as the game's, a row of
      * wells {@link #EDGE_ROOM} px up so the held slot's frame stays on screen.

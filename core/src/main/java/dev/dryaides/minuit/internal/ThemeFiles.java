@@ -509,7 +509,15 @@ public final class ThemeFiles {
 
     /** A half of one of the kit's own shared chroma files, read from its jar, for the presets. */
     public static Palette builtIn(String chroma, ThemeChoice.Variant variant) {
-        String path = "/assets/minuit/" + ROOT + "/" + CHROMAS + "/" + chroma + ".json";
+        return builtInAt("/assets/minuit/" + ROOT + "/" + CHROMAS + "/" + chroma + ".json", variant);
+    }
+
+    /** A half of a chroma file the kit ships inside one family's folder, {@code themes/<family>/<chroma>.json}. */
+    public static Palette builtIn(String family, String chroma, ThemeChoice.Variant variant) {
+        return builtInAt("/assets/minuit/" + ROOT + "/" + THEMES + "/" + family + "/" + chroma + ".json", variant);
+    }
+
+    private static Palette builtInAt(String path, ThemeChoice.Variant variant) {
         try (InputStream in = ThemeFiles.class.getResourceAsStream(path)) {
             if (in == null) {
                 throw new IllegalStateException("minuit built-in theme file missing: " + path);

@@ -29,6 +29,9 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     private PanelComponent content;
     private TabsComponent strip;
     private BaseComponent trailing;
+    private WindowBanner banner;
+    /** The banner or tab-row control the keyboard is on, null while the keys are in the content. */
+    private BaseComponent chromeOn;
     private Slide tabSlide;
     private java.util.function.IntFunction<PanelComponent> pageFor;
     private int shownTab;
@@ -45,7 +48,10 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     /** The saved fold, worn once the window is made {@link #collapsible}. */
     private boolean savedCollapsed;
     private Runnable onClose;
+    private IconArt closeArt;
+    private IconArt resetArt;
     private final java.util.List<Box> handles = new java.util.ArrayList<>();
+    private boolean dragAnywhere;
     private int minW;
     private int minH;
     private Box screen;
@@ -122,6 +128,52 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     public WindowComponent dragHandle(Box contentArea) {
         this.handles.add(contentArea);
         return this;
+    }
+
+    /**
+     * True lets a press anywhere in the window that no control takes (empty space, a label, a picture) move it,
+     * as the title bar does. A press on a button, a field, a slot or any widget the keyboard can reach never
+     * starts a move. Off by default.
+     */
+    @Incubating
+    public WindowComponent dragAnywhere(boolean on) {
+        this.dragAnywhere = on;
+        return this;
+    }
+
+    /**
+     * The close button's art in place of the theme's CLOSE, fitted to the 11 px button (taller art shrinks to whole
+     * screen pixels); null gives the theme's icon back.
+     */
+    @Incubating
+    public WindowComponent closeIcon(IconArt art) {
+        this.closeArt = art;
+        return this;
+    }
+
+    /** As {@link #closeIcon(IconArt)}, for the reset button in place of the theme's REFRESH. */
+    @Incubating
+    public WindowComponent resetIcon(IconArt art) {
+        this.resetArt = art;
+        return this;
+    }
+
+    /** True when a control of the content lies under the point, in content coordinates, enabled or not. */
+    private boolean onControl(double cx, double cy) {
+        for (BaseComponent widget : this.content.widgets()) {
+            if (!widget.isOver(cx, cy)) {
+                continue;
+            }
+            if (!widget.active && widget.takesFocus()) {
+                return true;
+            }
+            for (BaseComponent stop : widget.stops()) {
+                if (stop.isOver(cx, cy)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** A thinner title bar with a smaller title, for a tool palette. */
@@ -253,6 +305,9 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         if (this.strip != null) {
             this.strip.x = this.x + PAD;
             this.strip.y = this.y + titleH() + STRIP_GAP / 2;
+            if (this.trailing instanceof WidgetRow row) {
+                row.layout();
+            }
             this.strip.w = this.w - 2 * PAD - (this.trailing == null ? 0 : this.trailing.w + 4);
             this.strip.h = ButtonComponent.CONTROL_HEIGHT;
             if (this.trailing != null) {
@@ -285,7 +340,21 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     }
 
     private int top() {
+        return bannerTop() + (this.banner == null ? 0 : WindowBanner.HEIGHT + STRIP_GAP);
+    }
+
+    /** Where the {@link #banner} starts, under the title bar and the tab strip, from the window's top. */
+    private int bannerTop() {
         return titleH() + (this.strip == null ? 0 : ButtonComponent.CONTROL_HEIGHT + STRIP_GAP);
+    }
+
+    private void placeBanner() {
+        if (this.banner != null) {
+            this.banner.x = this.x + PAD;
+            this.banner.y = this.y + bannerTop();
+            this.banner.w = this.w - 2 * PAD;
+            this.banner.h = WindowBanner.HEIGHT;
+        }
     }
 
     private int contentY() {
@@ -331,7 +400,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         return box != null && box.contains(mx, my);
     }
 
-    private void titleButton(Draw d, Theme theme, Box box, Icon icon, int mx, int my) {
+    private void titleButton(Draw d, Theme theme, Box box, Icon icon, IconArt own, int mx, int my) {
         if (box == null) {
             return;
         }
@@ -347,6 +416,10 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             if (this.collapsed) {
                 d.fill(box.x() + box.w() / 2, box.y() + 2, box.x() + box.w() / 2 + 1, box.bottom() - 2, color);
             }
+            return;
+        }
+        if (own != null) {
+            ItemArt.fit(d, p, own, box.x(), box.y(), box.w(), color, true);
             return;
         }
         IconArt art = theme.icon(icon);
@@ -374,9 +447,9 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             } else {
                 d.textFit(this.title, this.x + PAD + 3, this.y + PAD + 3, room, p.text());
             }
-            titleButton(d, theme, closeBox(), Icon.CLOSE, mx, my);
-            titleButton(d, theme, foldBox(), null, mx, my);
-            titleButton(d, theme, resetBox(), Icon.REFRESH, mx, my);
+            titleButton(d, theme, closeBox(), Icon.CLOSE, this.closeArt, mx, my);
+            titleButton(d, theme, foldBox(), null, null, mx, my);
+            titleButton(d, theme, resetBox(), Icon.REFRESH, this.resetArt, mx, my);
         }
         if (this.collapsed) {
             return;
@@ -390,6 +463,10 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             if (this.trailing != null) {
                 this.trailing.draw(d, theme, mx, my, 1F);
             }
+        }
+        if (this.banner != null) {
+            placeBanner();
+            this.banner.draw(d, theme, mx, my, 1F);
         }
         boolean gliding = pageMoving();
         if (gliding) {
@@ -413,6 +490,14 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
                 d.fill(r - 1 - i, b - 1, r - i, b, color);
                 d.fill(r - 1, b - 1 - i, r, b - i, color);
             }
+        }
+        if (!this.focused) {
+            this.chromeOn = null;
+        }
+        BaseComponent on = this.chromeOn;
+        if (on != null && on.visible && !on.drawFocus(d, theme)) {
+            Box b = on.focusBox(theme.frame());
+            Shapes.ring(d, b.x() - 2, b.y() - 2, b.w() + 4, b.h() + 4, on.focusCorner(theme.frame()) + 2, p.text());
         }
     }
 
@@ -444,8 +529,15 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             }
             return true;
         }
+        this.chromeOn = null;
         if (this.strip != null && this.strip.mouseClicked(mx, my, button)) {
             return true;
+        }
+        if (this.banner != null) {
+            placeBanner();
+            if (this.banner.isOver(mx, my) && this.banner.mouseClicked(mx, my, button)) {
+                return true;
+            }
         }
         if (this.trailing != null && this.trailing.visible && this.trailing.isOver(mx, my)
                 && this.trailing.mouseClicked(mx, my, button)) {
@@ -465,6 +557,10 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             return true;
         }
         if (!this.content.mouseClicked(inX(mx), inY(my), button) && button == 0 && this.movable) {
+            if (this.dragAnywhere && !onControl(inX(mx), inY(my))) {
+                grab(mx, my);
+                return true;
+            }
             for (Box handle : this.handles) {
                 if (handle.contains((int) Math.floor(inX(mx)), (int) Math.floor(inY(my)))) {
                     grab(mx, my);
@@ -521,6 +617,9 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
                 this.trailing.mouseReleased(mx, my, button);
             }
         }
+        if (this.banner != null) {
+            this.banner.mouseReleased(mx, my, button);
+        }
         return this.content.mouseReleased(inX(mx), inY(my), button);
     }
 
@@ -558,7 +657,88 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         if (this.strip != null && !this.collapsed && key == InputKey.TAB && heldKeys().ctrl() && stepTab(shift ? -1 : 1)) {
             return true;
         }
-        return !this.collapsed && this.content.keyPressed(key, shift);
+        if (this.collapsed) {
+            return false;
+        }
+        java.util.List<BaseComponent> chrome = chromeStops();
+        // List.of().indexOf(null) throws: a window with no banner and no trailing row has an empty immutable list.
+        int at = this.chromeOn == null ? -1 : chrome.indexOf(this.chromeOn);
+        if (at < 0) {
+            this.chromeOn = null;
+            if (key == InputKey.TAB && !chrome.isEmpty() && this.content.cursorAtEnd(!shift)) {
+                this.content.releaseKeys();
+                chromeTo(chrome.get(shift ? chrome.size() - 1 : 0), !shift);
+                return true;
+            }
+            return this.content.keyPressed(key, shift);
+        }
+        switch (key) {
+            case TAB -> {
+                int next = at + (shift ? -1 : 1);
+                if (next >= 0 && next < chrome.size()) {
+                    chromeTo(chrome.get(next), !shift);
+                } else if (this.content.enterKeys(!shift)) {
+                    this.chromeOn = null;
+                } else {
+                    chromeTo(chrome.get(Math.floorMod(next, chrome.size())), !shift);
+                }
+                return true;
+            }
+            case LEFT, UP -> {
+                if (at > 0) {
+                    chromeTo(chrome.get(at - 1), false);
+                }
+                return true;
+            }
+            case RIGHT, DOWN -> {
+                if (at < chrome.size() - 1) {
+                    chromeTo(chrome.get(at + 1), true);
+                } else if (key == InputKey.DOWN && this.content.enterKeys(true)) {
+                    this.chromeOn = null;
+                }
+                return true;
+            }
+            case ENTER, SPACE -> {
+                return this.chromeOn.keyPressed(key, shift) || this.chromeOn.activate();
+            }
+            case ESCAPE -> {
+                this.chromeOn = null;
+                return this.content.keyPressed(key, shift);
+            }
+            default -> {
+                return this.chromeOn.keyPressed(key, shift);
+            }
+        }
+    }
+
+    private void chromeTo(BaseComponent stop, boolean forward) {
+        this.chromeOn = stop;
+        stop.enter(forward);
+    }
+
+    /** The controls of the tab row's trailing widgets and of the banner, in reading order, placed as drawn. */
+    private java.util.List<BaseComponent> chromeStops() {
+        if (this.collapsed || this.trailing == null && this.banner == null) {
+            return java.util.List.of();
+        }
+        java.util.List<BaseComponent> out = new java.util.ArrayList<>();
+        if (this.strip != null && this.trailing != null && this.trailing.visible) {
+            placeStrip();
+            addStops(out, this.trailing);
+        }
+        if (this.banner != null) {
+            placeBanner();
+            addStops(out, this.banner);
+        }
+        return out;
+    }
+
+    private static void addStops(java.util.List<BaseComponent> out, BaseComponent widget) {
+        for (BaseComponent stop : widget.stops()) {
+            if (stop.visible && stop.active) {
+                out.add(stop);
+            }
+        }
     }
 
     @Override
@@ -609,6 +789,12 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
                 }
             }
         }
+        if (this.banner != null && !this.collapsed && this.banner.isOver(mx, my)) {
+            java.util.List<String> own = this.banner.tooltipAt(mx, my);
+            if (own != null) {
+                return own;
+            }
+        }
         if (!this.collapsed && my >= contentY() && !pageMoving()) {
             java.util.List<String> inner = this.content.tooltipAt(inX(mx), inY(my));
             if (inner != null) {
@@ -619,10 +805,51 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     }
 
     @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!isOver(mx, my)) {
+            return null;
+        }
+        if (this.strip != null && !this.collapsed) {
+            if (this.strip.tooltipAt(mx, my) != null) {
+                return this.strip.tooltipBox(mx, my, room);
+            }
+            if (this.trailing != null && this.trailing.visible && this.trailing.isOver(mx, my)
+                    && this.trailing.tooltipAt(mx, my) != null) {
+                return this.trailing.tooltipBox(mx, my, room);
+            }
+        }
+        if (this.banner != null && !this.collapsed && this.banner.isOver(mx, my) && this.banner.tooltipAt(mx, my) != null) {
+            return this.banner.tooltipBox(mx, my, room);
+        }
+        if (!this.collapsed && my >= contentY() && !pageMoving()) {
+            double ix = inX(mx);
+            double iy = inY(my);
+            if (this.content.tooltipAt(ix, iy) != null) {
+                Box inner = this.content.tooltipBox(ix, iy, room);
+                return inner == null ? null : inner.drawnAt(contentX() + pageOffset(true) * this.scale,
+                        contentY() + pageOffset(false) * this.scale, this.scale);
+            }
+        }
+        return null;
+    }
+
+    @Override
     public void tick() {
         this.content.tickAll();
         if (this.trailing != null) {
             this.trailing.tick();
+        }
+        if (this.banner != null) {
+            this.banner.tick();
         }
         relayout();
     }
@@ -642,7 +869,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         }
         PanelComponent old = this.content;
         old.closeOverlay();
-        old.closing();
+        old.closingAll();
         this.content = next;
         if (from == null) {
             this.pageGlide = null;
@@ -660,7 +887,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
      * from the left otherwise. The function runs on each switch; return a cached panel to keep a page's
      * state. The constructor's content is the page at {@code index}; {@code page} is not called for it. Ctrl+Tab
      * and Ctrl+Shift+Tab move to the next and previous enabled tab. The strip returned takes the usual setters
-     * ({@code badge}, {@code style}, {@code icon}, {@code disabled}). With {@link #titleBar} false the strip is
+     * ({@code badge}, {@code style}, {@code icon}, {@code disabled}, {@code hidden}). With {@link #titleBar} false the strip is
      * the window's top.
      */
     @Incubating
@@ -695,6 +922,39 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         return this;
     }
 
+    /**
+     * Several widgets at the right end of the tab strip's row, left to right in the order given, 2 pixels apart: a
+     * help button and a star, say. Each keeps its own size, takes the mouse and shows its own tip; a hidden one
+     * takes no room. Replaces any {@link #tabTrailing} widget; no widgets removes them. Call it after {@link #tabs}.
+     */
+    @Incubating
+    public WindowComponent tabTrailingRow(BaseComponent... widgets) {
+        return tabTrailing(widgets.length == 0 ? null : new WidgetRow(java.util.List.of(widgets)));
+    }
+
+    /**
+     * A strip under the tab row (under the title bar without tabs), above every page, for a state that outlasts a
+     * tab change: "You are in room Alpha" with Leave, "Invitation from Steve" with Accept and Decline. A mark in the
+     * variant's colour, the text cut with "..." (whole in its tip) and up to two buttons at its right end, 18 pixels
+     * high, its buttons 14; a button with no width takes its label's. Tab and Shift+Tab reach its
+     * buttons, and the tab row's trailing widgets, between the page's last stop and its first. The pages move down by the strip's height while it shows.
+     * Null text removes it.
+     *
+     * @throws IllegalArgumentException past two buttons
+     */
+    @Incubating
+    public WindowComponent banner(AlertComponent.Variant variant, String text, ButtonComponent... buttons) {
+        this.banner = text == null ? null : new WindowBanner(variant, text, buttons);
+        place();
+        return this;
+    }
+
+    /** True while a {@link #banner} shows. */
+    @Incubating
+    public boolean hasBanner() {
+        return this.banner != null;
+    }
+
     private void tabChosen(int tab) {
         Slide from = this.tabSlide == Slide.NONE ? null : tab > this.shownTab ? Slide.RIGHT : Slide.LEFT;
         this.shownTab = tab;
@@ -705,7 +965,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         int count = this.strip.count();
         for (int i = 1; i < count; i++) {
             int tab = Math.floorMod(this.strip.index() + dir * i, count);
-            if (!this.strip.isDisabled(tab)) {
+            if (!this.strip.isDisabled(tab) && !this.strip.isHidden(tab)) {
                 this.strip.select(tab);
                 tabChosen(tab);
                 return true;
@@ -729,7 +989,12 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     @Incubating
     public void closing() {
         this.content.closeOverlay();
-        this.content.closing();
+        this.content.closingAll();
+    }
+
+    @Override
+    protected void panelClosed() {
+        closing();
     }
 
     /** Follows a content panel whose size changed since the last {@link #place}, keeping the window on screen. */

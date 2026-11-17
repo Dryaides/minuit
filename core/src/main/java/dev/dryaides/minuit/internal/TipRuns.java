@@ -25,7 +25,7 @@ public final class TipRuns {
     public static List<Run> split(Tip tip) {
         List<Run> runs = new ArrayList<>();
         Tip.Builder open = header(tip);
-        boolean pending = tip.icon() != null || tip.title() != null || tip.badge() != null;
+        boolean pending = tip.icon() != null || tip.title() != null || tip.badge() != null || tip.subtitle() != null;
         for (Tip.Part part : tip.parts()) {
             if (part instanceof Tip.Item item) {
                 if (pending) {
@@ -59,23 +59,17 @@ public final class TipRuns {
         return b.build();
     }
 
+    /**
+     * {@code tip}'s header and frame. The corner mark is left out: it straddles the box's edge, which the game draws,
+     * so a run inside the box has no room for it.
+     */
     private static Tip.Builder header(Tip tip) {
-        Tip.Builder b = Tip.card().width(tip.width()).icon(tip.icon()).title(tip.title());
-        if (tip.badge() != null) {
-            b.badge(tip.badge(), tip.badgeInk());
-        }
-        Tip.Decor[] looks = tip.decor().toArray(new Tip.Decor[0]);
-        if (tip.decorRole() != null) {
-            b.decor(tip.decorRole(), looks);
-        } else if (looks.length > 0) {
-            b.decor(tip.decorRgb(), looks);
-        }
-        return b;
+        return Tip.card().header(tip).cornerMark((String) null);
     }
 
     private static void add(Tip.Builder b, Tip.Part part) {
         if (part instanceof Tip.Text text) {
-            align(b, text.centred()).line(text.text());
+            align(b, text.centred()).textStyle(text.style()).line(text.text());
         } else if (part instanceof Tip.Line line) {
             align(b, line.centred()).line(line.spans().toArray(new Span[0]));
         } else if (part instanceof Tip.Row row) {

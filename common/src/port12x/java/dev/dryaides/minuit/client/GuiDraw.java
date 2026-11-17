@@ -14,6 +14,7 @@ import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
 import dev.dryaides.minuit.port.mc.GameSprites;
+import dev.dryaides.minuit.port.mc.TileQuads;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,6 +26,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -233,6 +235,22 @@ public final class GuiDraw extends Draw {
     }
 
     @Override
+    protected void shaded(int x0, int y0, int x1, int y1, int topLeft, int topRight, int bottomLeft,
+                          int bottomRight) {
+        if (topLeft != bottomLeft || topRight != bottomRight) {
+            // a two-triangle quad is not bilinear across four corners: keep core's column bands
+            super.shaded(x0, y0, x1, y1, topLeft, topRight, bottomLeft, bottomRight);
+            return;
+        }
+        // fillGradient only blends top to bottom; a quarter turn lays its top along the left edge
+        this.g.pose().pushPose();
+        this.g.pose().translate(x0, y1, 0F);
+        this.g.pose().mulPose(new Quaternionf().rotateZ((float) (-Math.PI / 2)));
+        this.g.fillGradient(0, 0, y1 - y0, x1 - x0, topLeft, topRight);
+        this.g.pose().popPose();
+    }
+
+    @Override
     protected void vertical(int x0, int y0, int x1, int y1, int top, int bottom) {
         this.g.fillGradient(x0, y0, x1, y1, top, bottom);
     }
@@ -300,6 +318,15 @@ public final class GuiDraw extends Draw {
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
             textured(argb, () -> this.g.blit(id, x, y, w, h, (float) u, (float) v, regionW, regionH, texW, texH));
+        }
+    }
+
+    /** One buffer upload and one draw for all the tiles, where each blit would upload and draw its own quad. */
+    @Override
+    public void blitTintedTiles(String texture, int[] boxes, int count, int texW, int texH, int argb) {
+        ResourceLocation id = GameIds.id(texture);
+        if (id != null && count > 0) {
+            textured(argb, () -> TileQuads.draw(this.g, id, boxes, count, texW, texH));
         }
     }
 

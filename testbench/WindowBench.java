@@ -41,7 +41,7 @@ public class WindowBench {
                 taps.add("tap@" + now);
             }
         });
-        for (String family : List.of("slate", "leather")) {
+        for (String family : List.of("slate", "bubbly")) {
             for (ThemeChoice.Variant v : List.of(ThemeChoice.Variant.LIGHT, ThemeChoice.Variant.DARK)) {
                 Theme theme = Themes.resolve(Themes.SLATE, new ThemeChoice(family, "default", v));
                 String tag = family + "-" + v.id();
@@ -50,7 +50,7 @@ public class WindowBench {
                 window(font, theme, out, tag);
             }
         }
-        for (String frame : List.of("leather", "slate", "bedrock", "slate-glass", "soft", "bubbly")) {
+        for (String frame : List.of("slate", "bedrock", "slate-glass", "soft", "bubbly")) {
             boolean glass = frame.endsWith("-glass");
             FrameStyle style = FrameStyles.byName(glass ? frame.substring(0, frame.length() - "-glass".length()) : frame);
             Theme t = glass

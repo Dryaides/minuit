@@ -85,8 +85,18 @@ public final class ThemeTab {
         Palette p = theme.palette();
         IconArt themed = theme.icon(Icon.PALETTE);
         if (themed != Icon.PALETTE.glyph()) {
-            d.icon(themed, faceX + (faceW - themed.width()) / 2, faceY + (faceH - themed.height()) / 2,
-                    over ? p.accent() : p.text());
+            // A theme's art taller than the face, a 16x16 palette, shrinks by the place rule instead of spilling out.
+            float s = ItemArt.scale(d, themed, Math.min(faceW, faceH));
+            int w = Math.round(themed.width() * s);
+            int h = Math.round(themed.height() * s);
+            int ink = over ? p.accent() : p.text();
+            if (s == 1F) {
+                d.icon(themed, faceX + (faceW - w) / 2, faceY + (faceH - h) / 2, ink);
+            } else {
+                d.push(faceX + (faceW - w) / 2, faceY + (faceH - h) / 2, s);
+                themed.draw(d, 0, 0, ink, 1F);
+                d.pop();
+            }
         } else if (above) {
             d.text(WORD, faceX + (faceW - d.width(WORD) + 1) / 2, faceY + (faceH - 7) / 2 - lift, over ? p.accent() : p.text());
         } else {

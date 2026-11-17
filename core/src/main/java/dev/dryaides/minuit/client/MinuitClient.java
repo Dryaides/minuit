@@ -113,6 +113,18 @@ public final class MinuitClient {
         save(settings().withItemTips(value));
     }
 
+    /** Who draws toasts, the player's choice; the game's own by default. */
+    @Incubating
+    public static dev.dryaides.minuit.internal.GameToasts gameToasts() {
+        return settings().gameToasts();
+    }
+
+    /** Draws toasts as {@code value} says from the next frame on, and saves it. */
+    @Incubating
+    public static void gameToasts(dev.dryaides.minuit.internal.GameToasts value) {
+        save(settings().withGameToasts(value));
+    }
+
     /** True when the player chose to restyle the game's own screens in minuit's theme ({@code WholeGame}); off by default. */
     public static boolean wholeGame() {
         return settings().wholeGame();
@@ -220,6 +232,8 @@ public final class MinuitClient {
             HostState.hudMode(now.hudMode());
             HostState.itemTips(now.itemTips());
             HostState.playerMotion(now.motion());
+            HostState.fullScreen(fullScreenLook(now));
+            HostState.hudThemes(Themes::byId);
         }
         return now;
     }
@@ -234,6 +248,10 @@ public final class MinuitClient {
         save(settings().withChoices(themeChoices().everyMod(picked)));
     }
 
+    private static HostState.FullScreenLook fullScreenLook(ClientConfigFile.Settings s) {
+        return new HostState.FullScreenLook(s.faceOpacity(), s.fullScreenDim(), s.fullScreenBlur(), s.background());
+    }
+
     private static void save(ClientConfigFile.Settings picked) {
         settings = picked;
         Themes.choose(picked.choices());
@@ -242,6 +260,7 @@ public final class MinuitClient {
         HostState.hudMode(picked.hudMode());
         HostState.itemTips(picked.itemTips());
         HostState.playerMotion(picked.motion());
+        HostState.fullScreen(fullScreenLook(picked));
         try {
             ClientConfigFile.save(file(), picked);
         } catch (IOException ignored) {
@@ -256,6 +275,42 @@ public final class MinuitClient {
     public static LayoutStore layouts() {
         return LAZY_LAYOUTS;
     }
+
+    /**
+     * The one-time hints the player has seen, kept in {@code config/minuit-client.json}; read once, then each new
+     * key is written as it is marked.
+     */
+    @dev.dryaides.minuit.Incubating
+    public static dev.dryaides.minuit.OnceHints.Store onceHints() {
+        return ONCE_HINTS;
+    }
+
+    private static final dev.dryaides.minuit.OnceHints.Store ONCE_HINTS = new dev.dryaides.minuit.OnceHints.Store() {
+        private java.util.Set<String> seen;
+
+        @Override
+        public synchronized boolean seen(String key) {
+            return loaded().contains(key);
+        }
+
+        @Override
+        public synchronized void markSeen(String key) {
+            if (loaded().add(key)) {
+                try {
+                    ClientConfigFile.markHintSeen(file(), key);
+                } catch (IOException ignored) {
+                    // A read-only config shows the hint again next session.
+                }
+            }
+        }
+
+        private java.util.Set<String> loaded() {
+            if (this.seen == null) {
+                this.seen = new java.util.HashSet<>(ClientConfigFile.hintsSeen(file()));
+            }
+            return this.seen;
+        }
+    };
 
     private static final LayoutStore LAZY_LAYOUTS = new LayoutStore() {
         @Override

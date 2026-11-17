@@ -53,7 +53,7 @@ class WholeGameVanillaTest {
                     int h = img.getHeight();
                     int[] src = img.getRGB(0, 0, w, h, null, 0, w);
                     boolean[] rim = rim(src, w, h);
-                    for (Theme theme : List.of(Themes.SLATE, Themes.LEATHER)) {
+                    for (Theme theme : List.of(Themes.SLATE, Themes.VANILLA)) {
                         int[] out = WholeGameArt.container(theme, w, h, src.clone());
                         if (out == null) {
                             continue;

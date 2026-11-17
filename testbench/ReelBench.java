@@ -50,7 +50,7 @@ public class ReelBench {
         for (int i = 0; i < MAPS.size(); i++) {
             BenchMock.DYNAMIC.put("bench:thumb/" + i, thumb(i));
         }
-        for (String family : List.of("slate", "leather")) {
+        for (String family : List.of("slate", "bubbly")) {
             for (ThemeChoice.Variant v : List.of(ThemeChoice.Variant.LIGHT, ThemeChoice.Variant.DARK)) {
                 Theme theme = Themes.resolve(Themes.SLATE, new ThemeChoice(family, "default", v));
                 String tag = family + "-" + v.id();

@@ -249,6 +249,11 @@ public final class WholeGame {
         loaded = palette;
     }
 
+    /** True while the game has the pack loaded: the text hooks recolour nothing otherwise. */
+    public static boolean packLoaded() {
+        return loaded != null;
+    }
+
     /**
      * The colour of a label the game writes on a container's panel, {@code original} in its own ink: the game's
      * label grey (#404040) becomes the loaded pack's text colour, {@code original}'s alpha byte kept. Every other

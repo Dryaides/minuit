@@ -576,7 +576,7 @@ public class SplitPaneComponent extends BaseComponent {
     private static void place(BaseComponent widget, Box to) {
         move(widget, to.x() - widget.x, to.y() - widget.y);
         widget.w = to.w();
-        widget.h = to.h();
+        widget.heightGiven(to.h());
         if (widget instanceof SplitPaneComponent split) {
             split.layout();
         }
@@ -1200,6 +1200,15 @@ public class SplitPaneComponent extends BaseComponent {
     }
 
     @Override
+    protected void panelClosed() {
+        for (BaseComponent pane : panes) {
+            if (pane != null) {
+                pane.panelClosed();
+            }
+        }
+    }
+
+    @Override
     public List<String> tooltipAt(double mx, double my) {
         if (!visible || !settled() || !isOver(mx, my)) {
             return null;
@@ -1222,6 +1231,28 @@ public class SplitPaneComponent extends BaseComponent {
             }
         }
         return tooltip;
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!visible || !settled() || !isOver(mx, my) || dragging) {
+            return null;
+        }
+        layout();
+        if (overDivider(mx, my)) {
+            return null;
+        }
+        int i = paneAt(mx, my);
+        return i >= 0 && panes[i].tooltipAt(mx, my) != null ? panes[i].tooltipBox(mx, my, room) : null;
     }
 
     /** The divider as the panel sees it: its own stop, whose box is the strip and not the whole split. */

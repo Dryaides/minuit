@@ -6,7 +6,9 @@ import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.internal.ScreenLogic;
+import dev.dryaides.minuit.mixin.client.GuiSubtitlesAccessor;
 import dev.dryaides.minuit.port.mc.GameInput;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -23,6 +25,12 @@ abstract class MinuitScreenBody extends Screen {
         this.host.themeTab(this::showsThemeTab);
     }
     final ScreenLogic logic = new ScreenLogic(this.host);
+    /** The graphics of the frame being drawn, for the subtitles ScreenLogic asks for in the middle of it. */
+    private GuiGraphics frame;
+
+    {
+        this.logic.subtitles(this::drawSubtitles);
+    }
 
     MinuitScreenBody(Component title) {
         super(title);
@@ -93,8 +101,29 @@ abstract class MinuitScreenBody extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         super.render(graphics, mouseX, mouseY, partial);
         if (this.panel != null) {
+            this.frame = graphics;
             this.logic.draw(new GuiDraw(graphics), this.panel, mouseX, mouseY, drawsBackground() ? MinuitClient.background() : null, this.width, this.height);
+            this.frame = null;
         }
+    }
+
+    /**
+     * The HUD drew the subtitles before this screen, so a full-screen panel's dim and face cover them: they are drawn
+     * again over the face, at the game's scale and at the face's depth, so the panel's popups still cover them.
+     */
+    private void drawSubtitles() {
+        Minecraft mc = this.minecraft;
+        if (this.frame == null || mc == null || mc.player == null || mc.options.hideGui) {
+            return;
+        }
+        GuiGraphics g = this.frame;
+        g.flush();
+        float depth = g.pose().last().pose().m32();
+        g.pose().pushPose();
+        g.pose().last().pose().identity().translate(0F, 0F, depth);
+        ((GuiSubtitlesAccessor) mc.gui).minuit$subtitleOverlay().render(g);
+        g.flush();
+        g.pose().popPose();
     }
 
     /**

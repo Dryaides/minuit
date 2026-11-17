@@ -1,7 +1,6 @@
 package dev.dryaides.minuit;
 
-import java.util.ArrayList;
-import java.util.List;
+import dev.dryaides.minuit.internal.Accent;
 
 /**
  * Plain text in a theme text role or a fixed colour: one line cut with an ellipsis, or wrapped to the box width.
@@ -24,11 +23,18 @@ public class TextComponent extends BaseComponent {
 
     private String text;
     private Palette.Role role = Palette.Role.TEXT;
+    private boolean roleSet;
     private int color;
     private Heading heading;
     private Align align = Align.LEFT;
+    private boolean alignSet;
+    private Palette.Role plateRole;
+    private int plateColor;
     private boolean wrap;
-    private List<String> lines = List.of();
+    private TextStyle textStyle = TextStyle.DEFAULT;
+    private TextLayout laid;
+    private TextStyle laidStyle;
+    private boolean laidPlated;
     private int linesW = -1;
     private int linesFont = -1;
     private int linesStyle = -1;
@@ -57,6 +63,7 @@ public class TextComponent extends BaseComponent {
     @Incubating
     public TextComponent tint(Palette.Role role) {
         this.role = role == null ? Palette.Role.TEXT : role;
+        this.roleSet = role != null;
         this.color = 0;
         return this;
     }
@@ -69,7 +76,8 @@ public class TextComponent extends BaseComponent {
     }
 
     /**
-     * Draws the text as a heading level: the theme gives its ink and style; a {@link #tint(int)} still sets the ink. Null for plain
+     * Draws the text as a heading level: the theme gives its ink and style; a {@link #tint(int)} or a
+     * {@link #tint(Palette.Role)} still sets the ink. Null for plain
      * text, the default.
      */
     @Incubating
@@ -84,7 +92,68 @@ public class TextComponent extends BaseComponent {
     @Incubating
     public TextComponent align(Align align) {
         this.align = align == null ? Align.LEFT : align;
+        this.alignSet = align != null;
+        this.textStyle = this.textStyle.withAlign(switch (this.align) {
+            case CENTER -> TextStyle.Align.CENTER;
+            case RIGHT -> TextStyle.Align.RIGHT;
+            default -> TextStyle.Align.LEFT;
+        });
         return this;
+    }
+
+    /**
+     * How wrapped lines are laid out ({@link #wrap}): alignment, justify included, spacing, indents, the last-line rule,
+     * a line limit. Its alignment replaces {@link #align}; a single line takes LEFT, CENTER or RIGHT from it.
+     */
+    @Incubating
+    public TextComponent textStyle(TextStyle style) {
+        this.textStyle = style == null ? TextStyle.DEFAULT : style;
+        this.align = switch (this.textStyle.align()) {
+            case CENTER -> Align.CENTER;
+            case RIGHT -> Align.RIGHT;
+            default -> Align.LEFT;
+        };
+        this.alignSet = true;
+        this.linesW = -1;
+        this.h = preferredHeight();
+        return this;
+    }
+
+    @Incubating
+    public TextStyle textStyle() {
+        return this.textStyle;
+    }
+
+    /**
+     * Sets the text on a plate filled with the palette role {@code role}: a label on an accent, which never reacts
+     * to the mouse. The text is centred unless an {@link #align} was set, and its ink is white or near-black,
+     * whichever reads on the fill, as on a button, unless a {@link #tint} was set. The box grows by
+     * {@link #PLATE_PAD} above and below the lines. Null removes the plate.
+     */
+    @Incubating
+    public TextComponent plate(Palette.Role role) {
+        this.plateRole = role;
+        this.plateColor = 0;
+        this.h = preferredHeight();
+        return this;
+    }
+
+    /** {@link #plate(Palette.Role)} with a fixed ARGB fill; 0 removes the plate. */
+    @Incubating
+    public TextComponent plate(int argb) {
+        this.plateColor = argb;
+        this.plateRole = null;
+        this.h = preferredHeight();
+        return this;
+    }
+
+    /** Pixels between a {@link #plate}'s edge and the text, above and below. */
+    public static final int PLATE_PAD = 4;
+
+    private static final int PLATE_SIDE = 4;
+
+    private boolean plated() {
+        return this.plateColor != 0 || this.plateRole != null;
     }
 
     /** False by default: one line, cut with an ellipsis. True wraps at the box width, nothing lost. */
@@ -99,7 +168,7 @@ public class TextComponent extends BaseComponent {
     /** The height of the text's lines at the current width: one {@link #LINE}, or one per wrapped line. */
     @Incubating
     public int preferredHeight() {
-        return lines(this.heading == null ? 0 : headingStyle()).size() * LINE;
+        return linesHeight(this.heading == null ? 0 : headingStyle()) + (plated() ? 2 * PLATE_PAD : 0);
     }
 
     /** The style the theme gave the heading at the last frame; before one, the default family's rule. */
@@ -110,77 +179,68 @@ public class TextComponent extends BaseComponent {
         return this.heading == Heading.SECTION ? RichText.BOLD : 0;
     }
 
-    private List<String> lines(int style) {
+    private int linesHeight(int style) {
+        TextLayout l = layout(style);
+        return l == null ? LINE : l.height() + LINE - 8;
+    }
+
+    /** The wrapped lines at the current width, or null on one line ({@link #wrap} off or no width yet). */
+    private TextLayout layout(int style) {
         if (!this.wrap || this.w <= 0) {
-            return List.of(this.text);
+            return null;
         }
-        if (this.linesW != this.w || this.linesFont != TextMeasure.fontGeneration() || this.linesStyle != style) {
-            this.lines = wrapAll(this.text, this.w, (style & RichText.BOLD) != 0);
-            this.linesW = this.w;
+        int width = plated() ? Math.max(1, this.w - 2 * PLATE_SIDE) : this.w;
+        boolean plated = plated();
+        if (this.laid == null || this.linesW != width || this.linesFont != TextMeasure.fontGeneration() || this.linesStyle != style
+                || this.laidStyle != this.textStyle || this.laidPlated != plated) {
+            TextStyle effective = plated && !this.alignSet ? this.textStyle.withAlign(TextStyle.Align.CENTER) : this.textStyle;
+            this.laid = TextLayout.lay(TextMeasure.draw(), this.text, style, width, LINE, effective);
+            this.linesW = width;
             this.linesFont = TextMeasure.fontGeneration();
             this.linesStyle = style;
+            this.laidStyle = this.textStyle;
+            this.laidPlated = plated;
         }
-        return this.lines;
-    }
-
-    /** {@link Draw#wrapAll} measured with the bold pixel per glyph when {@code bold}. */
-    static List<String> wrapAll(String text, int maxWidth, boolean bold) {
-        if (!bold) {
-            return TextMeasure.wrapAll(text, maxWidth);
-        }
-        List<String> out = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (boldWidth(candidate) <= maxWidth) {
-                line.setLength(0);
-                line.append(candidate);
-                continue;
-            }
-            if (!line.isEmpty()) {
-                out.add(line.toString());
-                line.setLength(0);
-            }
-            String rest = word;
-            while (rest.length() > 1 && boldWidth(rest) > maxWidth) {
-                int cut = 1;
-                while (cut < rest.length() && boldWidth(rest.substring(0, cut + 1)) <= maxWidth) {
-                    cut++;
-                }
-                out.add(rest.substring(0, cut));
-                rest = rest.substring(cut);
-            }
-            line.append(rest);
-        }
-        if (!line.isEmpty() || out.isEmpty()) {
-            out.add(line.toString());
-        }
-        return out;
-    }
-
-    private static int boldWidth(String s) {
-        return TextMeasure.width(s) + s.codePointCount(0, s.length());
+        return this.laid;
     }
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         int style = this.heading == null ? 0 : this.heading.style(theme);
         this.drawnStyle = this.heading == null ? -1 : style;
-        List<String> shown = lines(style);
-        this.h = shown.size() * LINE;
-        int ink = this.color != 0 ? this.color
-                : this.heading != null ? this.heading.ink(theme) : theme.palette().get(this.role);
-        int y = this.y;
-        for (String line : shown) {
-            String drawn = this.wrap ? line : d.ellipsize(line, this.w);
-            int lw = d.styledWidth(drawn, style);
-            int x = switch (this.align) {
-                case CENTER -> this.x + (this.w - lw) / 2;
-                case RIGHT -> this.x + this.w - lw;
-                default -> this.x;
-            };
-            d.styled(drawn, x, y, ink, style);
-            y += LINE;
+        TextLayout laid = layout(style);
+        boolean plated = plated();
+        int pad = plated ? PLATE_PAD : 0;
+        int side = plated ? PLATE_SIDE : 0;
+        this.h = (laid == null ? LINE : laid.height() + LINE - 8) + 2 * pad;
+        int fill = 0;
+        if (plated) {
+            fill = this.plateColor != 0 ? this.plateColor : theme.palette().get(this.plateRole);
+            theme.frame().plate(d, theme.palette(), this.x, this.y, this.w, this.h, fill, 0);
         }
+        int ink = this.color != 0 ? this.color
+                : plated && !this.roleSet ? (Accent.whiteOn(fill) ? 0xFFFFFFFF : 0xFF09090B)
+                : this.heading != null && !this.roleSet ? this.heading.ink(theme) : theme.palette().get(this.role);
+        int left = this.x + side;
+        int y = this.y + pad;
+        if (laid != null) {
+            for (TextLayout.Line line : laid.lines()) {
+                for (TextLayout.Placed p : line.runs()) {
+                    d.styled(p.run().text(), left + p.x(), y + line.y(), ink, style);
+                }
+                d.laidCut(line, left, y);
+            }
+            return;
+        }
+        Align along = plated && !this.alignSet ? Align.CENTER : this.align;
+        int room = this.w - 2 * side;
+        String drawn = d.ellipsize(this.text, room);
+        int lw = d.styledWidth(drawn, style);
+        int x = switch (along) {
+            case CENTER -> left + (room - lw) / 2;
+            case RIGHT -> left + room - lw;
+            default -> left;
+        };
+        d.styled(drawn, x, y, ink, style);
     }
 }

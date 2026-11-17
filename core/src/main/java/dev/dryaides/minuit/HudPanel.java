@@ -132,8 +132,29 @@ public class HudPanel extends HudPart {
     protected void draw(Draw d, Theme theme, int x, int y, float partial) {
         Palette p = theme.palette();
         theme.frame().panel(d, p, x, y, this.w, this.h);
+        Insets frame = theme.frame().panelInsets();
         if (this.stripe != 0) {
-            d.fill(x + 2, y + 2, x + 2 + STRIPE, y + this.h - 2, this.stripe);
+            // on the frame's inner edge whatever its width, over the panel's whole inner height
+            int sx = x + frame.left();
+            int sy0 = y + frame.top();
+            int sy1 = y + this.h - frame.bottom();
+            int inner = theme.frame().corner() - frame.left();
+            if (inner >= 2) {
+                // a corner rounded well past the frame's width (Soft): the stripe takes the inner curve
+                d.scissor(sx, sy0, sx + STRIPE, sy1);
+                Shapes.rounded(d, sx, sy0, this.w - frame.left() - frame.right(), sy1 - sy0, inner, this.stripe);
+                d.endScissor();
+            } else {
+                d.fill(sx, sy0, sx + STRIPE, sy1, this.stripe);
+            }
+            if (frame.left() <= 2 && theme.frame().corner() == 0) {
+                // a thin frame that reports no corner has a cut one (Bedrock): its corner pixels go back over the stripe
+                for (int cy : new int[] {sy0, sy1 - 1}) {
+                    d.scissor(sx, cy, sx + 1, cy + 1);
+                    theme.frame().panel(d, p, x, y, this.w, this.h);
+                    d.endScissor();
+                }
+            }
         }
         int left = x + PAD + (this.stripe != 0 ? STRIPE : 0);
         int top = y + PAD;

@@ -23,6 +23,9 @@ import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.gui.ForgeIngameGui;
 import net.minecraftforge.client.gui.OverlayRegistry;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.ClientRegistry;
+import dev.dryaides.minuit.client.ThemeKey;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -46,6 +49,7 @@ final class MinuitForgeClient {
                 new ConfigGuiHandler.ConfigGuiFactory((minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID)));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
             MinuitClient.themeChoices();
+            ClientRegistry.registerKeyBinding(ThemeKey.KEY);
             OverlayRegistry.registerOverlayBelow(ForgeIngameGui.CHAT_PANEL_ELEMENT, "minuit bubbles",
                     (gui, pose, partial, width, height) -> BubbleLayer.render(pose, partial));
             OverlayRegistry.registerOverlayBelow(ForgeIngameGui.CHAT_PANEL_ELEMENT, "minuit hud",
@@ -53,6 +57,11 @@ final class MinuitForgeClient {
         }));
         modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(new ThemeReload()));
         ClientForms.connect(MinuitForgeClient::send, FormScreen.HOST);
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                ThemeKey.tick();
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggedOutEvent event) ->
                 Minecraft.getInstance().execute(ClientForms::left));
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggedInEvent event) -> {

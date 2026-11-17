@@ -401,7 +401,7 @@ public class PictureComponent extends BaseComponent {
 
     @Override
     public boolean keyPressed(InputKey key, boolean shift) {
-        if (!visible || !active || !focused) {
+        if (!visible || !active || !keyboardOn()) {
             return false;
         }
         if (zoomable && zoomed()) {
@@ -430,7 +430,7 @@ public class PictureComponent extends BaseComponent {
 
     @Override
     public boolean charTyped(int codePoint) {
-        if (!visible || !active || !focused || !zoomable) {
+        if (!visible || !active || !keyboardOn() || !zoomable) {
             return false;
         }
         Box b = pictureBox();

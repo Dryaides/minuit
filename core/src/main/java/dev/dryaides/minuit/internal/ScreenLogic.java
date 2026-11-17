@@ -328,7 +328,7 @@ public final class ScreenLogic {
     /** The theme page only steps away: the panel comes back, so it is not closing. */
     public void removed(PanelComponent current) {
         if (current != null && !this.host.away()) {
-            current.closing();
+            current.closingAll();
         }
     }
 }

@@ -66,6 +66,7 @@ public final class Platform {
             ItemLookup.plugIn(items);
         }
         WindowComponent.layouts = MinuitClient.layouts();
+        dev.dryaides.minuit.OnceHints.store(MinuitClient.onceHints());
     }
 
     public static Path gameDir() {

@@ -29,6 +29,14 @@ public enum PressStyle {
         return lip > 0 ? lip : Math.max(1, style.pressTravel());
     }
 
+    /**
+     * How far a pushed segment's face visibly drops, and with it the label: 0 for a family whose press does not
+     * travel (it darkens in place), so the labels of a joined row keep one baseline.
+     */
+    static int drop(FrameStyle style, int lip) {
+        return lip > 0 ? lip : style.pressTravel();
+    }
+
     /** One segment in the family's button, {@code sunk} rows into its press (0 stands it on its lip). */
     static void segment(Draw d, Palette p, FrameStyle style, int x, int y, int w, int h, int face, int sunk) {
         style.button(d, p, x, y, w, h, null, face, Shapes.Relief.RAISED, sunk);
@@ -56,21 +64,33 @@ public enum PressStyle {
         int n = faces.length;
         int lip = style.buttonLip(h);
         int travel = sink(style, lip);
+        int drop = drop(style, lip);
         int[] shift = new int[n];
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < n; i++) {
-                boolean pushed = pushed(selected[i]);
+                // a family told by its lit and shaded rows colours the chosen segment and leaves it standing
+                boolean stands = this == OVERLAP && selected[i] && style.selectedKeepsRelief();
+                boolean pushed = pushed(selected[i]) && !stands;
                 if (pushed != (pass == 0)) {
                     continue;
                 }
                 int x0 = i == 0 ? xs[i] : xs[i] - 1;
                 int w = xs[i + 1] - x0;
                 int sunk = pushed ? travel : 0;
+                int down = pushed ? drop : 0;
                 Shapes.squareSides = (i > 0 ? Shapes.SQUARE_LEFT : 0) | (i < n - 1 ? Shapes.SQUARE_RIGHT : 0);
                 try {
-                    segment(d, p, style, x0, y, w, h, faces[i], sunk);
+                    if (stands) {
+                        style.chosenSegment(d, p, x0, y, w, h, faces[i]);
+                    } else {
+                        segment(d, p, style, x0, y, w, h, faces[i], sunk);
+                    }
                 } finally {
                     Shapes.squareSides = 0;
+                }
+                if (stands) {
+                    shift[i] = 0;
+                    continue;
                 }
                 if (selected[i] && style.gameWidgets()) {
                     // The game's sprite fills the whole box whatever the sink: its white rim, corners included, goes black.
@@ -82,13 +102,13 @@ public enum PressStyle {
                     // A rounded button keeps its rims in the corner curve, which a straight outline would leave lit.
                     Shapes.squareSides = (i > 0 ? Shapes.SQUARE_LEFT : 0) | (i < n - 1 ? Shapes.SQUARE_RIGHT : 0);
                     int r = Math.min(3, style.corner());
-                    Shapes.ring(d, x0, y + sunk, w, h - sunk, r, selectedEdge(p));
-                    Shapes.ringGap(d, x0, y + sunk, w, h - sunk, r, faces[i]);
+                    Shapes.ring(d, x0, y + down, w, h - down, r, selectedEdge(p));
+                    Shapes.ringGap(d, x0, y + down, w, h - down, r, faces[i]);
                     Shapes.squareSides = 0;
                 } else if (selected[i]) {
-                    outline(d, x0, y + sunk, w, h - sunk, selectedEdge(p));
+                    outline(d, x0, y + down, w, h - down, selectedEdge(p));
                 }
-                shift[i] = sunk;
+                shift[i] = down;
             }
         }
         return shift;
@@ -97,6 +117,10 @@ public enum PressStyle {
     /** The rows a label centres in: the face above the lip a raised segment stands on. */
     static int faceHeight(FrameStyle style, int h) {
         int lip = style.buttonLip(h);
-        return h - sink(style, lip);
+        if (lip == 0 && style.selectedKeepsRelief()) {
+            // no segment of this family sinks: the label centres on the whole plate
+            return h;
+        }
+        return h - drop(style, lip);
     }
 }

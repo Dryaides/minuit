@@ -71,6 +71,7 @@ public class SparklineComponent extends BaseComponent {
 
     private long hoverSample = -1L;
     private boolean smooth;
+    private boolean curve = true;
     private final Smooth smoothLine = new Smooth();
     private final Smooth smoothArea = new Smooth();
     private long refreshes;
@@ -163,6 +164,24 @@ public class SparklineComponent extends BaseComponent {
         this.smooth = smooth;
         smoothKey = Long.MIN_VALUE;
         return this;
+    }
+
+    /**
+     * The line and the area top bend through the samples, on by default: a monotone cubic that passes through each
+     * sample and never rises or dips past one. False joins samples with straight segments. With a sample per column
+     * or more the two look the same.
+     */
+    @Incubating
+    public SparklineComponent curve(boolean curve) {
+        this.curve = curve;
+        dirty = true;
+        smoothKey = Long.MIN_VALUE;
+        return this;
+    }
+
+    @Incubating
+    public boolean curve() {
+        return curve;
     }
 
     /** Rectangles the last smooth picture took, 0 when blocky. */
@@ -375,7 +394,15 @@ public class SparklineComponent extends BaseComponent {
         return rows - Math.max(0D, Math.min(1D, (value - lo) / range)) * rows;
     }
 
+    /** Under a column apart, samples join with a curve; denser ones already give a pixel each. */
+    private boolean curved() {
+        return curve && span > 2 && plotW > 1 && span - 1D < plotW - 1D;
+    }
+
     private double place(double at) {
+        if (curved()) {
+            return Curve.place(series::at, viewStart, at);
+        }
         int index = (int) Math.floor(at);
         double part = at - index;
         double a = series.at(viewStart + index);
@@ -569,7 +596,7 @@ public class SparklineComponent extends BaseComponent {
     }
 
     private boolean buildSmooth(int gs, int color) {
-        long key = ((refreshes * 31L + gs) * 31L + color) * 31L + mode.ordinal();
+        long key = (((refreshes * 31L + gs) * 31L + color) * 31L + mode.ordinal()) * 31L + (curve ? 1 : 0);
         if (key == smoothKey) {
             return smoothShown;
         }
@@ -610,6 +637,7 @@ public class SparklineComponent extends BaseComponent {
         boolean lone = false;
         double r = 0.5D * sub;
         double dot = h > 4 ? 1.5D * sub : r;
+        boolean bend = curved();
         for (int k = 0; k < span; k++) {
             double v = series.at(viewStart + k);
             if (v != v) {
@@ -622,6 +650,15 @@ public class SparklineComponent extends BaseComponent {
             double cx = xAt(k) * sub;
             double cy = yAt(v, rowInset) * sub;
             if (had) {
+                int pieces = bend ? (int) Math.ceil(Math.max(Math.abs(cx - px), Math.abs(cy - py)) / sub) : 1;
+                for (int j = 1; j < pieces; j++) {
+                    double at = k - 1D + (double) j / pieces;
+                    double qx = xAt(at) * sub;
+                    double qy = yAt(Curve.place(series::at, viewStart, at), rowInset) * sub;
+                    smoothLine.capsule(px, py, qx, qy, r);
+                    px = qx;
+                    py = qy;
+                }
                 smoothLine.capsule(px, py, cx, cy, r);
                 lone = false;
             } else {

@@ -53,4 +53,9 @@ public interface WorldView {
     default double crosshairHitDistance() {
         return Double.POSITIVE_INFINITY;
     }
+
+    /** True while the player sneaks, for tags that hide meanwhile; false where the port cannot tell. */
+    default boolean sneaking() {
+        return false;
+    }
 }

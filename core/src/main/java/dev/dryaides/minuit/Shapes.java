@@ -38,17 +38,36 @@ public final class Shapes {
             return;
         }
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-        for (int row = 0; row < h; row++) {
+        d.fill(x + left(rowInset(r, h, 0)), y, x + w - right(rowInset(r, h, 0)), y + 1, color);
+        // Rows whose side segments match the row above go out as one tall fill per side: same pixels, fewer quads.
+        int from = 1;
+        int a0 = 0;
+        int a1 = 0;
+        int b0 = 0;
+        int b1 = 0;
+        for (int row = 1; row < h - 1; row++) {
             int inset = rowInset(r, h, row);
-            if (row == 0 || row == h - 1) {
-                d.fill(x + left(inset), y + row, x + w - right(inset), y + row + 1, color);
-                continue;
-            }
             int open = Math.max(rowInset(r, h, row - 1), rowInset(r, h, row + 1));
             int l = left(inset);
             int rr = right(inset);
-            d.fill(x + l, y + row, x + l + Math.max(1, left(open) - l), y + row + 1, color);
-            d.fill(x + w - rr - Math.max(1, right(open) - rr), y + row, x + w - rr, y + row + 1, color);
+            int l1 = l + Math.max(1, left(open) - l);
+            int r0 = w - rr - Math.max(1, right(open) - rr);
+            if (row > from && (l != a0 || l1 != a1 || r0 != b0 || w - rr != b1)) {
+                d.fill(x + a0, y + from, x + a1, y + row, color);
+                d.fill(x + b0, y + from, x + b1, y + row, color);
+                from = row;
+            }
+            a0 = l;
+            a1 = l1;
+            b0 = r0;
+            b1 = w - rr;
+        }
+        if (h > 2) {
+            d.fill(x + a0, y + from, x + a1, y + h - 1, color);
+            d.fill(x + b0, y + from, x + b1, y + h - 1, color);
+        }
+        if (h > 1) {
+            d.fill(x + left(rowInset(r, h, h - 1)), y + h - 1, x + w - right(rowInset(r, h, h - 1)), y + h, color);
         }
     }
 
@@ -109,6 +128,25 @@ public final class Shapes {
 
     /** Horizontal inset of row {@code row} (0 = top) of a corner of radius r. */
     private static int cornerInset(int r, int row) {
+        if (r < INSET_RADII && row >= 0 && row < r) {
+            return INSETS[r * (r - 1) / 2 + row];
+        }
+        return insetOf(r, row);
+    }
+
+    /** {@link #cornerInset} for radii below this comes from a table: bevel asks it for each pixel's neighbours. */
+    private static final int INSET_RADII = 64;
+    private static final int[] INSETS = new int[INSET_RADII * (INSET_RADII - 1) / 2];
+
+    static {
+        for (int r = 1; r < INSET_RADII; r++) {
+            for (int row = 0; row < r; row++) {
+                INSETS[r * (r - 1) / 2 + row] = insetOf(r, row);
+            }
+        }
+    }
+
+    private static int insetOf(int r, int row) {
         double dy = r - row - 0.5;
         double dx = Math.sqrt(Math.max(0, r * r - dy * dy));
         return (int) Math.round(r - dx);
@@ -212,7 +250,22 @@ public final class Shapes {
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
         int light = relief == Relief.PRESSED ? bevelDark(face) : bevelLight(face);
         int dark = relief == Relief.PRESSED ? bevelLight(face) : bevelDark(face);
+        // Between the corners every row is the same lit left pixel and shaded right pixel: one tall fill per side.
+        int midFrom = r + 1;
+        int midTo = h - r - 1;
+        if (midTo > midFrom) {
+            if (light != 0) {
+                d.fill(x, y + midFrom, x + 1, y + midTo, light);
+            }
+            if (dark != 0) {
+                d.fill(x + w - 1, y + midFrom, x + w, y + midTo, dark);
+            }
+        }
         for (int row = 0; row < h; row++) {
+            if (row == midFrom && midTo > midFrom) {
+                row = midTo - 1;
+                continue;
+            }
             int inset = rowInset(r, h, row);
             int runStart = -1;
             int runColor = 0;
@@ -247,11 +300,11 @@ public final class Shapes {
     static final int SQUARE_RIGHT = 2;
     static int squareSides;
 
-    private static int left(int inset) {
+    static int left(int inset) {
         return (squareSides & SQUARE_LEFT) != 0 ? 0 : inset;
     }
 
-    private static int right(int inset) {
+    static int right(int inset) {
         return (squareSides & SQUARE_RIGHT) != 0 ? 0 : inset;
     }
 
@@ -360,10 +413,14 @@ public final class Shapes {
 
     /**
      * True when {@code face} is the accent fill (primary, its hover, or a tone between them) and white
-     * reaches 3:1 on it: the same rule as the primary button's text, so a selected tab or segment agrees with it.
+     * reads on it: from 3:1, or from the lower {@link dev.dryaides.minuit.internal.Accent#whiteOn} floor when the
+     * palette's primary text is white. The same rule as the primary button's text, so a selected tab or segment
+     * agrees with it.
      */
     static boolean onAccent(Palette p, int face) {
-        if (contrast(0xFFFFFFFF, face | 0xFF000000) < 3.0) {
+        boolean white = contrast(0xFFFFFFFF, face | 0xFF000000) >= 3.0
+                || p.primaryText() == 0xFFFFFFFF && dev.dryaides.minuit.internal.Accent.whiteOn(face);
+        if (!white) {
             return false;
         }
         int reach = channelGap(p.primary(), p.primaryHover()) + 2;

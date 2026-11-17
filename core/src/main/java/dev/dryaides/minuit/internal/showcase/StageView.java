@@ -69,6 +69,21 @@ final class StageView extends BaseComponent implements Inspector.Host {
     }
 
     @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        Box inner = isOver(mx, my) ? this.stage.tooltipBox(inX(mx), inY(my), room) : null;
+        return inner == null ? null : inner.drawnAt(Math.round(left()), Math.round(top()), scale());
+    }
+
+    @Override
     public void tick() {
         this.stage.tick();
     }

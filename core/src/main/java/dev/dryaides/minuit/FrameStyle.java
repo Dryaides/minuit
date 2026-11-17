@@ -5,7 +5,7 @@ import dev.dryaides.minuit.internal.OfficialPalettes;
 
 /**
  * How a theme draws its surfaces. The palette says which colours; this says which shapes: a
- * stitched leather cover, a bevelled bedrock panel, a flat slate card.
+ * soft bubbly blob, a bevelled bedrock panel, a flat slate card.
  */
 public interface FrameStyle {
 
@@ -49,6 +49,15 @@ public interface FrameStyle {
     /** The drop shadow of a {@link #panel} at x, y, w, h: the panel's own outline, filled with {@code color}. */
     default void shadow(Draw d, Palette p, int x, int y, int w, int h, int color) {
         Shapes.rounded(d, x, y, w, h, corner(), color);
+    }
+
+    /**
+     * Incubating. The effect this family draws when a widget asks for {@code asked} ({@link BaseComponent#effect}):
+     * the same one, or one of its own; null draws nothing.
+     */
+    @Incubating
+    default Effect effectFor(Effect asked) {
+        return asked;
     }
 
     /** The {@link #shadow} of a box floating {@code depth} pixels over what lies under it, at the {@link #popup}'s strength. */
@@ -210,6 +219,66 @@ public interface FrameStyle {
         }
     }
 
+    /**
+     * A {@link #bar} at {@code value} whose part from {@code value} up to {@code trail} shows in {@code trailColor}:
+     * the loss a unit frame drains after a hit. The default draws the bar to the trail in the trail colour, then the
+     * value's part over it in {@code color}; a trail at or under the value draws the plain bar.
+     */
+    @Incubating
+    default void bar(Draw d, Palette p, int x, int y, int w, int h, float value, int color, float trail,
+                     int trailColor) {
+        if (!(trail > value)) {
+            bar(d, p, x, y, w, h, value, color);
+            return;
+        }
+        bar(d, p, x, y, w, h, trail, trailColor);
+        int cut = x + 1 + Math.round(Maths.clamp(value, 0F, 1F) * (w - 2));
+        if (cut > x + 1) {
+            d.scissor(x, y, cut, y + h);
+            bar(d, p, x, y, w, h, trail, color);
+            d.endScissor();
+        }
+    }
+
+    /**
+     * The rarity frame of a slot or a cell {@code w} by {@code h} at x, y, over its well and under its item: a light
+     * wash of {@code color}, a 1 px ring in it and {@code pips} 2 px pips in the corners, clockwise from the top
+     * left, so the level reads without the colour. A 0 colour draws nothing.
+     */
+    @Incubating
+    default void rarity(Draw d, Palette p, int x, int y, int w, int h, int pips, int color) {
+        if (color == 0) {
+            return;
+        }
+        d.fill(x + 1, y + 1, x + w - 1, y + h - 1, Shapes.alpha(color, 0x30));
+        Shapes.ring(d, x, y, w, h, 0, color);
+        int[] px = {x + 1, x + w - 3, x + w - 3, x + 1};
+        int[] py = {y + 1, y + 1, y + h - 3, y + h - 3};
+        for (int i = 0; i < Math.min(4, pips); i++) {
+            d.fill(px[i], py[i], px[i] + 2, py[i] + 2, color);
+        }
+    }
+
+    /**
+     * A {@link #panel}'s speech tail, its tip {@code depth} rows past the panel edge at {@code tipX}: down from the
+     * bottom edge row {@code edgeY}, or up from the top one. The default steps one pixel a row in the panel's face
+     * with a dark rim and opens the edge row over the tail's base, so tail and panel read as one shape.
+     */
+    @Incubating
+    default void tail(Draw d, Palette p, int tipX, int edgeY, int depth, boolean down) {
+        int face = FormLook.surface(p);
+        int rim = p.frameDark();
+        int dir = down ? 1 : -1;
+        for (int r = 0; r <= depth; r++) {
+            int half = depth - r;
+            int ry = edgeY + dir * r;
+            d.fill(tipX - half, ry, tipX + half + 1, ry + 1, rim);
+            if (half > 0) {
+                d.fill(tipX - half + 1, ry, tipX + half, ry + 1, face);
+            }
+        }
+    }
+
     /** The knob of a slider, 7 by 8. */
     default void knob(Draw d, Palette p, int x, int y, boolean lit) {
         Shapes.rounded(d, x, y, 7, 8, 2, p.frameDark());
@@ -317,6 +386,25 @@ public interface FrameStyle {
      */
     default boolean gameWidgets() {
         return false;
+    }
+
+    /**
+     * True for a family whose button is told by its lit top row and shaded bottom row: the chosen segment of a
+     * joined row then keeps that relief and only takes the colour, between a top and a bottom row left to the idle face, in place
+     * of sinking with the relief turned over.
+     */
+    @Incubating
+    default boolean selectedKeepsRelief() {
+        return false;
+    }
+
+    /**
+     * The chosen segment of a joined row for a family whose {@link #selectedKeepsRelief} is true: the button in
+     * {@code face} with its rim, the outer ring of pixels around the relief, left in the idle colour.
+     */
+    @Incubating
+    default void chosenSegment(Draw d, Palette p, int x, int y, int w, int h, int face) {
+        button(d, p, x, y, w, h, null, face, Shapes.Relief.RAISED);
     }
 
     /** The side of a {@link #checkbox} in a row {@code rowHeight} tall: the game's 20, less in a shorter row, so stacked rows never touch. */
@@ -531,6 +619,16 @@ public interface FrameStyle {
     /** A toast's card; the default is the panel. */
     default void toast(Draw d, Palette p, int x, int y, int w, int h) {
         panel(d, p, x, y, w, h);
+    }
+
+    /**
+     * The plate of a disabled button in a family with no button lip and no bleed; the default is a rounded plate in
+     * the disabled colour inside a well-edge outline.
+     */
+    @Incubating
+    default void disabledButton(Draw d, Palette p, int x, int y, int w, int h) {
+        Shapes.rounded(d, x, y, w, h, 3, p.wellEdge());
+        Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, 2, p.disabled());
     }
 
     /** What a {@link TextFieldComponent#masked masked} field draws for each character; the default is a star. */

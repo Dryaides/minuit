@@ -34,9 +34,13 @@ import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import dev.dryaides.minuit.client.ThemeKey;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -78,6 +82,12 @@ final class MinuitForgeClient {
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () ->
                 new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID)));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MinuitClient::themeChoices));
+        modBus.addListener((RegisterKeyMappingsEvent event) -> event.register(ThemeKey.KEY));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                ThemeKey.tick();
+            }
+        });
         modBus.addListener((RegisterClientTooltipComponentFactoriesEvent event) ->
                 event.register(MinuitTooltip.class, MinuitTooltip::client));
         modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(new ThemeReload()));
@@ -85,6 +95,11 @@ final class MinuitForgeClient {
                 "bubbles", (gui, graphics, partial, width, height) -> BubbleLayer.render(graphics, partial)));
         modBus.addListener((RegisterGuiOverlaysEvent event) -> event.registerBelow(VanillaGuiOverlay.CHAT_PANEL.id(),
                 "hud", (gui, graphics, partial, width, height) -> HudFeed.render(graphics, partial)));
+        MinecraftForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+                BubbleLayer.surfaces(event.getPoseStack(), event.getCamera().getPosition());
+            }
+        });
         ClientForms.connect(MinuitForgeClient::send, FormScreen.HOST);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Color.class,
                 MinuitForgeClient::themedTooltip);
@@ -107,7 +122,7 @@ final class MinuitForgeClient {
                 && event.getBorderStart() == event.getOriginalBorderStart()
                 && event.getBorderEnd() == event.getOriginalBorderEnd();
         if (GameTooltips.frame(event.getGraphics(), event.getX(), event.getY(),
-                GameTooltips.width(event.getComponents(), event.getFont()), GameTooltips.height(event.getComponents()),
+                event.getComponents(), event.getFont(),
                 GameTooltips.DEPTH, gameBox)) {
             event.setBackground(0);
             event.setBorderStart(0);

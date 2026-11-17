@@ -55,6 +55,9 @@ public final class ThemeScreen extends MinuitScreen {
         }, this::closeAll, this.parent == null ? null : this::onClose, () -> show(new DemoScreen(this, this.ownThemeId)),
                 this.model);
         page.itemTips(MinuitClient.itemTips(), MinuitClient::itemTips);
+        if (dev.dryaides.minuit.internal.GameToasts.served()) {
+            page.gameToasts(MinuitClient.gameToasts(), MinuitClient::gameToasts);
+        }
         if (wholeGame) {
             page.wholeGame(MinuitClient.wholeGame(), MinuitClient::wholeGame);
         }

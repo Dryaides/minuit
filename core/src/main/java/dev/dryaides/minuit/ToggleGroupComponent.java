@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 /**
  * A row of joined toggle buttons that share their edges, like shadcn's Toggle Group: one plate cut
@@ -19,6 +20,17 @@ public class ToggleGroupComponent extends BaseComponent {
         SINGLE,
         MULTIPLE
     }
+
+    /** How {@link #marked} shows its item. */
+    @Incubating
+    public enum MarkStyle {
+        /** The default: a 1 px accent line under the label. */
+        UNDERLINE,
+        /** The idle face tinted a quarter of the way to the accent; on the chosen item, or a game sprite, the line. */
+        FILL
+    }
+
+    private static final float MARK_FILL = 0.25F;
 
     private final Mode mode;
     private final List<Item> items = new ArrayList<>();
@@ -34,7 +46,10 @@ public class ToggleGroupComponent extends BaseComponent {
     /** Per item, how far its label moves down this frame, set by the row drawn under the labels. */
     private int[] shift = new int[0];
     private int placedX;
+    private int placedW;
     private int placedY;
+    private IntSupplier marked;
+    private MarkStyle markStyle = MarkStyle.UNDERLINE;
 
     /** @param onChange the indexes that are on, after each change made by the player */
     public ToggleGroupComponent(Box box, List<String> labels, Mode mode, Set<Integer> on, Consumer<Set<Integer>> onChange) {
@@ -50,11 +65,28 @@ public class ToggleGroupComponent extends BaseComponent {
         }
         this.placedX = this.x;
         this.placedY = this.y;
+        this.placedW = this.w;
         set(on);
     }
 
-    /** A scroll or a layout moves only this group's x and y; the items follow here before any use of theirs. */
+    @Incubating
+    public boolean required() {
+        return this.required;
+    }
+
+    /**
+     * A scroll or a layout moves this group's x and y, a row may narrow its w; the items follow here before any use
+     * of theirs, cut again into equal cells when the width changed.
+     */
     private void place() {
+        if (this.w != this.placedW) {
+            Box[] cells = new Box("group", this.placedX, this.placedY, this.w, this.h).columns(this.items.size(), 0);
+            for (int i = 0; i < cells.length; i++) {
+                this.items.get(i).x = cells[i].x();
+                this.items.get(i).w = cells[i].w();
+            }
+            this.placedW = this.w;
+        }
         int dx = this.x - this.placedX;
         int dy = this.y - this.placedY;
         if (dx == 0 && dy == 0) {
@@ -101,6 +133,64 @@ public class ToggleGroupComponent extends BaseComponent {
             }
         }
         return 0;
+    }
+
+    /**
+     * A 1 px line in the theme's accent under item {@code index}'s label, across its face, read on every frame;
+     * -1 or out of range for none. For the value an automatic choice resolves to, beside the one chosen.
+     */
+    @Incubating
+    public ToggleGroupComponent marked(IntSupplier index) {
+        this.marked = index;
+        return this;
+    }
+
+    /** The item {@link #marked} names now, or -1. */
+    @Incubating
+    public int markedIndex() {
+        int at = this.marked == null ? -1 : this.marked.getAsInt();
+        return at >= 0 && at < this.items.size() ? at : -1;
+    }
+
+    /** Sets how {@link #marked} shows its item; {@link MarkStyle#UNDERLINE} by default. */
+    @Incubating
+    public ToggleGroupComponent markStyle(MarkStyle style) {
+        this.markStyle = style == null ? MarkStyle.UNDERLINE : style;
+        return this;
+    }
+
+    @Incubating
+    public MarkStyle markStyle() {
+        return this.markStyle;
+    }
+
+    /** True when item {@code index} wears the {@link MarkStyle#FILL} face this frame. */
+    private boolean filled(int index, FrameStyle style) {
+        Item item = this.items.get(index);
+        return this.markStyle == MarkStyle.FILL && markedIndex() == index && this.active && item.active && !item.on
+                && !style.gameWidgets();
+    }
+
+    private static int markFill(Palette p, int idle) {
+        return Shapes.mix(idle, p.accent() | 0xFF000000, MARK_FILL);
+    }
+
+    /** Under the label's 8 px cell, 4 px in from each side so it stays off every family's rim; the label's ink on a coloured face. */
+    private void drawMark(Draw d, Theme theme) {
+        int at = markedIndex();
+        if (at < 0 || filled(at, theme.frame())) {
+            return;
+        }
+        Item item = this.items.get(at);
+        Palette p = theme.palette();
+        boolean usable = this.active && item.active;
+        boolean on = usable && item.on;
+        int tint = this.tints.get(at);
+        int ink = !usable ? p.disabledText() : on && tint != 0 ? Shapes.textOn(p, tint)
+                : on ? p.primaryText() : p.accent();
+        if (item.underY >= 0) {
+            d.fill(item.x + 4, item.underY, item.x + item.w - 4, item.underY + 1, ink);
+        }
     }
 
     public ToggleGroupComponent required(boolean value) {
@@ -180,6 +270,9 @@ public class ToggleGroupComponent extends BaseComponent {
             if (item.tooltip != null && item.isOver(mx, my)) {
                 return item.tooltip;
             }
+            if (item.cut && item.isOver(mx, my)) {
+                return List.of(item.label);
+            }
         }
         return super.tooltipAt(mx, my);
     }
@@ -192,11 +285,13 @@ public class ToggleGroupComponent extends BaseComponent {
             for (Item item : this.items) {
                 item.draw(d, theme, mx, my, this.delta);
             }
+            drawMark(d, theme);
             return;
         }
         for (Item item : this.items) {
             item.draw(d, theme, mx, my, this.delta);
         }
+        drawMark(d, theme);
         Palette p = theme.palette();
         if (theme.frame().gameWidgets()) {
             return;
@@ -223,6 +318,9 @@ public class ToggleGroupComponent extends BaseComponent {
             faces[i] = !usable ? p.disabled() : on[i] && tint != 0 ? Shapes.mix(tint, 0xFFFFFFFF, 0.10F * item.hoverAnim)
                     : on[i] ? Shapes.mix(p.primary(), p.primaryHover(), item.hoverAnim)
                     : Shapes.mix(p.raised(), p.raisedHover(), item.hoverAnim);
+            if (filled(i, theme.frame())) {
+                faces[i] = markFill(p, faces[i]);
+            }
         }
         xs[n] = this.x + this.w;
         this.shift = this.press.row(d, p, theme.frame(), xs, this.y, this.h, faces, on);
@@ -278,6 +376,10 @@ public class ToggleGroupComponent extends BaseComponent {
         final String label;
         final int index;
         boolean on;
+        /** True while the label shows cut with "...", from the last frame. */
+        boolean cut;
+        /** The row under the label's cell, from the last frame; -1 before one. */
+        int underY = -1;
 
         Item(Box box, String label, int index) {
             super(box);
@@ -330,6 +432,9 @@ public class ToggleGroupComponent extends BaseComponent {
                 text = Shapes.textOn(p, face);
             } else {
                 face = Shapes.mix(p.raised(), p.raisedHover(), this.hoverAnim);
+                if (group.filled(this.index, style)) {
+                    face = markFill(p, face);
+                }
                 text = p.raisedText();
             }
             segment(d, theme, this.x, this.y, this.w, this.h, first(), last(), false, face,
@@ -347,7 +452,9 @@ public class ToggleGroupComponent extends BaseComponent {
             int iconW = icon == null ? 0 : icon.width();
             int gap = icon != null && hasText ? 3 : 0;
             int room = this.w - 6 - iconW - gap;
-            int fit = hasText ? Math.min(Math.max(0, room), d.width(this.label)) : 0;
+            int fit = hasText ? d.shrunkWidth(this.label, Math.max(1, room), 0.75F) : 0;
+            this.cut = hasText && d.width(this.label) * 0.75F > Math.max(1, room);
+            this.underY = this.y + sink + (height - 8) / 2 + 8;
             int left = this.x + (this.w - iconW - gap - fit) / 2;
             if (icon != null) {
                 icon.draw(d, left, this.y + sink + Math.max(0, (height - icon.height()) / 2), ink, usable ? 1F : 0.55F);

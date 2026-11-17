@@ -34,6 +34,8 @@ final class Smooth {
     private int[] runs = new int[RUN * 64];
     private int runCount;
     private int[] other = new int[RUN * 64];
+    /** {@link #emit}'s copy of the runs, placed and faded, since {@link Draw#fills} rewrites what it is given. */
+    private int[] out = new int[0];
     private int[] prevRow = new int[0];
     private int[] curRow = new int[0];
     private int clipL;
@@ -357,13 +359,22 @@ final class Smooth {
         int ox = scaled ? 0 : x;
         int oy = scaled ? 0 : y;
         int[] r = runs;
+        if (out.length < runCount * RUN) {
+            out = new int[r.length];
+        }
+        int[] o = out;
         for (int i = 0, at = 0; i < runCount; i++, at += RUN) {
             int c = r[at + 4];
             if (alpha < 255) {
                 c = (((c >>> 24) * alpha / 255) << 24) | (c & 0xFFFFFF);
             }
-            d.fill(ox + r[at], oy + r[at + 1], ox + r[at + 2], oy + r[at + 3], c);
+            o[at] = ox + r[at];
+            o[at + 1] = oy + r[at + 1];
+            o[at + 2] = ox + r[at + 2];
+            o[at + 3] = oy + r[at + 3];
+            o[at + 4] = c;
         }
+        d.fills(o, runCount);
         if (scaled) {
             d.pop();
         }

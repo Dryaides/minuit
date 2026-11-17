@@ -228,6 +228,29 @@ public final class GuiDraw extends Draw {
     }
 
     @Override
+    protected void rects(int[] rects, int count) {
+        if (count < 2 || !TileBatch.fills(this.g, rects, count)) {
+            super.rects(rects, count);
+        }
+    }
+
+    @Override
+    protected void shaded(int x0, int y0, int x1, int y1, int topLeft, int topRight, int bottomLeft,
+                          int bottomRight) {
+        if (topLeft != bottomLeft || topRight != bottomRight) {
+            // a two-triangle quad is not bilinear across four corners: keep core's column bands
+            super.shaded(x0, y0, x1, y1, topLeft, topRight, bottomLeft, bottomRight);
+            return;
+        }
+        // fillGradient only blends top to bottom; a quarter turn lays its top along the left edge
+        this.g.pose().pushMatrix();
+        this.g.pose().translate(x0, y1);
+        this.g.pose().rotate((float) (-Math.PI / 2));
+        this.g.fillGradient(0, 0, y1 - y0, x1 - x0, topLeft, topRight);
+        this.g.pose().popMatrix();
+    }
+
+    @Override
     protected void vertical(int x0, int y0, int x1, int y1, int top, int bottom) {
         this.g.fillGradient(x0, y0, x1, y1, top, bottom);
     }
@@ -285,6 +308,15 @@ public final class GuiDraw extends Draw {
         if (id != null) {
             this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, regionW, regionH, texW, texH, faded(argb));
         }
+    }
+
+    @Override
+    public void blitTintedTiles(String texture, int[] boxes, int count, int texW, int texH, int argb) {
+        Identifier id = GameIds.id(texture);
+        if (id == null || count > 1 && TileBatch.add(this.g, id, boxes, count, texW, texH, faded(argb))) {
+            return;
+        }
+        super.blitTintedTiles(texture, boxes, count, texW, texH, argb);
     }
 
     @Override

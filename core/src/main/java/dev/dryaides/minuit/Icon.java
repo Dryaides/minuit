@@ -115,17 +115,17 @@ public enum Icon {
             ".X...X...",
             "..XXX....",
             ".........")),
-    /** The 9x9 arrow, kept while REFRESH tries Sesame's retry ring. */
+    /** REFRESH mirrored: the counterclockwise turn. */
     REFRESH_ALT(new Glyph(
-            "...X.....",
-            "..XX.....",
-            ".XXXXXX..",
-            "..XX...X.",
-            "...X....X",
-            ".X......X",
-            ".X......X",
-            "..X....X.",
-            "...XXXX..")),
+            "....XXX..",
+            ".X.X...X.",
+            ".XX.....X",
+            ".XXX....X",
+            "........X",
+            "..X.....X",
+            "...X...X.",
+            "....XXX..",
+            ".........")),
     SHUFFLE(new Glyph(
             ".......X.",
             "XXX..XXXX",
@@ -532,15 +532,98 @@ public enum Icon {
             ".X...X...",
             "..XXX.X..",
             "......XX.",
-            ".......XX"));
+            ".......XX")),
+    /** People: a team, a party, the players of a group. Drawn at 16x16 only, so {@link #glyph()} is 16x16 too. Incubating. */
+    USERS(null),
+    /** Several coins: a price list, a wallet, a payout. One coin is {@link #COIN}. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    COINS(null),
+    /** Signal strength: four rising bars, for a status bar. Incubating. */
+    SIGNAL(new Glyph(
+            ".........",
+            ".......XX",
+            ".......XX",
+            ".....XXXX",
+            ".....XXXX",
+            "...XXXXXX",
+            "...XXXXXX",
+            ".XXXXXXXX",
+            ".XXXXXXXX")),
+    /** A battery, empty. A level is drawn by {@link StatusBarComponent#meter}, not by this glyph. Incubating. */
+    BATTERY(new Glyph(
+            "...XXX...",
+            ".XXXXXXX.",
+            ".X.....X.",
+            ".X.....X.",
+            ".X.....X.",
+            ".X.....X.",
+            ".X.....X.",
+            ".X.....X.",
+            ".XXXXXXX.")),
+    /** A command line: a window with a prompt. Incubating. */
+    TERMINAL(new Glyph(
+            "XXXXXXXXX",
+            "XXXXXXXXX",
+            "X.......X",
+            "X.X.....X",
+            "X..X....X",
+            "X.X.....X",
+            "X...XXX.X",
+            "X.......X",
+            "XXXXXXXXX")),
+    /** A map pin: a place, a waypoint. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    PIN(null),
+    /** An eye: visible, watch, show. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    EYE(null),
+    /** A target: an aim, a goal, a quest objective. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    TARGET(null);
 
     private final Glyph glyph;
+    private Glyph glyph16;
 
     Icon(Glyph glyph) {
         this.glyph = glyph;
     }
 
     public Glyph glyph() {
-        return this.glyph;
+        return this.glyph != null ? this.glyph : glyph16();
+    }
+
+    /**
+     * This icon drawn at 16x16, from nikoichu's pixel icons; {@link #glyph()} for the few with no 16x16 drawing
+     * (CARET, DOT, LIST). Opt in where a slot holds 16 px, for example {@code sidebar.iconArt(Icon.SETTINGS.glyph16())}.
+     */
+    @Incubating
+    public Glyph glyph16() {
+        Glyph g = this.glyph16;
+        if (g == null) {
+            g = IconGlyphs16.of(this);
+            if (g == null) {
+                g = this.glyph;
+            }
+            this.glyph16 = g;
+        }
+        return g;
+    }
+
+    /**
+     * The switch to the 16x16 set: a copy of {@code theme} in which every built-in icon the theme does not already
+     * replace draws its {@link #glyph16()}. Slots that cap their icons below 16 ({@code iconSize}) shrink them on
+     * whole screen pixels. The default stays the 9x9 set.
+     */
+    @Incubating
+    public static Theme withGlyphs16(Theme theme) {
+        Theme out = theme;
+        for (Icon icon : values()) {
+            if (icon.hasGlyph16() && theme.icon(icon) == icon.glyph()) {
+                out = out.withIcon(icon, icon.glyph16());
+            }
+        }
+        return out;
+    }
+
+    /** Whether {@link #glyph16()} is a real 16x16 drawing rather than the small glyph. */
+    @Incubating
+    public boolean hasGlyph16() {
+        return IconGlyphs16.of(this) != null;
     }
 }

@@ -3,6 +3,7 @@ package dev.dryaides.minuit.internal;
 import dev.dryaides.minuit.Draw;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -16,6 +17,30 @@ public final class NineSlice {
 
     private NineSlice() {
     }
+
+    /** The tinted tiles of one {@link #tile} call, sent as one {@link Draw#blitTintedTiles} group; reused per thread. */
+    private static final class Tiles {
+        int[] boxes = new int[8 * 64];
+        int count;
+
+        void add(int x, int y, int w, int h, int u, int v) {
+            int at = this.count * 8;
+            if (at + 8 > this.boxes.length) {
+                this.boxes = Arrays.copyOf(this.boxes, this.boxes.length * 2);
+            }
+            this.boxes[at] = x;
+            this.boxes[at + 1] = y;
+            this.boxes[at + 2] = w;
+            this.boxes[at + 3] = h;
+            this.boxes[at + 4] = u;
+            this.boxes[at + 5] = v;
+            this.boxes[at + 6] = w;
+            this.boxes[at + 7] = h;
+            this.count++;
+        }
+    }
+
+    private static final ThreadLocal<Tiles> TILES = ThreadLocal.withInitial(Tiles::new);
 
     /** One drawn piece: its target box, then its source rectangle in the texture, always the same size. */
     public record Piece(int x, int y, int w, int h, int u, int v, int uw, int vh) {
@@ -104,6 +129,11 @@ public final class NineSlice {
         int right = Math.min(r.right(), w / 2);
         int top = Math.min(r.top(), h / 2);
         int bottom = Math.min(r.bottom(), h / 2);
+        Tiles tiles = null;
+        if (tinted) {
+            tiles = TILES.get();
+            tiles.count = 0;
+        }
         for (int row = 0; row < 3; row++) {
             int ty = cut(row, y, top, bottom, h);
             int th = cut(row + 1, y, top, bottom, h) - ty;
@@ -114,8 +144,11 @@ public final class NineSlice {
                 int tw = cut(col + 1, x, left, right, w) - tx;
                 int su = cut(col, r.u(), left, right, r.w());
                 int uw = cut(col + 1, r.u(), left, right, r.w()) - su;
-                repeat(d, r, tx, ty, tw, th, su, sv, uw, vh, alpha, argb, tinted);
+                repeat(d, r, tx, ty, tw, th, su, sv, uw, vh, alpha, tiles);
             }
+        }
+        if (tiles != null && tiles.count > 0) {
+            d.blitTintedTiles(r.texture(), tiles.boxes, tiles.count, r.texW(), r.texH(), argb);
         }
     }
 
@@ -129,9 +162,9 @@ public final class NineSlice {
         };
     }
 
-    /** The other {@code repeat}, blitted as it goes. */
+    /** The other {@code repeat}, blitted as it goes, or gathered into {@code tiles} when tinted. */
     private static void repeat(Draw d, PartTable.Region r, int x, int y, int w, int h, int u, int v, int uw, int vh,
-                               float alpha, int argb, boolean tinted) {
+                               float alpha, Tiles tiles) {
         if (w <= 0 || h <= 0 || uw <= 0 || vh <= 0) {
             return;
         }
@@ -155,7 +188,11 @@ public final class NineSlice {
                     cy -= ny;
                     ph++;
                 }
-                region(d, r, px, py, pw, ph, u + (uw - pw) / 2, v + (vh - ph) / 2, pw, ph, alpha, argb, tinted);
+                if (tiles != null) {
+                    tiles.add(px, py, pw, ph, u + (uw - pw) / 2, v + (vh - ph) / 2);
+                } else {
+                    region(d, r, px, py, pw, ph, u + (uw - pw) / 2, v + (vh - ph) / 2, pw, ph, alpha, 0, false);
+                }
                 py += ph;
             }
             px += pw;
@@ -208,9 +245,19 @@ public final class NineSlice {
     }
 
     private static void blit(Draw d, PartTable.Region r, List<Piece> pieces, int argb) {
+        int[] boxes = new int[pieces.size() * 8];
+        int at = 0;
         for (Piece p : pieces) {
-            d.blitTinted(r.texture(), p.x(), p.y(), p.w(), p.h(), p.u(), p.v(), p.uw(), p.vh(), r.texW(), r.texH(), argb);
+            boxes[at++] = p.x();
+            boxes[at++] = p.y();
+            boxes[at++] = p.w();
+            boxes[at++] = p.h();
+            boxes[at++] = p.u();
+            boxes[at++] = p.v();
+            boxes[at++] = p.uw();
+            boxes[at++] = p.vh();
         }
+        d.blitTintedTiles(r.texture(), boxes, pieces.size(), r.texW(), r.texH(), argb);
     }
 
     /** The non-empty pieces, row by row; a border wider than half the box is cut to half, as in the game. */

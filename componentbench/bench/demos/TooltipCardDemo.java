@@ -112,6 +112,10 @@ public final class TooltipCardDemo implements Demo {
             .hint("{Shift} details  {Ctrl+mouse:left} pick", Role.TEXT_SOFT)
             .hint("{mouse:right} Sell", Role.ACCENT)
             .build()));
+        stage.state("tip text no lone word", 230, 80, s -> show(s, Tip.card()
+            .width(147)
+            .line("Supporters get 5 a day and 30 a month instead of 2 and 5.")
+            .build()));
         stage.state("title longer than the card", 230, 110, s -> show(s, Tip.card()
             .title("Enchanted Netherite Pickaxe of the Endless Deep Mines")
             .line(Span.of("Mines faster.", Role.TEXT_SOFT))

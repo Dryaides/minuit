@@ -15,6 +15,7 @@ public class TabsComponent extends BaseComponent {
     public static final int GAP = 4;
 
     private final List<ButtonComponent> tabs = new ArrayList<>();
+    private List<Integer> shownOrder;
     private int index;
     /** Milliseconds the page glides in after a switch, eased out. */
     public static final int SLIDE_MS = 170;
@@ -30,11 +31,14 @@ public class TabsComponent extends BaseComponent {
     private IconArt[] icons = new IconArt[0];
     private int[] tints = new int[0];
     private boolean labelOnShown;
+    private int iconSize;
     private int laidGap = GAP, laidX, laidY, laidW, laidH;
+    private final IntConsumer onSelect;
 
     /** @param onSelect the index of the tab clicked, after it is shown */
     public TabsComponent(Box box, List<String> labels, int index, IntConsumer onSelect) {
         super(box);
+        this.onSelect = onSelect;
         Box[] cells = box.columns(labels.size(), GAP);
         for (int i = 0; i < labels.size(); i++) {
             int tab = i;
@@ -64,24 +68,34 @@ public class TabsComponent extends BaseComponent {
                 && this.h == this.laidH) {
             return;
         }
-        int count = this.tabs.size();
+        List<Integer> order = shownTabs();
+        int count = order.size();
         int width = (this.w - gap * (count - 1)) / Math.max(1, count);
         int wide = width;
-        if (this.labelOnShown && count > 1 && this.index >= 0 && this.index < count) {
+        if (this.labelOnShown && count > 1 && this.index >= 0 && this.index < this.tabs.size()) {
             String label = this.labels.get(this.index);
             int want = iconSpan(this.index, label, this.h) + TextMeasure.width(label) + 10;
             wide = Math.max(width, Math.min(want, this.w - gap * (count - 1) - (count - 1) * this.h));
             width = (this.w - gap * (count - 1) - wide) / (count - 1);
         }
         int at = this.x;
-        for (int i = 0; i < count; i++) {
+        for (int k = 0; k < count; k++) {
+            int i = order.get(k);
             ButtonComponent tab = this.tabs.get(i);
             int cell = this.labelOnShown && count > 1 ? (i == this.index ? wide : width) : width;
             tab.x = at;
             tab.y = this.y;
-            tab.w = i == count - 1 ? this.x + this.w - tab.x : cell;
+            tab.w = k == count - 1 ? this.x + this.w - tab.x : cell;
             tab.h = this.h;
             at += cell + gap;
+        }
+        for (ButtonComponent tab : this.tabs) {
+            if (!tab.visible) {
+                tab.x = this.x;
+                tab.y = this.y;
+                tab.w = 0;
+                tab.h = this.h;
+            }
         }
         this.laidGap = gap;
         this.laidX = this.x;
@@ -140,6 +154,63 @@ public class TabsComponent extends BaseComponent {
         return !this.tabs.get(index).active;
     }
 
+    /**
+     * Takes tab {@code index} out of the strip, or puts it back: the other tabs share the row as if it were not
+     * there, and clicks, Tab and Ctrl+Tab skip it. Indexes do not change. When the shown tab is hidden, the
+     * nearest shown tab is selected and the select callback runs for it. A bad index is ignored.
+     */
+    @Incubating
+    public TabsComponent hidden(int index, boolean hidden) {
+        if (index < 0 || index >= this.tabs.size() || this.tabs.get(index).visible == !hidden) {
+            return this;
+        }
+        this.tabs.get(index).visible = !hidden;
+        this.shownOrder = null;
+        this.laidW = -1;
+        if (hidden && index == this.index) {
+            int next = nearestShown(index);
+            if (next >= 0) {
+                select(next);
+                this.onSelect.accept(next);
+            }
+        }
+        return this;
+    }
+
+    @Incubating
+    public boolean isHidden(int index) {
+        return !this.tabs.get(index).visible;
+    }
+
+    /** The indexes of the tabs not {@link #hidden}, in order. */
+    private List<Integer> shownTabs() {
+        if (this.shownOrder == null) {
+            List<Integer> shown = new ArrayList<>(this.tabs.size());
+            for (int i = 0; i < this.tabs.size(); i++) {
+                if (this.tabs.get(i).visible) {
+                    shown.add(i);
+                }
+            }
+            this.shownOrder = List.copyOf(shown);
+        }
+        return this.shownOrder;
+    }
+
+    /** The shown tab closest to {@code index}, an enabled one first, the later side on a tie; -1 when all are hidden. */
+    private int nearestShown(int index) {
+        for (boolean wantActive : new boolean[]{true, false}) {
+            for (int dist = 1; dist < this.tabs.size(); dist++) {
+                for (int i : new int[]{index + dist, index - dist}) {
+                    if (i >= 0 && i < this.tabs.size() && this.tabs.get(i).visible
+                            && (!wantActive || this.tabs.get(i).active)) {
+                        return i;
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
     @Override
     public List<String> tooltipAt(double mx, double my) {
         for (ButtonComponent tab : this.tabs) {
@@ -158,7 +229,12 @@ public class TabsComponent extends BaseComponent {
         return Math.round(this.page.offsetX(width * 0.12F));
     }
 
+    /** Shows tab {@code index}; a {@link #hidden} one gives way to the nearest shown tab. */
     public void select(int index) {
+        if (index >= 0 && index < this.tabs.size() && !this.tabs.get(index).visible) {
+            int next = nearestShown(index);
+            index = next >= 0 ? next : index;
+        }
         this.index = index;
         for (int i = 0; i < this.tabs.size(); i++) {
             ButtonComponent tab = this.tabs.get(i);
@@ -248,11 +324,32 @@ public class TabsComponent extends BaseComponent {
 
     private int iconSpan(int i, String label, int h) {
         IconArt art = iconOf(i);
-        return art == null ? 0 : ItemArt.sideFor(art, h - 4) + (label.isEmpty() ? 0 : 3);
+        return art == null ? 0 : ItemArt.sideFor(art, room(h - 4)) + (label.isEmpty() ? 0 : 3);
+    }
+
+    /** {@code room} capped by {@link #iconSize}, when one is set. */
+    private int room(int room) {
+        return this.iconSize > 0 ? Math.min(this.iconSize, room) : room;
+    }
+
+    /**
+     * The icon's cap in GUI px; taller art shrinks to it on whole screen pixels. 0, the default, lets art take the
+     * tab face's height less 4. The tabs keep the box's height: give them a box {@code iconSize + 4} tall for 16 px art.
+     */
+    @Incubating
+    public TabsComponent iconSize(int size) {
+        this.iconSize = Math.max(0, size);
+        this.laidW = -1;
+        return this;
     }
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        renderTabs(d, theme, mx, my);
+        drawKeyCaps(d, theme);
+    }
+
+    private void renderTabs(Draw d, Theme theme, int mx, int my) {
         FrameStyle style = theme.frame();
         if (this.press == PressStyle.LINE) {
             layout(0);
@@ -270,7 +367,7 @@ public class TabsComponent extends BaseComponent {
             partTabs(d, theme, style, mx, my, gap);
             return;
         }
-        for (int i = 0; i < this.tabs.size(); i++) {
+        for (int i : shownTabs()) {
             if (gap >= 0 || i != this.index) {
                 this.tabs.get(i).draw(d, theme, mx, my, this.delta);
             }
@@ -286,11 +383,13 @@ public class TabsComponent extends BaseComponent {
     /** Each tab drawn by the frame's tab part, the shown one last when they overlap. */
     private void partTabs(Draw d, Theme theme, FrameStyle style, int mx, int my, int gap) {
         Palette p = theme.palette();
-        int n = this.tabs.size();
+        List<Integer> order = shownTabs();
+        int n = order.size();
+        int at = order.indexOf(this.index);
         for (int k = 0; k < n; k++) {
             // Overlapping tabs: the shown one is drawn last, over its neighbours' edges.
-            int i = gap >= 0 || this.index < 0 || this.index >= n ? k
-                    : k == n - 1 ? this.index : k >= this.index ? k + 1 : k;
+            int slot = gap >= 0 || at < 0 ? k : k == n - 1 ? at : k >= at ? k + 1 : k;
+            int i = order.get(slot);
             ButtonComponent tab = this.tabs.get(i);
             boolean shown = i == this.index;
             boolean lit = tab.active && (tab.focused || tab.isOver(mx, my));
@@ -302,11 +401,11 @@ public class TabsComponent extends BaseComponent {
             int fit = Math.min(d.width(label), tab.w - 6 - icon);
             int left = tab.x + (tab.w - fit - icon) / 2;
             int ink = shown && tab.active ? Shapes.textOn(p, style.selectedFace(p, 0F)) : style.tabText(p, shown, tab.active);
-            ItemArt.inRow(d, p, iconOf(i), left, top, bottom - top, bottom - top, ink, tab.active);
+            ItemArt.inRow(d, p, iconOf(i), left, top, bottom - top, room(bottom - top), ink, tab.active);
             d.textIn(label, new Box("", left + icon, top, tab.w - 6 - icon, bottom - top), ink);
-            if (i + 1 < n && gap > 0) {
+            if (slot + 1 < n && gap > 0) {
                 int edge = tab.x + tab.w;
-                style.tabRule(d, p, edge, tab.y, this.tabs.get(i + 1).x - edge, tab.h);
+                style.tabRule(d, p, edge, tab.y, this.tabs.get(order.get(slot + 1)).x - edge, tab.h);
             }
         }
     }
@@ -314,44 +413,47 @@ public class TabsComponent extends BaseComponent {
     /** The tabs as one joined row in {@link #press}, labels on the faces, and the optional bar under the shown one. */
     private void joined(Draw d, Theme theme, FrameStyle style, int mx, int my) {
         Palette p = theme.palette();
-        int n = this.tabs.size();
+        List<Integer> order = shownTabs();
+        int n = order.size();
         int[] xs = new int[n + 1];
         int[] faces = new int[n];
         boolean[] shown = new boolean[n];
-        for (int i = 0; i < n; i++) {
+        for (int k = 0; k < n; k++) {
+            int i = order.get(k);
             ButtonComponent tab = this.tabs.get(i);
-            xs[i] = tab.x;
-            shown[i] = tab.active && i == this.index;
+            xs[k] = tab.x;
+            shown[k] = tab.active && i == this.index;
             float hover = tab.active && (tab.focused || tab.isOver(mx, my)) ? 1F : 0F;
             int tint = i < this.tints.length ? this.tints[i] : 0;
-            faces[i] = !tab.active ? p.disabled() : shown[i] && tint != 0 ? tint
-                    : shown[i] ? style.selectedFace(p, hover)
+            faces[k] = !tab.active ? p.disabled() : shown[k] && tint != 0 ? tint
+                    : shown[k] ? style.selectedFace(p, hover)
                     : Shapes.mix(p.raised(), p.raisedHover(), hover);
         }
         xs[n] = this.x + this.w;
         int[] shift = this.press.row(d, p, style, xs, this.y, this.h, faces, shown);
         int faceH = PressStyle.faceHeight(style, this.h);
         boolean bar = this.underline != null ? this.underline : bedrock(style);
-        for (int i = 0; i < n; i++) {
+        for (int k = 0; k < n; k++) {
+            int i = order.get(k);
             ButtonComponent tab = this.tabs.get(i);
-            int ink = !tab.active ? p.disabledText() : shown[i] ? Shapes.textOn(p, faces[i]) : p.raisedText();
-            String label = shownLabel(i, shown[i]);
+            int ink = !tab.active ? p.disabledText() : shown[k] ? Shapes.textOn(p, faces[k]) : p.raisedText();
+            String label = shownLabel(i, shown[k]);
             int icon = iconSpan(i, label, faceH);
             int extra = badgeWidth(i);
             int room = tab.w - 6 - extra - icon;
-            int fit = Math.min(room, d.width(label));
+            int fit = d.shrunkWidth(label, room, 0.75F);
             int lx = tab.x + (tab.w - fit - extra - icon) / 2;
-            ItemArt.inRow(d, p, iconOf(i), lx, this.y + shift[i], faceH, faceH - 4, ink, tab.active);
+            ItemArt.inRow(d, p, iconOf(i), lx, this.y + shift[k], faceH, room(faceH - 4), ink, tab.active);
             lx += icon;
-            d.textShrink(label, lx, this.y + shift[i], room, faceH, 0.75F, ink);
-            drawBadge(d, theme, i, lx + fit + BADGE_GAP, this.y + shift[i] + (faceH - BadgeComponent.HEIGHT) / 2);
-            if (bar && shown[i]) {
+            d.textShrink(label, lx, this.y + shift[k], room, faceH, 0.75F, ink);
+            drawBadge(d, theme, i, lx + fit + BADGE_GAP, this.y + shift[k] + (faceH - BadgeComponent.HEIGHT) / 2);
+            if (bar && shown[k]) {
                 // Bedrock's own tab rule runs under the middle of the label, not its whole width.
-                int by = this.y + shift[i] + (faceH + 9) / 2 + 1;
+                int by = this.y + shift[k] + (faceH + 9) / 2 + 1;
                 int u = Math.max(4, fit / 2);
                 d.fill(lx + (fit - u) / 2, by, lx + (fit - u) / 2 + u, by + 1, ink);
-            } else if (shown[i]) {
-                style.selectedMark(d, p, tab.x, this.y + shift[i], tab.w, this.h - shift[i], faces[i]);
+            } else if (shown[k]) {
+                style.selectedMark(d, p, tab.x, this.y + shift[k], tab.w, this.h - shift[k], faces[k]);
             }
         }
         if (this.separator) {
@@ -407,14 +509,14 @@ public class TabsComponent extends BaseComponent {
     private void line(Draw d, Theme theme, int mx, int my) {
         Palette p = theme.palette();
         d.fill(this.x, this.y + this.h - 1, this.x + this.w, this.y + this.h, p.surfaceEdge());
-        for (int i = 0; i < this.tabs.size(); i++) {
+        for (int i : shownTabs()) {
             ButtonComponent tab = this.tabs.get(i);
             boolean shown = tab.active && i == this.index;
             boolean lit = tab.active && (tab.focused || tab.isOver(mx, my));
             int ink = !tab.active ? p.disabledText() : shown || lit ? p.text() : p.textSoft();
             int extra = badgeWidth(i);
             int room = tab.w - 6 - extra;
-            int fit = Math.min(room, d.width(tab.label));
+            int fit = d.shrunkWidth(tab.label, room, 0.75F);
             int lx = tab.x + (tab.w - fit - extra) / 2;
             int faceH = this.h - LINE_BAR;
             d.textShrink(tab.label, lx, this.y, room, faceH, 0.75F, ink);
@@ -443,7 +545,7 @@ public class TabsComponent extends BaseComponent {
 
     @Override
     public List<BaseComponent> stops() {
-        return this.active ? this.tabs.stream().filter(tab -> tab.active).map(tab -> (BaseComponent) tab).toList()
+        return this.active ? this.tabs.stream().filter(tab -> tab.active && tab.visible).map(tab -> (BaseComponent) tab).toList()
                 : List.of();
     }
 
@@ -451,5 +553,104 @@ public class TabsComponent extends BaseComponent {
     public boolean mouseReleased(double mx, double my, int button) {
         this.tabs.forEach(tab -> tab.mouseReleased(mx, my, button));
         return false;
+    }
+
+    // --- key caps (RPG kit: category tabs switched by a key) ---------------------------------
+
+    /** The height of a tab's key cap. */
+    private static final int CAP_H = 11;
+    /** How far a key cap hangs past its tab's bottom right corner, inside the family's bleed. */
+    private static final int CAP_OUT = 2;
+    private String[] keyCaps = new String[0];
+    private String cycleKey;
+
+    /**
+     * The key that switches to each tab, in tab order, drawn as a small cap on the tab's bottom right corner: icon
+     * tabs of a game inventory ("1", "2", "Q"). Null or empty skips a tab. The keys reach the tabs through
+     * {@link #pressKey}, which the host panel calls from its own {@code charTyped} after its widgets, so a text
+     * field that is typing keeps the letter: {@code if (!super.charTyped(cp)) tabs.pressKey(cp);}.
+     */
+    @Incubating
+    public TabsComponent keyCaps(String... keys) {
+        this.keyCaps = keys == null ? new String[0] : keys.clone();
+        return this;
+    }
+
+    /** The key that shows the next tab, wrapping, as a "Cycle category" hint names it; null for none. */
+    @Incubating
+    public TabsComponent cycleKey(String key) {
+        this.cycleKey = key;
+        return this;
+    }
+
+    /**
+     * A typed character from the host panel: the tab whose {@link #keyCaps key} it is, or the next tab for the
+     * {@link #cycleKey}, is shown and reported to the select callback. Letters match either case. False when no
+     * tab took it, the tabs are inactive or hidden, or the tab is disabled.
+     */
+    @Incubating
+    public boolean pressKey(int codepoint) {
+        if (!this.active || !this.visible) {
+            return false;
+        }
+        int tab = tabForKey(this.keyCaps, codepoint);
+        if (tab < 0 && keyMatches(this.cycleKey, codepoint)) {
+            tab = nextTab(shownTabs(), i -> !isDisabled(i), this.index);
+        }
+        if (tab < 0 || tab >= this.tabs.size() || isDisabled(tab) || isHidden(tab)) {
+            return false;
+        }
+        BaseComponent.click();
+        if (tab != this.index) {
+            this.page = new Glide(tab > this.index ? Slide.RIGHT : Slide.LEFT, SLIDE_MS);
+            this.page.replay();
+        }
+        select(tab);
+        this.onSelect.accept(tab);
+        return true;
+    }
+
+    /** The first tab whose key is the one {@code codepoint} types, or -1. */
+    static int tabForKey(String[] keys, int codepoint) {
+        for (int i = 0; i < keys.length; i++) {
+            if (keyMatches(keys[i], codepoint)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean keyMatches(String key, int codepoint) {
+        if (key == null || key.isEmpty() || key.codePointCount(0, key.length()) != 1) {
+            return false;
+        }
+        int own = key.codePointAt(0);
+        return own == codepoint || Character.toLowerCase(own) == Character.toLowerCase(codepoint);
+    }
+
+    /** The tab after {@code from} in {@code order} that {@code open} lets through, wrapping; -1 when none does. */
+    static int nextTab(List<Integer> order, java.util.function.IntPredicate open, int from) {
+        int at = order.indexOf(from);
+        for (int k = 1; k <= order.size(); k++) {
+            int i = order.get(Math.floorMod(at + k, order.size()));
+            if (i != from && open.test(i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void drawKeyCaps(Draw d, Theme theme) {
+        for (int i = 0; i < Math.min(this.keyCaps.length, this.tabs.size()); i++) {
+            String key = this.keyCaps[i];
+            ButtonComponent tab = this.tabs.get(i);
+            if (key == null || key.isEmpty() || !tab.visible || tab.w <= 0) {
+                continue;
+            }
+            List<String> shown = List.of(key);
+            int capW = KbdComponent.keysWidth(shown, CAP_H);
+            KbdComponent.drawKeys(d, theme, tab.x + tab.w - capW + CAP_OUT, tab.y + tab.h - CAP_H + CAP_OUT, CAP_H,
+                    shown, this.active && !isDisabled(i), false);
+        }
     }
 }

@@ -8,6 +8,7 @@
   ],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.AdvancementToastMixin",
     "client.ClientTextTooltipMixin",
     "client.GuiGraphicsExtractorInvoker",
     "client.GuiGraphicsExtractorMixin",

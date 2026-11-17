@@ -27,10 +27,11 @@ public class HudCountdown extends HudPart {
     private long flashStart = Long.MIN_VALUE;
     private long flashMs;
     private boolean wasFlashing;
+    private String steady;
 
     public HudCountdown(String modId, String id, HudAnchor anchor) {
         super(modId, id, anchor, 2 * PAD + 1, 2 * PAD + 8);
-        this.visible = () -> this.remaining >= 0 || flashing();
+        this.visible = () -> this.remaining >= 0 || this.steady != null || flashing();
     }
 
     public HudCountdown label(String words) {
@@ -67,6 +68,24 @@ public class HudCountdown extends HudPart {
         return this;
     }
 
+    /**
+     * Steady text-only mode: shows {@code words} alone, with no time, no blink and the usual text colour, until
+     * {@code text(null)} goes back to the countdown ("Waiting for players", "Round over"). The part shows even with a
+     * negative {@link #remaining}. A {@link #flash} still takes the part while it runs.
+     */
+    @Incubating
+    public HudCountdown text(String words) {
+        String now = words == null || words.isEmpty() ? null : words;
+        if (now != null && !now.equals(this.steady)) {
+            wake();
+        }
+        if (!java.util.Objects.equals(now, this.steady)) {
+            this.measure = true;
+        }
+        this.steady = now;
+        return this;
+    }
+
     /** Whether a {@link #flash} is showing. */
     public boolean flashing() {
         return this.flashStart != Long.MIN_VALUE
@@ -88,7 +107,8 @@ public class HudCountdown extends HudPart {
             this.shownSecond = second;
             this.measure = false;
             String time = CountdownComponent.format(this.remaining);
-            this.text = flash ? this.flashText : this.label.isEmpty() ? time : this.label + " " + time;
+            this.text = flash ? this.flashText : this.steady != null ? this.steady
+                    : this.label.isEmpty() ? time : this.label + " " + time;
             size(2 * PAD + d.width(this.text) + 1, this.h);
         }
     }
@@ -102,7 +122,7 @@ public class HudCountdown extends HudPart {
                 && (BaseComponent.clock().getAsLong() - this.flashStart) / BLINK_MS % 2 == 1) {
             return;
         }
-        boolean warn = flash || this.warnUnder > 0 && this.remaining <= this.warnUnder;
+        boolean warn = flash || this.steady == null && this.warnUnder > 0 && this.remaining <= this.warnUnder;
         int ink = warn ? Shapes.readable(p.warn(), p.surface()) : Shapes.textFor(p, p.text(), p.surface());
         d.text(this.text, x + PAD, y + (this.h - 8) / 2 + 1, ink);
     }

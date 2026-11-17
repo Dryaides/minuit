@@ -89,6 +89,7 @@ public final class PerfBench {
         String mcJar = System.getProperty("bench.mcjar", "");
         BenchFont font = new BenchFont(mcJar);
         Textures textures = new Textures(assets, mcJar);
+        dev.dryaides.minuit.internal.ImageFamily.install(new BenchImages(textures));
         TextMeasure.font = font::width;
         Main.loadThemes(assets);
         Words words = Main.loadWords(assets);

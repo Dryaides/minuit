@@ -87,6 +87,28 @@ public class RangeSliderComponent extends BaseComponent {
         normalize();
     }
 
+    /** Sets {@link #low} through {@link #set}, so it stays on a stop and in order. */
+    @Incubating
+    public RangeSliderComponent low(int low) {
+        return set(low, this.high);
+    }
+
+    @Incubating
+    public int low() {
+        return this.low;
+    }
+
+    /** Sets {@link #high} through {@link #set}, so it stays on a stop and in order. */
+    @Incubating
+    public RangeSliderComponent high(int high) {
+        return set(this.low, high);
+    }
+
+    @Incubating
+    public int high() {
+        return this.high;
+    }
+
     /** Whole steps between stops, from {@code min}. Below 1 means 1. */
     public RangeSliderComponent step(int step) {
         this.step = Math.max(1, step);

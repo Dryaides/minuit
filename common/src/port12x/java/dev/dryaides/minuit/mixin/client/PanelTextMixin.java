@@ -21,6 +21,7 @@ public abstract class PanelTextMixin {
             "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)I"},
             at = @At("HEAD"), argsOnly = true, ordinal = 2, require = 0)
     private int minuit$panelInk(int color) {
-        return GameScreens.current() instanceof AbstractContainerScreen<?> ? WholeGame.panelText(color) : color;
+        return WholeGame.packLoaded() && GameScreens.current() instanceof AbstractContainerScreen<?>
+                ? WholeGame.panelText(color) : color;
     }
 }

@@ -29,4 +29,9 @@ final class HoverGlows<T> {
         }
         return now;
     }
+
+    /** The glow {@link #of} gave {@code item} this frame, without easing it again. */
+    float peek(T item) {
+        return this.lit.getOrDefault(item, 0F);
+    }
 }

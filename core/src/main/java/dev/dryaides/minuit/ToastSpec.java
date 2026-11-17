@@ -13,9 +13,21 @@ package dev.dryaides.minuit;
  * @param count  null, or a number that counts up from 0 under the title (a reward)
  * @param variant null for the plain toast, or a severity: an accent stripe, the title and, with no icon given,
  *                the {@link AlertComponent} icon, all in the theme's colour for it
+ * @param width  the card's width in px, 0 for {@link ToastArt#W}; see {@link #width(int)}
+ * @param keyHint null, or the line of key caps along the card's bottom; see {@link #keyHint(String)}
  */
 public record ToastSpec(String title, String body, IconArt icon, int millis, String key, boolean stacked, Count count,
-                        AlertComponent.Variant variant) {
+                        AlertComponent.Variant variant, int width, InputLine keyHint) {
+
+    public ToastSpec(String title, String body, IconArt icon, int millis, String key, boolean stacked, Count count,
+                     AlertComponent.Variant variant) {
+        this(title, body, icon, millis, key, stacked, count, variant, 0, null);
+    }
+
+    public ToastSpec(String title, String body, IconArt icon, int millis, String key, boolean stacked, Count count,
+                     AlertComponent.Variant variant, int width) {
+        this(title, body, icon, millis, key, stacked, count, variant, width, null);
+    }
 
     /**
      * A number that counts up from 0 to {@code amount} over {@code ms}, written by {@code format} and {@code unit}
@@ -68,6 +80,7 @@ public record ToastSpec(String title, String body, IconArt icon, int millis, Str
         title = title == null ? "" : title;
         body = body == null ? "" : body;
         millis = Math.max(500, millis);
+        width = width <= 0 ? 0 : Math.max(ToastArt.MIN_W, width);
     }
 
     public static ToastSpec of(String title, String body) {
@@ -87,15 +100,15 @@ public record ToastSpec(String title, String body, IconArt icon, int millis, Str
     }
 
     public ToastSpec icon(IconArt icon) {
-        return new ToastSpec(this.title, this.body, icon, this.millis, this.key, this.stacked, this.count, this.variant);
+        return new ToastSpec(this.title, this.body, icon, this.millis, this.key, this.stacked, this.count, this.variant, this.width, this.keyHint);
     }
 
     public ToastSpec millis(int ms) {
-        return new ToastSpec(this.title, this.body, this.icon, ms, this.key, this.stacked, this.count, this.variant);
+        return new ToastSpec(this.title, this.body, this.icon, ms, this.key, this.stacked, this.count, this.variant, this.width, this.keyHint);
     }
 
     public ToastSpec key(String key) {
-        return new ToastSpec(this.title, this.body, this.icon, this.millis, key, this.stacked, this.count, this.variant);
+        return new ToastSpec(this.title, this.body, this.icon, this.millis, key, this.stacked, this.count, this.variant, this.width, this.keyHint);
     }
 
     /**
@@ -104,20 +117,62 @@ public record ToastSpec(String title, String body, IconArt icon, int millis, Str
      */
     @Incubating
     public ToastSpec variant(AlertComponent.Variant variant) {
-        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked, this.count, variant);
+        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked, this.count, variant, this.width, this.keyHint);
+    }
+
+    /**
+     * The card's width in px, at least {@link ToastArt#MIN_W}; 0, the default, keeps {@link ToastArt#W}. A narrower
+     * card keeps four stacked toasts clear of a wide panel's edge: the title is cut to fit and the body wraps
+     * in what is left, the second line ending in an ellipsis. In game the toast stack must report this width
+     * too (the loader's toast class reads {@code ToastSpec.width()}).
+     */
+    @Incubating
+    public ToastSpec width(int width) {
+        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked, this.count, this.variant, width, this.keyHint);
+    }
+
+    /** The card's width in px: {@link #width} or {@link ToastArt#W}. */
+    @Incubating
+    public int cardWidth() {
+        return this.width == 0 ? ToastArt.W : this.width;
+    }
+
+    /**
+     * The card's height in px, measured with {@link TextMeasure#font}: {@link ToastArt#H} for every toast without a
+     * {@link #keyHint}; with one, {@link ToastArt#PAD} above and below the title, the body lines wrapped to the card
+     * ({@link ToastArt#MAX_BODY_LINES} at most) or the count's number, {@link ToastArt#LINE} each, then
+     * {@link ToastArt#GAP} and the key cap row, never under {@link ToastArt#H}. The toast stack must report it in game.
+     */
+    @Incubating
+    public int cardHeight() {
+        return ToastArt.height(TextMeasure.draw(), this, true);
+    }
+
+    /**
+     * A line of key caps and words along the bottom of the card, for a toast the player answers from the game:
+     * {@code "{J} Accept  {K} Decline"}, written as {@link InputLine#parse} reads it. The title and the first body
+     * line sit above it, with no fade. The mod handles the keys itself. The other setters keep it; null or an empty
+     * template removes it. Toasts cannot take a click in game, since the game shows them with no cursor; the key is
+     * the way to answer one.
+     */
+    @Incubating
+    public ToastSpec keyHint(String template) {
+        InputLine hint = template == null || template.isEmpty() ? null : InputLine.parse(template);
+        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked, this.count, this.variant,
+                this.width, hint);
     }
 
     /** True to show the title and two body lines together, with no title fade. */
     @Incubating
     public ToastSpec stacked(boolean stacked) {
-        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, stacked, this.count, this.variant);
+        return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, stacked, this.count, this.variant, this.width, this.keyHint);
     }
 
     /** A number counting up from 0 to {@code to} over {@link #COUNT_MS} under the title; the body follows it. */
     @Incubating
     public ToastSpec count(long to, String unit) {
         return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked,
-                new Count(to, unit, COUNT_MS), this.variant);
+                new Count(to, unit, COUNT_MS), this.variant, this.width, this.keyHint);
     }
 
     /**
@@ -127,6 +182,6 @@ public record ToastSpec(String title, String body, IconArt icon, int millis, Str
     @Incubating
     public ToastSpec count(double to, int decimals, String unit) {
         return new ToastSpec(this.title, this.body, this.icon, this.millis, this.key, this.stacked,
-                new Count(to, unit, COUNT_MS, v -> AmountFormat.compact(v, decimals)), this.variant);
+                new Count(to, unit, COUNT_MS, v -> AmountFormat.compact(v, decimals)), this.variant, this.width, this.keyHint);
     }
 }

@@ -88,6 +88,7 @@ processResources {
     from(legacyLang)
     from(rootProject.file('common/src/main/resources')) {
         include 'META-INF/licenses/**'
+        include 'FAIR_USE.md'
     }
     def props = [mod_id: mod_id, mod_name: mod_name, version: project.version, description: project.description,
                  mod_author: mod_author, sources_url: sources_url, minecraft_version: versionProps.minecraft_version]

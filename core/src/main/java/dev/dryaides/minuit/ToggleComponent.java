@@ -13,6 +13,7 @@ public class ToggleComponent extends BaseComponent {
     public String label;
     private final Consumer<Boolean> onChange;
     public boolean value;
+    private String caption;
     private float knob;
     /** Where the knob was and when, as the last flip started it; the keyframes of {@link MotionStyle#BOUNCY} run from there. */
     private float flipFrom;
@@ -56,6 +57,34 @@ public class ToggleComponent extends BaseComponent {
         return this.label;
     }
 
+    /**
+     * A second line under the label in the faint text colour, cut with "..." when too long; null removes it. The
+     * switch stays beside the label line, so give the toggle a box of {@link #CAPTION_HEIGHT} or more.
+     */
+    @Incubating
+    public ToggleComponent caption(String caption) {
+        this.caption = caption == null || caption.isEmpty() ? null : caption;
+        return this;
+    }
+
+    @Incubating
+    public String caption() {
+        return this.caption;
+    }
+
+    /** The box height a toggle with a {@link #caption} needs: the label line and the caption line. Incubating. */
+    public static final int CAPTION_HEIGHT = 21;
+
+    private int lineHeight() {
+        return this.caption == null ? this.h : Math.min(this.h, 11);
+    }
+
+    private void drawCaption(Draw d, Palette p, int tx) {
+        if (this.caption != null) {
+            d.textFit(this.caption, tx, this.y + 12, this.x + this.w - tx, this.active ? p.textFaint() : p.disabledText());
+        }
+    }
+
     /** Sets {@link #value} from code, as a write to the field does: {@code onChange} is not called. */
     @Incubating
     public ToggleComponent value(boolean value) {
@@ -75,11 +104,13 @@ public class ToggleComponent extends BaseComponent {
         if (style.gameWidgets()) {
             this.knob = this.value ? 1 : 0;
             boolean lit = this.active && this.hoverAnim >= 0.5F;
-            int side = FrameStyle.checkboxSide(this.h);
-            style.checkbox(d, p, this.x, this.y + (this.h - side) / 2, side, this.value, lit, this.active);
+            int lh = lineHeight();
+            int side = FrameStyle.checkboxSide(lh);
+            style.checkbox(d, p, this.x, this.y + (lh - side) / 2, side, this.value, lit, this.active);
             int lx = this.x + side + 4;
-            d.textShrink(this.label, lx, this.y + 1, this.x + this.w - lx, this.h, 0.75F,
+            d.textShrink(this.label, lx, this.y + 1, this.x + this.w - lx, lh, 0.75F,
                     this.active ? p.text() : p.disabledText());
+            drawCaption(d, p, lx);
             return;
         }
         float target = this.value ? 1 : 0;
@@ -97,7 +128,8 @@ public class ToggleComponent extends BaseComponent {
             }
             default -> this.knob += (target - this.knob) * 0.35F;
         }
-        int sy = this.y + (this.h - 10) / 2;
+        int lh = lineHeight();
+        int sy = this.y + (lh - 10) / 2;
         int track;
         if (!this.active) {
             track = p.disabled();
@@ -125,8 +157,9 @@ public class ToggleComponent extends BaseComponent {
         int knobFace = this.active ? 0xFFF7F7F7 : p.disabledText();
         style.toggleKnob(d, p, kx, sy + 1, knobFace, this.active, this.active && this.hoverAnim >= 0.5F);
         int tx = this.x + SWITCH + 4;
-        d.textShrink(this.label, tx, this.y + 1, this.x + this.w - tx, this.h, 0.75F,
+        d.textShrink(this.label, tx, this.y + 1, this.x + this.w - tx, lh, 0.75F,
                 this.active ? p.text() : p.disabledText());
+        drawCaption(d, p, tx);
     }
 
     @Override
@@ -144,8 +177,9 @@ public class ToggleComponent extends BaseComponent {
         if (!style.gameWidgets()) {
             return false;
         }
-        int side = FrameStyle.checkboxSide(this.h);
-        style.checkbox(d, theme.palette(), this.x, this.y + (this.h - side) / 2, side, this.value, true, this.active);
+        int lh = lineHeight();
+        int side = FrameStyle.checkboxSide(lh);
+        style.checkbox(d, theme.palette(), this.x, this.y + (lh - side) / 2, side, this.value, true, this.active);
         return true;
     }
 

@@ -151,6 +151,8 @@ public final class Scene {
 
     /** Shows a widget above the rest, like a panel's overlay (an open dropdown's popup). */
     public void overlay(BaseComponent widget) { panel.showOverlay(widget); }
+    /** Takes a widget out of the panel, as a screen does with PanelComponent.remove. */
+    public void remove(BaseComponent widget) { panel.remove(widget); frame(); }
 
     /** How long animations run after the script ends, before the picture. Default 500 ms. */
     public void settle(int ms) { settleMs = ms; }

@@ -23,6 +23,16 @@ public class DividerComponent extends BaseComponent {
 
     private String label;
     private boolean dashed;
+    private boolean ornament;
+
+    /**
+     * A small diamond in the palette's mark colour in the middle of a rule with no label, as under a centred title.
+     */
+    @Incubating
+    public DividerComponent ornament(boolean ornament) {
+        this.ornament = ornament;
+        return this;
+    }
 
     public DividerComponent(Box box, String label) {
         super(box);
@@ -62,6 +72,18 @@ public class DividerComponent extends BaseComponent {
         Palette p = t.palette();
         int rule = Shapes.alpha(active ? p.textFaint() : p.disabled(), RULE_ALPHA);
         int lineY = y + h / 2;
+        if (label.isEmpty() && ornament) {
+            // A 5 px diamond, odd so its points land on whole pixels, 3 px clear of the rule on each side.
+            int cx = x + w / 2;
+            int mark = active ? p.markInk() : p.disabled();
+            for (int r = -2; r <= 2; r++) {
+                int half = 2 - Math.abs(r);
+                d.fill(cx - half, lineY + r, cx + half + 1, lineY + r + 1, mark);
+            }
+            line(d, x, cx - 5, lineY, rule, dashed);
+            line(d, cx + 6, x + w, lineY, rule, dashed);
+            return;
+        }
         if (label.isEmpty()) {
             line(d, x, x + w, lineY, rule, dashed);
             return;

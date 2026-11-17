@@ -4,6 +4,8 @@ import dev.dryaides.minuit.client.ContainerTabs;
 import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.client.MinuitMenuScreens;
 import dev.dryaides.minuit.client.ThemeReload;
+import dev.dryaides.minuit.client.ThemeScreen;
+import dev.dryaides.minuit.internal.ContainerTab;
 import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
@@ -15,6 +17,7 @@ import dev.dryaides.minuit.port.mc.HudFeed;
 import dev.dryaides.minuit.port.mc.WirePayload;
 import dev.dryaides.minuit.wire.Channels;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
@@ -22,6 +25,7 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
@@ -39,6 +43,7 @@ final class MinuitForgeClient {
 
     private static volatile boolean helloDue;
     private static boolean fovSeen;
+    private static final KeyBinding THEME_KEY = new KeyBinding("key.minuit.themes", 0, "key.categories.misc");
 
     private MinuitForgeClient() {
     }
@@ -53,6 +58,7 @@ final class MinuitForgeClient {
 
     static void init() {
         MinuitClient.themeChoices();
+        ClientRegistry.registerKeyBinding(THEME_KEY);
     }
 
     /** A message from the server, on the netty thread. */
@@ -128,6 +134,12 @@ final class MinuitForgeClient {
         public void onTick(TickEvent.ClientTickEvent event) {
             if (event.phase == TickEvent.Phase.END) {
                 GameWorldView.tick();
+                Minecraft minecraft = Minecraft.getMinecraft();
+                while (THEME_KEY.isPressed()) {
+                    if (minecraft.currentScreen == null) {
+                        minecraft.displayGuiScreen(new ThemeScreen(null, ContainerTab.THEME_ID));
+                    }
+                }
             }
             if (event.phase == TickEvent.Phase.END && helloDue && Minecraft.getMinecraft().player != null) {
                 helloDue = false;

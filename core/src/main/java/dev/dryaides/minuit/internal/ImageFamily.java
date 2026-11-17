@@ -18,13 +18,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
 /**
  * A family that draws some parts from PNGs in a resource pack, cut in nine, and every other part with its base
  * {@link FrameStyle}: the {@code "sprites"} of a family.json. See THEMES.md, "A family from images". Not API.
  */
-public final class ImageFamily implements FrameStyle {
+public final class ImageFamily extends DelegatingFrameStyle {
 
     private static volatile ImageSource source;
 
@@ -107,18 +108,22 @@ public final class ImageFamily implements FrameStyle {
     static final int BAKED_MIN = 64;
     static final int BAKED_LIMIT = 256;
 
-    private final FrameStyle base;
     private final Sheet sheet;
     private final String root;
     private final Map<String, Part> parts = new HashMap<>();
     private int seen = generation;
     private int bakedCount;
     private int cap = BAKED_MIN;
-    private long serial;
+    /**
+     * Shared by every instance: an icon twin and the screen-held family of a past reload share a root, and a game
+     * source that bakes an id already in use closes the texture under it, maybe while a queued draw still holds it.
+     */
+    private static final AtomicLong SERIAL = new AtomicLong();
     private int[] stops = new int[4];
     private final List<String> dropping = new ArrayList<>();
     private long droppedAt;
     private boolean overLimitLogged;
+    private ImageFamily iconStyle;
 
     /** One sprite as drawn: its pixels (null when absent), the untinted region and the tinted ones baked so far. */
     private static final class Part {
@@ -158,7 +163,7 @@ public final class ImageFamily implements FrameStyle {
 
     /** @param root the id prefix of the PNGs, {@code namespace:minuit/themes/<family>/<folder>/} */
     public ImageFamily(FrameStyle base, Sheet sheet, String root) {
-        this.base = base;
+        super(base);
         this.sheet = sheet;
         this.root = root;
     }
@@ -599,7 +604,7 @@ public final class ImageFamily implements FrameStyle {
             key.append('_').append(Integer.toHexString(stop));
         }
         // A fresh id per bake: an id dropped earlier may still be queued for this frame's render.
-        key.append('_').append(this.serial++);
+        key.append('_').append(SERIAL.getAndIncrement());
         String id = src.bake(key.toString(), new ImageSource.Pixels(pt.img.w(), pt.img.h(), out));
         Bake made = new Bake(own, region(id, pt.img, pt.sprite), now);
         if (pt.bakeCount == pt.bakes.length) {
@@ -774,42 +779,42 @@ public final class ImageFamily implements FrameStyle {
         return this.sheet.bleed() != null ? this.sheet.bleed() : this.base.bleed();
     }
 
-    // ---- everything else is the base style's ----
+    // ---- overloads the base would draw past the sprites ----
 
-    @Override public int corner() { return this.base.corner(); }
-    @Override public void shadow(Draw d, Palette p, int x, int y, int w, int h, int color) { this.base.shadow(d, p, x, y, w, h, color); }
-    @Override public void dropShadow(Draw d, Palette p, int x, int y, int w, int h, int depth) { this.base.dropShadow(d, p, x, y, w, h, depth); }
-    @Override public Insets panelInsets() { return this.base.panelInsets(); }
-    @Override public int panelShadow() { return this.base.panelShadow(); }
-    @Override public int selectedFace(Palette p, float hover) { return this.base.selectedFace(p, hover); }
-    @Override public Shapes.Relief selectedRelief() { return this.base.selectedRelief(); }
-    @Override public void bar(Draw d, Palette p, int x, int y, int w, int h, float value, int color) { this.base.bar(d, p, x, y, w, h, value, color); }
-    @Override public void trackEdge(Draw d, Palette p, int x, int y, int w, int h, int color) { this.base.trackEdge(d, p, x, y, w, h, color); }
-    @Override public void toggleKnob(Draw d, Palette p, int x, int y, int face, boolean active) { this.base.toggleKnob(d, p, x, y, face, active); }
-    @Override public void groove(Draw d, Palette p, int x, int y, int w, int h, int filled, int steps, boolean active) { this.base.groove(d, p, x, y, w, h, filled, steps, active); }
-    @Override public void toggleKnob(Draw d, Palette p, int x, int y, int face, boolean active, boolean lit) { this.base.toggleKnob(d, p, x, y, face, active, lit); }
-    @Override public int fieldText(Palette p) { return this.base.fieldText(p); }
-    @Override public int fieldHint(Palette p) { return this.base.fieldHint(p); }
-    @Override public void hotbar(Draw d, Palette p, int x, int y) { this.base.hotbar(d, p, x, y); }
-    @Override public void hotbarSelection(Draw d, Palette p, int x, int y) { this.base.hotbarSelection(d, p, x, y); }
-    @Override public boolean gameWidgets() { return this.base.gameWidgets(); }
-    @Override public void checkbox(Draw d, Palette p, int x, int y, int side, boolean on, boolean lit, boolean active) { this.base.checkbox(d, p, x, y, side, on, lit, active); }
-    @Override public void sliderBar(Draw d, Palette p, int x, int y, int w, int h, boolean lit, boolean active) { this.base.sliderBar(d, p, x, y, w, h, lit, active); }
-    @Override public void sliderHandle(Draw d, Palette p, int x, int y, int h, boolean lit) { this.base.sliderHandle(d, p, x, y, h, lit); }
-    @Override public void tab(Draw d, Palette p, int x, int y, int w, int h, boolean selected, boolean lit) { this.base.tab(d, p, x, y, w, h, selected, lit); }
-    @Override public int tabInset(int h, boolean selected) { return this.base.tabInset(h, selected); }
-    @Override public void tabRule(Draw d, Palette p, int x, int y, int w, int h) { this.base.tabRule(d, p, x, y, w, h); }
-    @Override public int tabText(Palette p, boolean selected, boolean active) { return this.base.tabText(p, selected, active); }
-    @Override public int scrollerGap() { return this.base.scrollerGap(); }
-    @Override public void scroller(Draw d, Palette p, int x, int y, int h, int thumbY, int thumbH, boolean lit) { this.base.scroller(d, p, x, y, h, thumbY, thumbH, lit); }
-    @Override public void plate(Draw d, Palette p, int x, int y, int w, int h, int fill, int edge) { this.base.plate(d, p, x, y, w, h, fill, edge); }
-    @Override public void ringAround(Draw d, Palette p, int x, int y, int w, int h, int outset, int color) { this.base.ringAround(d, p, x, y, w, h, outset, color); }
-    @Override public int buttonCorner() { return this.base.buttonCorner(); }
-    @Override public void panelEdge(Draw d, Palette p, int x, int y, int w, int h, int thickness, int color) { this.base.panelEdge(d, p, x, y, w, h, thickness, color); }
-    @Override public void plateEdge(Draw d, Palette p, int x, int y, int w, int h, int thickness, int color) { this.base.plateEdge(d, p, x, y, w, h, thickness, color); }
-    @Override public int plateCorner(int w, int h) { return this.base.plateCorner(w, h); }
-    @Override public void dot(Draw d, Palette p, int x, int y, int side, int fill, int edge) { this.base.dot(d, p, x, y, side, fill, edge); }
-    @Override public void row(Draw d, Palette p, int x, int y, int w, int h, int face) { this.base.row(d, p, x, y, w, h, face); }
-    @Override public void checkbox(Draw d, Palette p, int x, int y, int side, CheckboxComponent.State state, boolean lit, boolean active) { this.base.checkbox(d, p, x, y, side, state, lit, active); }
-    @Override public void radio(Draw d, Palette p, int x, int y, int side, boolean on, boolean lit, boolean active) { this.base.radio(d, p, x, y, side, on, lit, active); }
+    @Override
+    public void well(Draw d, Palette p, int x, int y, int w, int h, boolean focused, boolean lit) {
+        if (!plain(d, p, x, y, w, h, focused ? "well_focused" : null, "well")) {
+            this.base.well(d, p, x, y, w, h, focused, lit);
+        }
+    }
+
+    @Override
+    public void raised(Draw d, Palette p, int x, int y, int w, int h, int color, boolean highlight) {
+        if (!buttonSprite(d, p, x, y, w, h, color, highlight ? Shapes.Relief.RAISED : Shapes.Relief.FLAT)) {
+            this.base.raised(d, p, x, y, w, h, color, highlight);
+        }
+    }
+
+    @Override
+    public void button(Draw d, Palette p, int x, int y, int w, int h, ButtonComponent.Role role, int color,
+                       Shapes.Relief relief, int sunk) {
+        Insets b = FrameStyle.bleedOf(this);
+        if (!buttonSprite(d, p, x - b.left(), y - b.top(), w + b.left() + b.right(), h + b.top() + b.bottom(), color,
+                sunk > 0 ? Shapes.Relief.PRESSED : relief)) {
+            this.base.button(d, p, x, y, w, h, role, color, relief, sunk);
+        }
+    }
+
+    /** The base's icon style wearing the same sprites, so an icon button keeps the base's icon metrics. */
+    @Override
+    public FrameStyle iconStyle() {
+        FrameStyle inner = this.base.iconStyle();
+        if (inner == this.base) {
+            return this;
+        }
+        if (this.iconStyle == null || this.iconStyle.base != inner) {
+            this.iconStyle = new ImageFamily(inner, this.sheet, this.root);
+        }
+        return this.iconStyle;
+    }
 }

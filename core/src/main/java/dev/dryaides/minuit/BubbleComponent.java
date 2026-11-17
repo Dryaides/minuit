@@ -31,6 +31,40 @@ public class BubbleComponent extends BaseComponent {
         this.anchorX = box.x() + box.w() / 2;
     }
 
+    @Incubating
+    public BubbleComponent text(String text) {
+        this.text = text;
+        return this;
+    }
+
+    @Incubating
+    public String text() {
+        return this.text;
+    }
+
+    /** Sets {@link #anchorX}. */
+    @Incubating
+    public BubbleComponent anchorX(int anchorX) {
+        this.anchorX = anchorX;
+        return this;
+    }
+
+    @Incubating
+    public int anchorX() {
+        return this.anchorX;
+    }
+
+    @Incubating
+    public BubbleComponent style(BubbleStyle style) {
+        this.style = style;
+        return this;
+    }
+
+    @Incubating
+    public BubbleStyle style() {
+        return this.style;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         int maxWidth = Math.min(Bubble.MAX_LINE_WIDTH, this.w - 4 - Bubble.PAD_X * 2);

@@ -80,4 +80,14 @@ class WindowPageTest {
         assertEquals(1, this.pressed);
         assertFalse(window.collapsed());
     }
+
+    /**
+     * Meccha's "How to play" window: a window with no banner and no trailing row got Escape and
+     * threw. Its page does not use Escape, so the key goes back to the panel holding the window.
+     */
+    @Test
+    void escapeOnAPlainWindowIsLeftToThePanel() {
+        WindowComponent window = new WindowComponent("test:plain", page(false), new Box("w", 30, 20, 0, 0));
+        assertFalse(window.keyPressed(InputKey.ESCAPE, false));
+    }
 }

@@ -3,9 +3,12 @@ package dev.dryaides.minuit;
 import dev.dryaides.minuit.internal.HostState;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Placement against the 26.1.2 HUD: hotbar at H-22, hearts from H-39, harmful effects down to y 51. */
@@ -150,7 +153,7 @@ class HudLayerTest {
         java.util.function.LongSupplier was = BaseComponent.clock();
         HostState.clock(() -> now[0]);
         try {
-            HudLayer layer = new HudLayer();
+            HudLayer layer = new HudLayer().themes(Themes::byId);
             boolean[] on = {true};
             Ticks ticks = new Ticks();
             layer.add(new HudWidget<>("test", "t", HudAnchor.TOP_LEFT, ticks).visibleWhen(() -> on[0]));
@@ -197,6 +200,56 @@ class HudLayerTest {
             assertEquals(253 - 2 - 12, bar.y());
         } finally {
             HostState.uiScaleSteps(was);
+        }
+    }
+
+    private static final class Wears extends HudPart {
+        Theme worn;
+
+        Wears(String modId) {
+            super(modId, "w", HudAnchor.TOP_LEFT, 20, 10);
+        }
+
+        @Override
+        protected void draw(Draw d, Theme theme, int x, int y, float partial) {
+            this.worn = theme;
+        }
+    }
+
+    /**
+     * The browser has no game host: a layer with its own lookup draws from it alone, one without draws nothing, and
+     * the game's installed lookup serves layers that have none. Whether the Themes class stays unloaded cannot be told
+     * in a JVM where other tests load it, so the lookup asked is what is checked.
+     */
+    @Test
+    void aLayerWearsItsOwnLookupThenTheHostsAndSkipsWithNeither() {
+        java.util.function.Function<String, Theme> was = HostState.hudThemes();
+        Theme own = Themes.MINIMALIST;
+        Theme host = Themes.VANILLA;
+        try {
+            HostState.hudThemes(null);
+            List<String> asked = new ArrayList<>();
+            HudLayer mine = new HudLayer().themes(id -> {
+                asked.add(id);
+                return own;
+            });
+            Wears a = mine.add(new Wears("alpha"));
+            mine.render(new Blank(), survival(640, 360), 0F);
+            assertSame(own, a.worn);
+            assertEquals(List.of("alpha"), asked);
+
+            HudLayer bare = new HudLayer();
+            Wears b = bare.add(new Wears("beta"));
+            bare.render(new Blank(), survival(640, 360), 0F);
+            assertNull(b.worn);
+
+            HostState.hudThemes(id -> host);
+            HudLayer later = new HudLayer();
+            Wears c = later.add(new Wears("gamma"));
+            later.render(new Blank(), survival(640, 360), 0F);
+            assertSame(host, c.worn);
+        } finally {
+            HostState.hudThemes(was);
         }
     }
 }

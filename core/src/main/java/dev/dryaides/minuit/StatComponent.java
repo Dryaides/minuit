@@ -33,7 +33,10 @@ public class StatComponent extends BaseComponent {
     private long rolledAt = -1;
     private boolean large = true;
     private boolean centred;
-    private LongFunction<String> format = Long::toString;
+    private LongFunction<String> format;
+    private int decimals;
+    private String unit = "";
+    private boolean unknown;
 
     public StatComponent(Box box, String label, long value) {
         super(box);
@@ -43,6 +46,10 @@ public class StatComponent extends BaseComponent {
 
     /** Counts to {@code value} from the number shown now. */
     public StatComponent value(long value) {
+        if (this.unknown) {
+            this.unknown = false;
+            return set(value);
+        }
         if (value != this.value) {
             this.rollFrom = shown();
             this.rolledAt = clock().getAsLong();
@@ -53,6 +60,7 @@ public class StatComponent extends BaseComponent {
 
     /** Shows {@code value} at once, with no count. */
     public StatComponent set(long value) {
+        this.unknown = false;
         this.value = value;
         this.rolledAt = -1;
         return this;
@@ -69,8 +77,70 @@ public class StatComponent extends BaseComponent {
 
     /** How a number reads: a unit, a time, digit grouping. Plain digits by default. */
     public StatComponent format(LongFunction<String> format) {
-        this.format = format == null ? Long::toString : format;
+        this.format = format;
         return this;
+    }
+
+    /**
+     * Reads the value as fixed point with {@code places} digits after the point: with 2, {@code value(12345)} shows
+     * {@code 123.45}. The count still runs on whole steps of the last digit. A {@link #format} gets the raw value.
+     */
+    @Incubating
+    public StatComponent decimals(int places) {
+        this.decimals = Math.max(0, Math.min(9, places));
+        return this;
+    }
+
+    /**
+     * Counts to {@code value}, rounded to the {@link #decimals} places, so set the places first. NaN and the
+     * infinities show a dash; a value past the long range stops at its end.
+     */
+    @Incubating
+    public StatComponent value(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            return unknown();
+        }
+        return value(Math.round(value * Math.pow(10, this.decimals)));
+    }
+
+    /** Shows {@code value} at once, rounded to the {@link #decimals} places; as {@link #value(double)} otherwise. */
+    @Incubating
+    public StatComponent set(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            return unknown();
+        }
+        return set(Math.round(value * Math.pow(10, this.decimals)));
+    }
+
+    private StatComponent unknown() {
+        this.unknown = true;
+        this.rolledAt = -1;
+        return this;
+    }
+
+    /** A unit drawn after the number at the text size, on the number's baseline: {@code "km/h"}, {@code "%"}. */
+    @Incubating
+    public StatComponent unit(String unit) {
+        this.unit = unit == null ? "" : unit;
+        return this;
+    }
+
+    private String number(long v) {
+        if (this.format != null) {
+            return this.format.apply(v);
+        }
+        if (this.decimals == 0) {
+            return Long.toString(v);
+        }
+        String digits = Long.toString(v);
+        if (v < 0) {
+            digits = digits.substring(1);
+        }
+        while (digits.length() <= this.decimals) {
+            digits = "0" + digits;
+        }
+        int cut = digits.length() - this.decimals;
+        return (v < 0 ? "-" : "") + digits.substring(0, cut) + "." + digits.substring(cut);
     }
 
     public StatComponent large(boolean large) {
@@ -115,17 +185,33 @@ public class StatComponent extends BaseComponent {
         Palette p = t.palette();
         int labelInk = this.active ? FormLook.soft(p) : p.disabledText();
         int valueInk = this.active ? p.text() : p.disabledText();
-        String number = this.format.apply(shown());
+        String number = this.unknown ? "-" : number(shown());
         int labelW = Math.min(this.w, TextMeasure.width(this.label) - 1);
         d.textFit(this.label, this.centred ? this.x + (this.w - labelW) / 2 : this.x, this.y, this.w + 1, labelInk);
         int numberW = TextMeasure.width(number) - 1;
+        int unitW = this.unit.isEmpty() ? 0 : TextMeasure.width(this.unit) - 1;
+        int unitGap = unitW > 0 ? 2 : 0;
         int top = this.y + RowLook.FONT_H + 1 + GAP;
-        boolean big = this.large && numberW * LARGE <= this.w && this.h >= HEIGHT;
+        boolean big = this.large && numberW * LARGE + unitGap + unitW <= this.w && this.h >= HEIGHT;
         if (big) {
-            int left = this.centred ? this.x + (this.w - numberW * LARGE) / 2 : this.x;
+            int total = numberW * LARGE + unitGap + unitW;
+            int left = this.centred ? this.x + (this.w - total) / 2 : this.x;
             d.push(left, top, LARGE);
             d.text(number, 0, 0, valueInk);
             d.pop();
+            if (unitW > 0) {
+                d.text(this.unit, left + numberW * LARGE + unitGap, top + (RowLook.FONT_H - 1) * LARGE - (RowLook.FONT_H - 1),
+                        labelInk);
+            }
+        } else if (unitW > 0) {
+            String line = number + " " + this.unit;
+            int shownW = Math.min(this.w, TextMeasure.width(line) - 1);
+            int left = this.centred ? this.x + (this.w - shownW) / 2 : this.x;
+            d.textFit(number, left, top, this.w + 1, valueInk);
+            int after = left + TextMeasure.width(number + " ");
+            if (after < this.x + this.w) {
+                d.textFit(this.unit, after, top, this.x + this.w + 1 - after, labelInk);
+            }
         } else {
             int shownW = Math.min(this.w, numberW);
             d.textFit(number, this.centred ? this.x + (this.w - shownW) / 2 : this.x, top, this.w + 1, valueInk);

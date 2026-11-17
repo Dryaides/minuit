@@ -25,6 +25,17 @@ public class IconTileComponent extends BaseComponent {
         this.action = action;
     }
 
+    @Incubating
+    public IconTileComponent label(String label) {
+        this.label = label;
+        return this;
+    }
+
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
     public IconTileComponent(Box box, String label, Runnable action) {
         this(box, label, button -> action.run());
     }

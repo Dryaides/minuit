@@ -19,6 +19,30 @@ public class HotbarComponent extends SlotGridComponent {
         this.hud = false;
     }
 
+    /** Sets {@link #selected}: 0 to 8, or -1 for none. */
+    @Incubating
+    public HotbarComponent selected(int selected) {
+        this.selected = selected;
+        return this;
+    }
+
+    @Incubating
+    public int selected() {
+        return this.selected;
+    }
+
+    /** Sets {@link #framesSelection}. */
+    @Incubating
+    public HotbarComponent framesSelection(boolean framesSelection) {
+        this.framesSelection = framesSelection;
+        return this;
+    }
+
+    @Incubating
+    public boolean framesSelection() {
+        return this.framesSelection;
+    }
+
     private HotbarComponent(Box bar, boolean hud) {
         super(bar, 1, 9, SlotLayout.HUD_HOTBAR_PITCH, 1, false);
         this.hud = hud;

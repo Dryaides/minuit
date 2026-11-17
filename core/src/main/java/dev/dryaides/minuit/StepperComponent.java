@@ -69,6 +69,23 @@ public class StepperComponent extends BaseComponent {
         this.onChange = onChange;
     }
 
+    /** Sets {@link #value} within the bounds, as the constructor does. */
+    @Incubating
+    public StepperComponent value(int value) {
+        this.value = Maths.clamp(value, this.min, this.max);
+        return this;
+    }
+
+    @Incubating
+    public int value() {
+        return this.value;
+    }
+
+    @Incubating
+    public String caption() {
+        return this.caption;
+    }
+
     /**
      * A stepper whose value lives elsewhere, a server's: each step (repeat and Shift included) goes
      * to {@code onStep} as a signed delta, and the screen writes what to show in {@link #caption}.

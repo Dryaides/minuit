@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * An expandable tree: roots plus a function that gives a node's children. Only the rows in view are
@@ -49,6 +50,7 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource, Desel
     static final int BAR = ScrollBar.WIDTH;
     private static final int ARROW = 11;
     private static final int ICON_GAP = 2;
+    private static final int TAG_GAP = 4;
     private static final long DOUBLE_CLICK_MS = 350L;
     private static final int FOLD_MS = 120;
 
@@ -92,6 +94,9 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource, Desel
     private Function<T, IconArt> iconArt;
     private RowRenderer<T> renderer;
     private Function<T, List<String>> rowTooltip;
+    private Function<T, String> tag;
+    private Predicate<T> marked;
+    private Function<T, Palette.Role> iconRole;
     private Consumer<T> onSelect;
     private Consumer<T> onActivate;
     private BiConsumer<T, Boolean> onToggle;
@@ -162,6 +167,38 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource, Desel
     /** Lines for the row under the pointer. Null or empty falls back to {@link #tooltip}. */
     public TreeComponent<T> rowTooltip(Function<T, List<String>> rowTooltip) {
         this.rowTooltip = rowTooltip;
+        return this;
+    }
+
+    /**
+     * A short text right-aligned on a node's row in the quieter ink: a level, a place, a count. Null or empty for a
+     * node shows none. The label is cut first; a tag wider than half the row is cut too. Drawn with the built-in row,
+     * not with a {@link #renderer}.
+     */
+    @Incubating
+    public TreeComponent<T> tag(Function<T, String> tag) {
+        this.tag = tag;
+        return this;
+    }
+
+    /**
+     * Rows whose node passes show a 2 px bar in the palette's mark colour at their start, in the arrow's place on a
+     * leaf: a tracked quest, a pinned entry, a watched file. Null marks none.
+     */
+    @Incubating
+    public TreeComponent<T> marked(Predicate<T> marked) {
+        this.marked = marked;
+        return this;
+    }
+
+    /**
+     * The palette colour of a node's {@link #icon} glyph (an accent "new", a good "ready"); null for a node keeps the
+     * row's quieter ink. Items and pictures keep their own colours. A selected row on the primary face draws it in
+     * the row's ink.
+     */
+    @Incubating
+    public TreeComponent<T> iconRole(Function<T, Palette.Role> iconRole) {
+        this.iconRole = iconRole;
         return this;
     }
 
@@ -704,6 +741,12 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource, Desel
         if (foldStart < 0 && RowLook.textCut(ry, rowHeight, viewY(), viewH())) {
             return;
         }
+        boolean onPrimary = face == p.primary() || face == p.primaryHover();
+        if (marked != null && marked.test(row.node)) {
+            int barX = row.expandable ? vx + 1 : ax + ARROW / 2 - 1;
+            int inset = Math.max(1, rowHeight / 6);
+            d.fill(barX, ry + inset, barX + 2, ry + rowHeight - inset, onPrimary ? ink : p.markInk());
+        }
         if (row.expandable) {
             IconArt arrow = theme.icon(row.expanded ? Icon.CARET : Icon.NEXT);
             int color = arrowHovered ? ink : faint;
@@ -718,9 +761,18 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource, Desel
         }
         IconArt art = artOf(theme, row.node);
         if (art != null) {
-            cx += drawArt(d, theme.palette(), art, cx, ry, faint);
+            Palette.Role role = iconRole == null || onPrimary || ItemArt.isItem(art) ? null : iconRole.apply(row.node);
+            cx += drawArt(d, theme.palette(), art, cx, ry, role == null ? faint : p.get(role));
         }
         cx += ICON_GAP;
+        String tagText = tag == null ? null : tag.apply(row.node);
+        if (tagText != null && !tagText.isEmpty()) {
+            int room = Math.max(0, right - cx - 2);
+            String shown = d.ellipsize(tagText, room / 2);
+            int tagW = d.width(shown);
+            d.text(shown, right - 2 - tagW, RowLook.textY(ry, rowHeight), faint);
+            right -= tagW + TAG_GAP;
+        }
         d.text(fits.fit(d, row.node, textOf(row.node), Math.max(0, right - cx - 2)).cut(), cx, RowLook.textY(ry, rowHeight), ink);
     }
 

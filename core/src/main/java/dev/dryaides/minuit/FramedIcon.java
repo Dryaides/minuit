@@ -15,7 +15,7 @@ public record FramedIcon(IconArt art, Icon glyph, int size) implements IconArt {
 
     /** Frame side around a 16 px item: 2 px of air and a 1 px outline each side. */
     public static final int ITEM_SIZE = 22;
-    /** Frame side around a 12 px glyph. */
+    /** Frame side for a 9 px glyph. */
     public static final int GLYPH_SIZE = 18;
 
     public FramedIcon {
@@ -38,6 +38,15 @@ public record FramedIcon(IconArt art, Icon glyph, int size) implements IconArt {
     /** One of the kit's glyphs, or the theme's replacement for it. */
     public static FramedIcon of(Icon glyph) {
         return new FramedIcon(null, glyph, GLYPH_SIZE);
+    }
+
+    /**
+     * One of the kit's glyphs in a frame that holds an {@code iconSize} icon: {@code of(Icon.SETTINGS, 16)} is
+     * {@link #ITEM_SIZE} square, room for the 16x16 drawing a theme gives through {@link Icon#withGlyphs16(Theme)}.
+     */
+    @Incubating
+    public static FramedIcon of(Icon glyph, int iconSize) {
+        return new FramedIcon(null, glyph, Math.max(1, iconSize) + 6);
     }
 
     /** Any art, framed with 2 px of air around its larger side. */

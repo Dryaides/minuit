@@ -80,4 +80,84 @@ class SettingsPanelTest {
         assertEquals(47, columnLeft - 5);
         assertEquals(47, 475 - columnRight);
     }
+
+    /**
+     * A 1600x900 window: the released page keeps two 340 px columns; a page that asks for three up to 420 px gets
+     * three on a line, each wider than 340 and none past 420.
+     */
+    @Test
+    void wideWindowTakesMoreColumnsOnlyWhenAsked() {
+        List<SettingRowComponent> plain = built(panel(FullScreen.Mode.EDGE_TO_EDGE, 1600, 900, 4));
+        assertEquals(340, plain.get(1).w);
+        assertEquals(plain.get(1).y, plain.get(2).y);
+        assertTrue(plain.get(3).y > plain.get(1).y);
+
+        SettingsModel model = new SettingsModel();
+        SettingsPanel panel = SettingsPanel.fullScreenThemed(FullScreen.Mode.EDGE_TO_EDGE, Themes.SLATE, null, 1600, 900,
+                model, "Trailblazer", () -> { }, null).columns(3, 420).tab("map", Icon.SPEAKER, "Minimap");
+        for (int i = 0; i < 4; i++) {
+            boolean[] value = {true};
+            panel.toggle(model.add(Setting.of("t" + i, true, () -> value[0], v -> value[0] = v)), "Toggle " + i, null);
+        }
+        model.begin();
+        panel.rebuildContent();
+        List<SettingRowComponent> rows = built(panel);
+        assertEquals(rows.get(0).y, rows.get(1).y);
+        assertEquals(rows.get(0).y, rows.get(2).y);
+        assertTrue(rows.get(3).y > rows.get(0).y);
+        assertTrue(rows.get(0).w > 340 && rows.get(0).w <= 420, "cell width " + rows.get(0).w);
+    }
+
+    /** Box.columns cuts the row into equal cells, so each cell must hold the widest label whole (3 px each side). */
+    @Test
+    void segmentCellsHoldTheWidestLabel() {
+        SettingsModel model = new SettingsModel();
+        int[] v = {0};
+        SettingsPanel panel = SettingsPanel.fullScreenThemed(FullScreen.Mode.EDGE_TO_EDGE, Themes.SLATE, null, 960, 540,
+                model, "Trailblazer", () -> { }, null).tab("map", Icon.SPEAKER, "Minimap")
+                .choice(model.add(Setting.of("c", 0, () -> v[0], x -> v[0] = x)), "Detail", null, "Auto", "Blocks", "On");
+        model.begin();
+        panel.rebuildContent();
+        BaseComponent control = built(panel).get(0).control();
+        assertTrue(control.w / 3 - 6 >= TextMeasure.width("Blocks"), "cell " + control.w / 3);
+    }
+
+    /** An action row has no reset, yet its button ends where a slider's control ends, clear of the column gutter. */
+    @Test
+    void actionButtonEndsOnTheTrackedRowsEdge() {
+        SettingsModel model = new SettingsModel();
+        int[] v = {5};
+        SettingsPanel panel = SettingsPanel.fullScreenThemed(FullScreen.Mode.EDGE_TO_EDGE, Themes.SLATE, null, 960, 540,
+                model, "Trailblazer", () -> { }, null).tab("map", Icon.SPEAKER, "Minimap")
+                .slider(model.add(Setting.of("s", 5, () -> v[0], x -> v[0] = x)), "Range", null, 0, 10, 1, (java.util.function.IntFunction<String>) null)
+                .action("Clear cache", null, "Clear", () -> { });
+        model.begin();
+        panel.rebuildContent();
+        List<SettingRowComponent> rows = built(panel);
+        SettingRowComponent slider = rows.get(0);
+        SettingRowComponent action = rows.get(1);
+        assertEquals(slider.y, action.y, "side by side");
+        assertEquals(slider.x + slider.w - (slider.control().x + slider.control().w),
+                action.x + action.w - (action.control().x + action.control().w));
+    }
+
+    /** Rows with two description lines, scrolled to the end: the last row ends inside the list's box. */
+    @Test
+    void lastTwoLineRowShowsWholeAtTheEnd() {
+        SettingsModel model = new SettingsModel();
+        SettingsPanel panel = SettingsPanel.fullScreenThemed(FullScreen.Mode.EDGE_TO_EDGE, Themes.SLATE, null, 960, 300,
+                model, "Trailblazer", () -> { }, null).tab("map", Icon.SPEAKER, "Minimap");
+        for (int i = 0; i < 13; i++) {
+            boolean[] value = {true};
+            panel.toggle(model.add(Setting.of("t" + i, true, () -> value[0], x -> value[0] = x)), "Toggle " + i,
+                    "A description long enough to wrap onto a second line in a column of this width, row " + i);
+        }
+        model.begin();
+        panel.rebuildContent();
+        ScrollComponent list = panel.list();
+        list.setScroll(100000);
+        for (SettingRowComponent row : built(panel)) {
+            assertTrue(row.y + row.h <= list.y + list.h, "row at " + row.y + " h " + row.h + " past " + (list.y + list.h));
+        }
+    }
 }

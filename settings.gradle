@@ -66,6 +66,12 @@ rootProject.name = "minuit"
 include("core")
 // The wire format of the data-driven screens and the hello, plain Java like core.
 include("protocol")
+// minuit studio (-Pstudio): the editor's plain Java model, then the in-game previewer mod further down.
+// Without the property neither module exists, so the minuit jars are built exactly as before.
+def studio = providers.gradleProperty('studio').isPresent()
+if (studio) {
+    include("studio-core")
+}
 // Bench renders for the showcase site (SiteExport, in the site worktree): plain Java plus AWT, no Minecraft code.
 if (providers.gradleProperty('site_dir').isPresent()) {
     include("testbench")
@@ -99,6 +105,18 @@ if (versionProps.getProperty('forge_loom') == 'true') {
 if (providers.gradleProperty('ingame_bench').isPresent() && mcVersion == '1.20.1') {
     include("ingameBench")
     project(':ingameBench').projectDir = file("componentbench/ingame1201")
+}
+// The minuit studio mods for this version's NeoForge and Fabric, once studio/common has a folder for one of its port_dirs.
+def studioPorted = versionProps.getProperty('port_dirs', '').split(',')*.trim().any {
+    file("studio/common/src/port${it}").isDirectory()
+}
+if (studio && studioPorted && !versionProps.containsKey('forge_version')) {
+    include("studio-neoforge")
+    project(':studio-neoforge').projectDir = file("studio/neoforge")
+}
+if (studio && studioPorted && versionProps.containsKey('fabric_version')) {
+    include("studio-fabric")
+    project(':studio-fabric').projectDir = file("studio/fabric")
 }
 // The plugin side for Paper servers: the transport over Bukkit's Messenger and the dialog fallback.
 // Only for the Minecraft versions whose gradle/versions file names a Paper API (26.x).

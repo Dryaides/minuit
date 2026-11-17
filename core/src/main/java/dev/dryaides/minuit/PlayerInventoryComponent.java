@@ -19,6 +19,11 @@ public class PlayerInventoryComponent extends BaseComponent implements ItemSourc
         this(inventory, false);
     }
 
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
     /**
      * @param hudHotbar true to draw the hotbar as the game's HUD bar ({@link HotbarComponent#hud}, 182 by 22,
      *                  cells 20 px apart, selection framed) under the rows, which stay 18 px slots. The bar is

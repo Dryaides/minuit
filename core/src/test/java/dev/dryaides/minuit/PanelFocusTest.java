@@ -10,6 +10,43 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PanelFocusTest {
 
     @Test
+    void oneEscapeClosesAfterAClickOnAWidgetThatTakesTheKeyboard() {
+        BaseComponent list = new BaseComponent(new Box("list", 0, 0, 200, 60)) {
+            @Override
+            protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+            }
+
+            @Override
+            protected boolean takesFocus() {
+                return true;
+            }
+        };
+        PanelComponent panel = new PanelComponent(null, null, 0, 0) {
+            {
+                add(list);
+            }
+
+            @Override
+            public int width() {
+                return 200;
+            }
+
+            @Override
+            public int height() {
+                return 100;
+            }
+
+            @Override
+            protected void drawBackground(Draw d, int mx, int my) {
+            }
+        };
+        panel.mouseClicked(10, 10, 0);
+        assertEquals(list, panel.focus());
+        // false tells the host nothing used the key: it closes the screen on this first press
+        assertEquals(false, panel.keyPressed(InputKey.ESCAPE, false));
+    }
+
+    @Test
     void aClickOnAWindowOverAFieldDoesNotFocusTheField() {
         TextFieldComponent field = new TextFieldComponent(new Box("f", 10, 10, 100, 20), "", t -> { });
         PanelComponent panel = new PanelComponent(null, null, 0, 0) {

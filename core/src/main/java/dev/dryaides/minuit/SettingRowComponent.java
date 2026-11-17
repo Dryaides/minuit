@@ -36,6 +36,9 @@ public class SettingRowComponent extends BaseComponent {
 
     /** The height of a title over a description. */
     public static final int TEXT_BLOCK = 19;
+    /** The most lines a description wraps to; past them it is cut with "..." and shown whole in a tooltip. Incubating. */
+    public static final int DESCRIPTION_LINES = 2;
+    private static final int LINE_STEP = 10;
     /** The reset glyph is this wide and tall. */
     public static final int RESET = 16;
     /** How long {@link #flash()} stays visible, in milliseconds. */
@@ -45,17 +48,39 @@ public class SettingRowComponent extends BaseComponent {
     private static final int GAP = 6;
     private static final int RULE_ALPHA = 0xB0;
     private static final float CONTROL_SHARE = 0.55F;
+    /** An inline control kept beside the text past CONTROL_SHARE: the text width it leaves; -1 for the share. */
+    int keepText = -1;
 
-    private final String title;
-    private final String description;
+    private String title;
+    private String description;
+    private java.util.function.Supplier<String> titleFrom;
+    private java.util.function.Supplier<String> descriptionFrom;
+    private String details = "";
+    private java.util.function.Supplier<String> detailsFrom;
     private final BaseComponent control;
     private final ButtonComponent reset;
     private Shape shape = Shape.INLINE;
     private Runnable onReset;
+    private boolean slotReserved;
     private boolean changed;
     private long flashAt = -1;
     private boolean descriptionCut;
     private boolean controlSilenced;
+    /** Empty room right of this row on its line, set by the panel that lays the row out: gap, width and height. */
+    int roomGap;
+    int roomW;
+    int roomH;
+
+    /** Title and description read again on every frame; the row keeps its height, its panel rebuilds it to resize. */
+    void textFrom(java.util.function.Supplier<String> title, java.util.function.Supplier<String> description) {
+        this.titleFrom = title;
+        this.descriptionFrom = description;
+    }
+
+    private static String textOf(java.util.function.Supplier<String> from) {
+        String text = from.get();
+        return text == null ? "" : text;
+    }
 
     public SettingRowComponent(Box box, String title, String description, BaseComponent control) {
         super(box);
@@ -83,6 +108,17 @@ public class SettingRowComponent extends BaseComponent {
         return this;
     }
 
+    BaseComponent control() {
+        return this.control;
+    }
+
+    /** Keeps the reset glyph's column empty on a row with no reset, so its control lines up with the resettable rows'. */
+    @Incubating
+    public SettingRowComponent reserveResetSlot(boolean reserved) {
+        this.slotReserved = reserved;
+        return this;
+    }
+
     /** True while the value differs from its default; the caller updates it after every change and every reset. */
     public SettingRowComponent changed(boolean changed) {
         this.changed = changed;
@@ -97,6 +133,30 @@ public class SettingRowComponent extends BaseComponent {
     public SettingRowComponent resetTip(String text) {
         this.reset.tooltip(text);
         return this;
+    }
+
+    /**
+     * A longer text shown whole in the hover tooltip of the row's text column, under the full description when that
+     * is cut. Empty or null: no details. Incubating.
+     */
+    @Incubating
+    public SettingRowComponent details(String text) {
+        this.details = text == null ? "" : text;
+        return this;
+    }
+
+    /** As {@link #details(String)}, read again each time the tooltip is asked for; null or empty from the supplier shows none. */
+    @Incubating
+    public SettingRowComponent detailsFrom(java.util.function.Supplier<String> text) {
+        this.detailsFrom = text;
+        return this;
+    }
+
+    private void readDetails() {
+        if (this.detailsFrom != null) {
+            String now = this.detailsFrom.get();
+            this.details = now == null ? "" : now;
+        }
     }
 
     /** Rings the row for {@link #FLASH_MS}. */
@@ -116,6 +176,58 @@ public class SettingRowComponent extends BaseComponent {
     }
 
     /**
+     * The height a row of this shape needs for {@code description} wrapped in a text column {@code textWidth} wide
+     * (see {@link #textWidth(Shape, int, int, boolean)}), up to {@link #DESCRIPTION_LINES} lines. A row given this
+     * height wraps its description; a row given the one-line {@link #heightFor(Shape, boolean, int)} cuts it.
+     */
+    @Incubating
+    public static int heightFor(Shape shape, String description, int textWidth, int controlHeight) {
+        return heightForText(shape, textBlock(lines(description, textWidth)), controlHeight);
+    }
+
+    /**
+     * The width of the text column of a row {@code rowWidth} wide whose inline control is {@code controlWidth} wide
+     * (0 for none), with room kept for the reset glyph when {@code resettable}.
+     */
+    @Incubating
+    public static int textWidth(Shape shape, int rowWidth, int controlWidth, boolean resettable) {
+        int slot = resettable && shape != Shape.HEADER ? RESET + GAP : 0;
+        if (shape == Shape.INLINE && controlWidth > 0) {
+            return Math.max(1, rowWidth - slot - Math.min(controlWidth, (int) (rowWidth * CONTROL_SHARE)) - GAP);
+        }
+        return Math.max(1, rowWidth - slot);
+    }
+
+    static int lines(String description, int width) {
+        if (description == null || description.isEmpty()) {
+            return 0;
+        }
+        return Math.max(1, Math.min(DESCRIPTION_LINES, TextMeasure.wrapAll(description, Math.max(1, width)).size()));
+    }
+
+    private static int textBlock(int lines) {
+        return lines == 0 ? 8 : TEXT_BLOCK + (lines - 1) * LINE_STEP;
+    }
+
+    private static int heightForText(Shape shape, int text, int controlHeight) {
+        return switch (shape) {
+            case HEADER -> text + 2 * PAD + 3;
+            case STACKED -> text + GAP + Math.max(0, controlHeight) + 2 * PAD;
+            case INLINE -> Math.max(text, Math.max(RESET, controlHeight)) + 2 * PAD;
+        };
+    }
+
+    /** The description lines this row shows: as many as it wraps to, as long as the box is tall enough for them. */
+    private int shownLines() {
+        int lines = lines(this.description, textWidth());
+        int controlH = controlLive() ? this.control.h : 0;
+        while (lines > 1 && this.h < heightForText(this.shape, textBlock(lines), controlH)) {
+            lines--;
+        }
+        return lines;
+    }
+
+    /**
      * The height of a row with no title and no description, its control under nothing: a cycler that draws its own
      * title, or a full-width block.
      */
@@ -132,7 +244,7 @@ public class SettingRowComponent extends BaseComponent {
     }
 
     private int resetSlot() {
-        return this.onReset != null && this.shape != Shape.HEADER ? RESET + GAP : 0;
+        return (this.onReset != null || this.slotReserved) && this.shape != Shape.HEADER ? RESET + GAP : 0;
     }
 
     private void resetClicked() {
@@ -142,7 +254,7 @@ public class SettingRowComponent extends BaseComponent {
     }
 
     /** Width of the text column. */
-    private int textWidth() {
+    int textWidth() {
         int slot = resetSlot();
         if (this.shape == Shape.INLINE && this.control != null) {
             return Math.max(1, this.w - slot - controlWidth() - GAP);
@@ -151,12 +263,14 @@ public class SettingRowComponent extends BaseComponent {
     }
 
     private int controlWidth() {
+        if (this.keepText >= 0) {
+            return Math.min(this.control.w, Math.max(1, this.w - resetSlot() - GAP - this.keepText));
+        }
         return Math.min(this.control.w, (int) (this.w * CONTROL_SHARE));
     }
 
     private void place() {
-        boolean described = !this.description.isEmpty();
-        int textH = described ? TEXT_BLOCK : 8;
+        int textH = textBlock(shownLines());
         if (this.control != null) {
             boolean wasOff = this.controlSilenced;
             if (!this.active && this.control.active) {
@@ -196,18 +310,30 @@ public class SettingRowComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        if (this.titleFrom != null) {
+            this.title = textOf(this.titleFrom);
+            this.description = textOf(this.descriptionFrom);
+        }
         place();
         Palette p = theme.palette();
         boolean described = !this.description.isEmpty();
         int column = textWidth();
-        int textH = described ? TEXT_BLOCK : 8;
+        int lines = shownLines();
+        int textH = textBlock(lines);
         int ty = this.shape == Shape.STACKED ? this.y + PAD
                 : this.shape == Shape.HEADER ? this.y + PAD
                 : this.y + (this.h - textH) / 2;
         int titleInk = this.active ? p.text() : p.disabledText();
         d.textFit(this.title, this.x, ty, column, titleInk);
         this.descriptionCut = false;
-        if (described) {
+        if (described && lines > 1) {
+            int ink = this.active ? p.textSoft() : p.disabledText();
+            List<String> wrapped = TextMeasure.wrapAll(this.description, column);
+            d.text(wrapped.get(0), this.x, ty + 11, ink);
+            String rest = String.join(" ", wrapped.subList(1, wrapped.size()));
+            this.descriptionCut = wrapped.size() > lines || d.width(rest) > column;
+            d.textFit(rest, this.x, ty + 11 + LINE_STEP, column, ink);
+        } else if (described) {
             this.descriptionCut = d.width(this.description) > column;
             d.textFit(this.description, this.x, ty + 11, column, this.active ? p.textSoft() : p.disabledText());
         }
@@ -331,12 +457,36 @@ public class SettingRowComponent extends BaseComponent {
                 return own;
             }
         }
-        if (this.descriptionCut && isOver(mx, my) && !(controlLive() && this.control.isOver(mx, my))) {
+        boolean overText = isOver(mx, my) && !(controlLive() && this.control.isOver(mx, my));
+        readDetails();
+        boolean overDetails = !this.details.isEmpty() && overText && mx < this.x + textWidth();
+        if ((this.descriptionCut && overText) || overDetails) {
             List<String> lines = new ArrayList<>();
-            lines.add(this.description);
+            if (this.descriptionCut) {
+                lines.add(this.description);
+            }
+            if (overDetails) {
+                lines.add(this.details);
+            }
             return lines;
         }
         return super.tooltipAt(mx, my);
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        if (!isOver(mx, my) || controlLive() && this.control.isOver(mx, my)) {
+            return null;
+        }
+        readDetails();
+        boolean overDetails = !this.details.isEmpty() && mx < this.x + textWidth();
+        return this.descriptionCut || overDetails ? new Box("row", this.x, this.y, this.w, this.h) : null;
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return this.roomW > 0 && tooltipAvoids(mx, my) != null
+                ? new Box("room", this.x + this.w + this.roomGap, this.y, this.roomW, this.roomH) : null;
     }
 
     @Override

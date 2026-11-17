@@ -47,6 +47,35 @@ final class LinkAreas {
         d.rich(line, x, y, base, linkInk, under, hot, hot == null ? linkInk : hoverInk(linkInk, base));
     }
 
+    /**
+     * Draws one laid line of a box at {@code x, y} and records its links at their placed x; a link split by a
+     * widened gap keeps one hit area across it.
+     */
+    void line(Draw d, TextLayout.Line line, int x, int y, int base, int linkInk, int under, int mx, int my, boolean hovered) {
+        int from = this.areas.size();
+        List<TextLayout.Placed> runs = line.runs();
+        int top = y + line.y();
+        for (int i = 0; i < runs.size(); i++) {
+            TextLayout.Placed p = runs.get(i);
+            String url = p.run().link();
+            if (url != null) {
+                int x0 = x + p.x();
+                int x1 = x0 + d.styledWidth(p.run().text(), p.run().style());
+                if (i + 1 < runs.size() && url.equals(runs.get(i + 1).run().link())) {
+                    x1 = x + runs.get(i + 1).x();
+                }
+                this.areas.add(new Area(x0, top - 1, x1, top + LINE, url));
+            }
+        }
+        String hot = null;
+        for (int i = from; hovered && hot == null && i < this.areas.size(); i++) {
+            if (this.areas.get(i).contains(mx, my)) {
+                hot = this.areas.get(i).url();
+            }
+        }
+        d.laidLine(line, x, y, base, linkInk, under, hot, hot == null ? linkInk : hoverInk(linkInk, base));
+    }
+
     /** The link ink pulled halfway to the text ink: lighter on a dark panel, darker on a light one. */
     private static int hoverInk(int linkInk, int base) {
         return Shapes.mix(linkInk, base, 0.45F);

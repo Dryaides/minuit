@@ -22,6 +22,8 @@ public abstract class PanelComponent {
     protected int left;
     protected int top;
     protected final List<BaseComponent> widgets = new ArrayList<>();
+    /** Removed widgets still showing their disappear, held in {@link #widgets} until it ends; null when none. */
+    private List<BaseComponent> leaving;
     /**
      * Drawn over everything through the {@link OverlayLayer} and given the input first, a dropdown's open list for
      * instance. A click outside it only closes it.
@@ -98,7 +100,21 @@ public abstract class PanelComponent {
         if (!on) {
             this.ring = false;
         }
+        if (this.cursor != null) {
+            this.cursor.cursorOn = on;
+        }
         return this;
+    }
+
+    /** Puts the keyboard cursor on {@code stop}, null for none, and tells the stops it leaves and reaches. */
+    private void setCursor(BaseComponent stop) {
+        if (this.cursor != null && this.cursor != stop) {
+            this.cursor.cursorOn = false;
+        }
+        this.cursor = stop;
+        if (stop != null) {
+            stop.cursorOn = this.keyboardNav;
+        }
     }
 
     /** The back arrow's place in a header, panel coordinates. */
@@ -187,11 +203,152 @@ public abstract class PanelComponent {
         if (widget instanceof DialogComponent dialog) {
             dialog.home = this;
         }
+        if (this.leaving != null && this.leaving.remove(widget)) {
+            this.widgets.remove(widget);
+            widget.visible = true;
+        }
         this.widgets.add(widget);
+        widget.added();
         return widget;
     }
 
+    /**
+     * Takes {@code widget} out of the panel: the keyboard and the keyboard cursor leave it when they sit on it or on
+     * one of its stops, an overlay it opened closes, and it hears {@link BaseComponent#panelClosed} as it would when
+     * the screen closes. The widget can be added again later. One with {@link On#DISAPPEAR} effects is drawn, hidden
+     * and taking no input, until they end, and leaves the panel then.
+     *
+     * @return false when the panel does not hold the widget
+     */
+    @Incubating
+    public boolean remove(BaseComponent widget) {
+        if (widget == null || !this.widgets.contains(widget)) {
+            return false;
+        }
+        if (this.leaving != null && this.leaving.contains(widget)) {
+            return true;
+        }
+        if (this.cursor != null && ownerOf(this.cursor) == widget) {
+            if (this.cursor != widget) {
+                this.cursor.focused = false;
+            }
+            setCursor(null);
+            this.cursorAt = -1;
+        }
+        if (this.focus == widget) {
+            focus(null);
+        }
+        if (this.overlay == widget) {
+            this.overlay = null;
+        }
+        if (this.topmost == widget) {
+            this.topmost = null;
+        }
+        if (this.tipOwner == widget) {
+            this.tipOwner = null;
+        }
+        if (widget.leavesSlowly()) {
+            if (this.leaving == null) {
+                this.leaving = new ArrayList<>();
+            }
+            this.leaving.add(widget);
+            return true;
+        }
+        this.widgets.remove(widget);
+        widget.panelClosed();
+        return true;
+    }
+
+    /** Lets go of the removed widgets whose disappear has ended; each comes back visible if added again. */
+    private void dropLeft() {
+        if (this.leaving == null) {
+            return;
+        }
+        for (java.util.Iterator<BaseComponent> it = this.leaving.iterator(); it.hasNext(); ) {
+            BaseComponent widget = it.next();
+            if (!widget.effectLeaving()) {
+                it.remove();
+                this.widgets.remove(widget);
+                widget.visible = true;
+                widget.panelClosed();
+            }
+        }
+        if (this.leaving.isEmpty()) {
+            this.leaving = null;
+        }
+    }
+
+    private NoticeComponent notice;
+
+    /**
+     * Shows a one-line notice ("Saved", "Name already taken") in this panel's notice line, for the time
+     * {@link NoticeComponent#show(AlertComponent.Variant, String)} gives. The line is the first
+     * {@link NoticeComponent} the panel added; with none, one is made along the bottom of the panel, 8 pixels in
+     * from the sides and 6 from the bottom edge, so a panel gets the standard place without laying it out. That line
+     * follows the panel's size each frame and leaves clicks and tips to any widget under it, the bottom buttons.
+     */
+    @Incubating
+    public NoticeComponent notice(AlertComponent.Variant variant, String text) {
+        NoticeComponent line = noticeLine();
+        line.show(variant, text);
+        return line;
+    }
+
+    /**
+     * As {@link #notice}, only the first time {@code key} is asked, ever: a hint the player reads once, kept by
+     * {@link OnceHints}. Returns true when it showed.
+     */
+    @Incubating
+    public boolean noticeOnce(String key, AlertComponent.Variant variant, String text) {
+        if (!OnceHints.showOnce(key)) {
+            return false;
+        }
+        notice(variant, text);
+        return true;
+    }
+
+    /** This panel's notice line, made at the standard place on first use; see {@link #notice}. */
+    @Incubating
+    public NoticeComponent noticeLine() {
+        if (this.notice == null || !this.widgets.contains(this.notice)) {
+            for (BaseComponent widget : this.widgets) {
+                if (widget instanceof NoticeComponent own) {
+                    this.notice = own;
+                    this.noticeMade = false;
+                    return own;
+                }
+            }
+            this.notice = add(new NoticeComponent(noticeBox()));
+            this.noticeMade = true;
+        }
+        return this.notice;
+    }
+
+    /** True while {@link #notice} is the line the panel made, placed from its size each frame. */
+    private boolean noticeMade;
+
+    private Box noticeBox() {
+        return at(new Box("notice", 8, height() - 6 - NoticeComponent.HEIGHT, Math.max(1, width() - 16), NoticeComponent.HEIGHT));
+    }
+
+    /**
+     * True for the notice line the panel made, where another widget lies under the point: the line drawn over the
+     * bottom buttons leaves them their clicks and tips.
+     */
+    private boolean yieldsAt(BaseComponent widget, double mx, double my) {
+        if (widget != this.notice || !this.noticeMade) {
+            return false;
+        }
+        for (BaseComponent other : this.widgets) {
+            if (other != widget && other.visible && other.isOver(mx, my)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<BaseComponent> widgets() {
+        dropLeft();
         return List.copyOf(this.widgets);
     }
 
@@ -227,7 +384,14 @@ public abstract class PanelComponent {
             this.cuts.begin(d);
             d.cuts = this.cuts;
         }
+        dropLeft();
         drawBackground(d, mx, my);
+        if (this.noticeMade && this.notice != null) {
+            Box line = noticeBox();
+            this.notice.x = line.x();
+            this.notice.y = line.y();
+            this.notice.w = line.w();
+        }
         this.topmost = null;
         BaseComponent last = this.widgets.isEmpty() ? null : this.widgets.get(this.widgets.size() - 1);
         for (BaseComponent widget : this.widgets) {
@@ -378,7 +542,7 @@ public abstract class PanelComponent {
 
     /** {@link #moveTo}; an arrow ({@code key}) leaving the stop at {@code from} enters the next one beside it. */
     private void moveTo(BaseComponent stop, boolean forward, InputKey key, Box from) {
-        this.cursor = stop;
+        setCursor(stop);
         this.cursorAt = stops().indexOf(stop);
         this.ring = true;
         if (key != null && from != null) {
@@ -402,7 +566,37 @@ public abstract class PanelComponent {
             scroll.reveal(new Box("stop", b.x(), b.y() + scroll.scroll() - 2, b.w(), b.h() + 4));
         } else if (owner instanceof ListComponent<?> list && owner != this.cursor) {
             list.revealStop(this.cursor);
+        } else if (owner instanceof TableComponent<?> table && owner != this.cursor) {
+            table.revealStop(this.cursor);
         }
+    }
+
+    /** True when {@code stop} lies wholly outside the part of {@code owner} that shows: a scroll box's view, a table's rows. */
+    private static boolean hiddenIn(BaseComponent stop, BaseComponent owner) {
+        if (owner == null || owner == stop) {
+            return false;
+        }
+        if (owner instanceof ScrollComponent scroll) {
+            return !scroll.shows(stop.focusBox());
+        }
+        if (owner instanceof TableComponent<?> table) {
+            return !table.showsStop(stop);
+        }
+        return false;
+    }
+
+    /** False when the point lies on {@code stop} only where {@code owner} cuts it off, outside its view. */
+    private static boolean reachableAt(BaseComponent stop, BaseComponent owner, double mx, double my) {
+        if (owner == null || owner == stop) {
+            return true;
+        }
+        if (owner instanceof ScrollComponent scroll) {
+            return scroll.inView(mx, my);
+        }
+        if (owner instanceof TableComponent<?> table) {
+            return table.inRows(mx, my);
+        }
+        return true;
     }
 
     private boolean step(int dir) {
@@ -482,7 +676,7 @@ public abstract class PanelComponent {
         }
         for (int i = this.widgets.size() - 1; i >= 0; i--) {
             BaseComponent widget = this.widgets.get(i);
-            List<String> lines = widget.visible ? widget.tooltipAt(mx, my) : null;
+            List<String> lines = widget.visible && !yieldsAt(widget, mx, my) ? widget.tooltipAt(mx, my) : null;
             if (lines != null) {
                 return lines;
             }
@@ -561,7 +755,7 @@ public abstract class PanelComponent {
         }
         for (int i = this.widgets.size() - 1; i >= 0; i--) {
             BaseComponent widget = this.widgets.get(i);
-            Tip tip = widget.visible ? widget.tipAt(mx, my) : null;
+            Tip tip = widget.visible && !yieldsAt(widget, mx, my) ? widget.tipAt(mx, my) : null;
             if (tip != null) {
                 this.tipOwner = widget;
                 return tip;
@@ -588,6 +782,40 @@ public abstract class PanelComponent {
     }
 
     /**
+     * The box the tip at ({@code mx}, {@code my}) must stay off, or null: the answer of the topmost widget with a tip
+     * there, see {@link BaseComponent#tooltipAvoids}. A widget that hosts a panel passes this on.
+     */
+    @Incubating
+    public Box tooltipAvoids(double mx, double my) {
+        return tooltipBox(mx, my, false);
+    }
+
+    /** The room the tip at ({@code mx}, {@code my}) may fill beside its row, or null; see {@link BaseComponent#tooltipRoom}. */
+    @Incubating
+    public Box tooltipRoom(double mx, double my) {
+        return tooltipBox(mx, my, true);
+    }
+
+    /** {@link #tooltipRoom} when {@code room}, else {@link #tooltipAvoids}. */
+    @Incubating
+    public Box tooltipBox(double mx, double my, boolean room) {
+        if (this.layer.isOpen()) {
+            if (this.layer.tipAt(mx, my) != null) {
+                return this.layer.tooltipBox(mx, my, room);
+            }
+        } else if (this.overlay != null) {
+            return this.overlay.tooltipBox(mx, my, room);
+        }
+        for (int i = this.widgets.size() - 1; i >= 0; i--) {
+            BaseComponent widget = this.widgets.get(i);
+            if (widget.visible && !yieldsAt(widget, mx, my) && widget.tipAt(mx, my) != null) {
+                return widget.tooltipBox(mx, my, room);
+            }
+        }
+        return null;
+    }
+
+    /**
      * Draws the tooltip under the mouse over everything, once the same tip has stayed under it for
      * {@link TipDelay#MS}; the host calls it after {@link #draw}.
      */
@@ -603,10 +831,17 @@ public abstract class PanelComponent {
         }
         d.cutsMuted++;
         try {
-            this.tip.draw(d, this.theme, tip, mx, y, this.overlayArea);
+            Box avoid = tipBox(tip, mx, my, false);
+            Box room = avoid == null ? null : tipBox(tip, mx, my, true);
+            this.tip.draw(d, this.theme, tip, mx, y, this.overlayArea, avoid, room);
         } finally {
             d.cutsMuted--;
         }
+    }
+
+    private Box tipBox(Tip tip, int mx, int my, boolean room) {
+        return tip == null ? null : this.tipFromLayer ? this.layer.tooltipBox(mx, my, room)
+                : this.tipOwner != null ? this.tipOwner.tooltipBox(mx, my, room) : null;
     }
 
     /** The widget holding the keyboard, or null. */
@@ -698,6 +933,13 @@ public abstract class PanelComponent {
                     moveTo(on, true);
                     yield true;
                 }
+                BaseComponent owner = ownerOf(on);
+                if (hiddenIn(on, owner)) {
+                    // the player cannot see what the key would press: bring it into view first
+                    this.ring = true;
+                    reveal(owner);
+                    yield true;
+                }
                 yield on.activate();
             }
             case ESCAPE -> {
@@ -739,7 +981,12 @@ public abstract class PanelComponent {
             return this.layer.charTyped(codepoint);
         }
         BaseComponent held = this.focus;
-        return held != null && held.visible && held.charTyped(codepoint);
+        if (held != null && held.visible) {
+            return held.charTyped(codepoint);
+        }
+        BaseComponent on = this.cursor;
+        return this.keyboardNav && on != null && !on.takesFocus() && on.visible && on.active && stops().contains(on)
+                && on.charTyped(codepoint);
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
@@ -757,16 +1004,17 @@ public abstract class PanelComponent {
             return true;
         }
         this.ring = false;
-        this.cursor = null;
+        BaseComponent under = null;
         for (BaseComponent stop : stops()) {
-            if (stop.isOver(mx, my)) {
-                this.cursor = stop;
+            if (stop.isOver(mx, my) && reachableAt(stop, ownerOf(stop), mx, my)) {
+                under = stop;
             }
         }
+        setCursor(under);
         BaseComponent clicked = null;
         for (int i = this.widgets.size() - 1; i >= 0; i--) {
             BaseComponent widget = this.widgets.get(i);
-            if (widget.visible && widget.isOver(mx, my)) {
+            if (widget.visible && widget.isOver(mx, my) && !yieldsAt(widget, mx, my)) {
                 // the topmost widget under the mouse decides, so a window over a field hides it
                 clicked = widget.active && widget.takesFocus() ? widget : null;
                 break;
@@ -782,7 +1030,7 @@ public abstract class PanelComponent {
         List<BaseComponent> order = List.copyOf(this.widgets);
         for (int i = order.size() - 1; i >= 0; i--) {
             BaseComponent widget = order.get(i);
-            if (widget.visible && widget.mouseClicked(mx, my, button)) {
+            if (widget.visible && !yieldsAt(widget, mx, my) && widget.mouseClicked(mx, my, button)) {
                 if (widget instanceof WindowComponent) {
                     this.widgets.remove(widget);
                     this.widgets.add(widget);
@@ -833,5 +1081,47 @@ public abstract class PanelComponent {
 
     /** Called by the host when the screen closes. */
     public void closing() {
+    }
+
+    /**
+     * The host's close: {@link #closing}, then every widget's {@link BaseComponent#panelClosed}, so a widget frees what it
+     * holds (a baked texture) whatever the panel's own {@code closing} does.
+     */
+    @Incubating
+    public final void closingAll() {
+        closing();
+        for (BaseComponent widget : List.copyOf(this.widgets)) {
+            widget.panelClosed();
+        }
+    }
+
+    /** True when Tab ({@code forward}) or Shift+Tab would wrap past the last or first stop, or there is none. */
+    boolean cursorAtEnd(boolean forward) {
+        if (!this.keyboardNav) {
+            return false;
+        }
+        List<BaseComponent> stops = stops();
+        if (stops.isEmpty()) {
+            return true;
+        }
+        int at = stops.indexOf(this.cursor);
+        return at >= 0 && at == (forward ? stops.size() - 1 : 0);
+    }
+
+    /** Takes the keyboard cursor, its ring and the keyboard off this panel's stops, for a host whose own control takes the keys. */
+    void releaseKeys() {
+        this.ring = false;
+        setCursor(null);
+        focus(null);
+    }
+
+    /** Puts the keyboard on the first stop ({@code forward}) or the last; false when there is none. */
+    boolean enterKeys(boolean forward) {
+        List<BaseComponent> stops = stops();
+        if (stops.isEmpty()) {
+            return false;
+        }
+        moveTo(stops.get(forward ? 0 : stops.size() - 1), forward);
+        return true;
     }
 }

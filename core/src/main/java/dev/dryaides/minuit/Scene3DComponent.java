@@ -2,6 +2,10 @@ package dev.dryaides.minuit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+
+import dev.dryaides.minuit.internal.ImageFamily;
+import dev.dryaides.minuit.internal.ImageSource;
 
 /**
  * A viewport on a small 3D scene, drawn in software through {@link Draw} only: no OpenGL and no Minecraft class, so
@@ -19,6 +23,17 @@ import java.util.List;
  * wheel go on to what is around. With focus, the arrows turn by 15 degrees (5 with shift), {@code +} and {@code -}
  * zoom, Home resets, and Space pauses the rotation. The small button at the top right resets; it shows on hover or focus
  * once the view has moved. Under {@link BaseComponent#reducedMotion} nothing rotates by itself and a reset snaps.
+ * With {@link #onClick}, a press let go where it started reports the face under it ({@link Hit3D}), and a drag only
+ * turns once it has gone 3 units.
+ *
+ * <h2>A globe</h2>
+ * <pre>{@code
+ * Mesh3D earth = new Mesh3D().texture(mapPixels, 512, 256).texturedSphere(0, 0, 0, 1)
+ *         .circle(0, 0, 0, 1.6F, 0.2F, 1, 0, 96, Mesh3D.series(0))
+ *         .marker(0, 0, 0, 1, 48.8F, 2.3F, 3, Mesh3D.tone(Mesh3D.Tone.ACCENT));
+ * add(new Scene3DComponent(at(new Box("globe", 10, 10, 200, 160))).mesh(earth)
+ *         .sun(sunX, sunY, sunZ, 0.12F).distance(4).onClick(hit -> goTo(hit.latitude(), hit.longitude())));
+ * }</pre>
  *
  * <h2>Cost</h2>
  * What costs in the game is the rectangles, not the triangles, and they are sent every frame even when the picture is
@@ -112,6 +127,35 @@ public class Scene3DComponent extends BaseComponent {
     private boolean resetHeld;
     private double lastX;
     private double lastY;
+
+    /** A press that moves less than this, in GUI units, and is let go counts as a click: it picks. */
+    private static final double PICK_SLOP = 3D;
+    private Consumer<Hit3D> onPick;
+    private double pressX;
+    private double pressY;
+    private boolean movedFar;
+    private final Vec3f rayOrigin = new Vec3f();
+    private final Vec3f rayDirection = new Vec3f();
+    private final double[] rayHit = new double[6];
+    // Where the last picture went: its top left, its size in cells, and GUI units per cell. Zero cells: none yet.
+    private double pictureLeft;
+    private double pictureTop;
+    private int pictureCellsW;
+    private int pictureCellsH;
+    private double pictureUnit = 1D;
+
+    private static final int MAX_BAKE_SIDE = 1024;
+    private static int bakeSerial;
+    private static final long BAKE_RETRY_MS = 1000L;
+    private final int bakeId = bakeSerial++;
+    private int failedW = -1;
+    private int failedH = -1;
+    private long failedAt;
+    private boolean texturePicture;
+    private final int[][] bakeBuffers = new int[2][];
+    private int bakeFlip;
+    private String bakedTexture;
+    private String bakedBefore;
 
     public Scene3DComponent(Box box) {
         super(box);
@@ -303,6 +347,162 @@ public class Scene3DComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * A sun in the direction {@code x, y, z} from the scene: faces towards it take full light, the far side darkens to
+     * {@code night}, a share of full light (0.12 keeps a night side readable). The default light is softer: every side
+     * keeps some. {@link #softLight()} goes back to it.
+     */
+    @Incubating
+    public Scene3DComponent sun(float x, float y, float z, float night) {
+        renderer.sun(x, y, z, night);
+        return this;
+    }
+
+    @Incubating
+    public Scene3DComponent softLight() {
+        renderer.softLight();
+        return this;
+    }
+
+    /** Another light from the direction {@code x, y, z}, adding up to {@code strength} of full light. Up to four. */
+    @Incubating
+    public Scene3DComponent addLight(float x, float y, float z, float strength) {
+        renderer.addLight(x, y, z, strength);
+        return this;
+    }
+
+    @Incubating
+    public Scene3DComponent clearLights() {
+        renderer.clearLights();
+        return this;
+    }
+
+    // ---- camera ----
+
+    /**
+     * Turns the view to these angles in degrees now, without changing the view a reset comes back to (that is
+     * {@link #view}). Yaw 0 looks from +z towards -z; positive pitch looks down.
+     */
+    @Incubating
+    public Scene3DComponent orbit(float yaw, float pitch) {
+        resetting = false;
+        camera.orbit(yaw, pitch);
+        return this;
+    }
+
+    /** How far the camera stands from the point it looks at, in world units. */
+    @Incubating
+    public float distance() {
+        return camera.distance();
+    }
+
+    /** Moves the camera to this distance, kept within {@link #zoomLimits}. Meshes added later fit the camera again. */
+    @Incubating
+    public Scene3DComponent distance(float distance) {
+        resetting = false;
+        camera.distance(distance);
+        return this;
+    }
+
+    /**
+     * How near and far the wheel and {@link #distance(float)} may take the camera. A fit sets them round the scene,
+     * so call this after the meshes are in.
+     */
+    @Incubating
+    public Scene3DComponent zoomLimits(float minDistance, float maxDistance) {
+        camera.limits(minDistance, maxDistance);
+        return this;
+    }
+
+    @Incubating
+    public float minDistance() {
+        return camera.minDistance();
+    }
+
+    @Incubating
+    public float maxDistance() {
+        return camera.maxDistance();
+    }
+
+    /** The point the camera turns round and looks at. A fit puts it at the scene's centre. */
+    @Incubating
+    public Scene3DComponent target(float x, float y, float z) {
+        camera.target(x, y, z);
+        return this;
+    }
+
+    /** The narrow side's angle of view, 10 to 120 degrees, 40 by default. */
+    @Incubating
+    public Scene3DComponent fov(float degrees) {
+        camera.fov(degrees);
+        return this;
+    }
+
+    /** Makes the current view, distance included, the one a reset and Home come back to. */
+    @Incubating
+    public Scene3DComponent homeHere() {
+        homeYaw = camera.yaw();
+        homePitch = camera.pitch();
+        homeDistance = camera.distance();
+        resetting = false;
+        return this;
+    }
+
+    // ---- picking ----
+
+    /**
+     * Called when a press is let go where it started (within 3 GUI units) over a mesh, with what it met. A press that
+     * moves further turns the view and picks nothing. Lines, markers and the floor are not picked.
+     */
+    @Incubating
+    public Scene3DComponent onClick(Consumer<Hit3D> onPick) {
+        this.onPick = onPick;
+        return this;
+    }
+
+    /**
+     * The nearest mesh face under a screen point, in the same coordinates as the mouse; null when the ray meets none.
+     * It works from the last picture drawn, or from the box before any.
+     */
+    @Incubating
+    public Hit3D pick(double mx, double my) {
+        if (!ray(mx, my, rayOrigin, rayDirection)) {
+            return null;
+        }
+        Hit3D best = null;
+        for (int i = 0; i < meshes.size(); i++) {
+            Mesh3D m = meshes.get(i);
+            if (m.intersect(rayOrigin.x, rayOrigin.y, rayOrigin.z, rayDirection.x, rayDirection.y, rayDirection.z, rayHit)
+                    && (best == null || rayHit[0] < best.distance())) {
+                float t = (float) rayHit[0];
+                best = new Hit3D(m, i, (int) rayHit[1], rayOrigin.x + rayDirection.x * t, rayOrigin.y + rayDirection.y * t,
+                        rayOrigin.z + rayDirection.z * t, t, (float) rayHit[2], (float) rayHit[3],
+                        (float) rayHit[4], (float) rayHit[5]);
+            }
+        }
+        return best;
+    }
+
+    /** The ray through a screen point, in world units, its direction of length 1. False when the box has no room. */
+    boolean ray(double mx, double my, Vec3f origin, Vec3f direction) {
+        double left = pictureLeft;
+        double top = pictureTop;
+        int cellsW = pictureCellsW;
+        int cellsH = pictureCellsH;
+        double unit = pictureUnit;
+        if (cellsW <= 0 || cellsH <= 0) {
+            left = x + INSET;
+            top = y + INSET;
+            cellsW = w - 2 * INSET;
+            cellsH = h - 2 * INSET;
+            unit = 1D;
+        }
+        if (cellsW <= 0 || cellsH <= 0) {
+            return false;
+        }
+        camera.ray((float) ((mx - left) / unit), (float) ((my - top) / unit), cellsW, cellsH, origin, direction);
+        return true;
+    }
     /** Called when the player turns, zooms or resets the view; read it with {@link #yaw()} and {@link #pitch()}. Not for the auto-rotation. */
     public Scene3DComponent onViewChange(Runnable onViewChange) {
         this.onViewChange = onViewChange;
@@ -452,6 +652,9 @@ public class Scene3DComponent extends BaseComponent {
         for (int i = 0; i < meshes.size(); i++) {
             content += meshes.get(i).version() * (i * 2L + 37L);
         }
+        if (texturePicture && drawBaked(d, p, content, ax, ay, aw, ah, corner)) {
+            return;
+        }
         if (content != budgetContent || aw != budgetW || ah != budgetH) {
             budgetContent = content;
             budgetW = aw;
@@ -475,6 +678,7 @@ public class Scene3DComponent extends BaseComponent {
         }
         int left = ax + (aw - aw / cellSize * cellSize) / 2;
         int top = ay + (ah - ah / cellSize * cellSize) / 2;
+        pictureAt(left, top, aw / cellSize, ah / cellSize, cellSize);
         if (active) {
             renderer.emit(d, left, top, cellSize);
         } else {
@@ -503,6 +707,7 @@ public class Scene3DComponent extends BaseComponent {
                 makeSmooth(p, content, aw * sub, ah * sub, sub, Math.max(0, corner) * sub, aw, ah);
                 if (renderer.rectCount() <= MAX_RECTS) {
                     drawnSub = sub;
+                    pictureAt(ax, ay, aw * sub, ah * sub, 1D / sub);
                     if (sub > 1) {
                         d.push(ax, ay, 1F / sub);
                         renderer.emit(d, 0, 0, 1, active ? 255 : DISABLED_ALPHA);
@@ -517,6 +722,131 @@ public class Scene3DComponent extends BaseComponent {
         }
         smoothStep = -1;
         return false;
+    }
+
+    /**
+     * The texture picture, see {@link #texturePicture(boolean)}: the scene drawn into a pixel buffer at screen-pixel
+     * size, baked through the renderer's image source and drawn with one blit. Made again only when the camera, a
+     * light, a mesh, the theme or the size changed. False when there is no image source or the box is too large.
+     */
+    private boolean drawBaked(Draw d, Palette p, long content, int ax, int ay, int aw, int ah, int corner) {
+        ImageSource src = ImageFamily.source();
+        if (src == null) {
+            return false;
+        }
+        int sub = Smooth.scale(d);
+        while (sub > 1 && (aw * sub > MAX_BAKE_SIDE || ah * sub > MAX_BAKE_SIDE)) {
+            sub--;
+        }
+        if (aw * sub > MAX_BAKE_SIDE || ah * sub > MAX_BAKE_SIDE) {
+            return false;
+        }
+        int bw = aw * sub;
+        int bh = ah * sub;
+        if (bw == failedW && bh == failedH && clock().getAsLong() - failedAt < BAKE_RETRY_MS) {
+            // The source refused this size a moment ago: the rectangle picture shows, without a second raster.
+            return false;
+        }
+        int cut = Math.max(0, corner) * sub;
+        renderer.smooth(1, 4).lineWidth(sub);
+        if (bakedTexture == null || renderer.stale(camera, content, p, bw, bh, cut)) {
+            renderer.made(camera, content, p, cut);
+            renderer.begin(camera, p, bw, bh);
+            if (floor != Floor.NONE) {
+                renderer.draw(floorMesh);
+            }
+            for (int i = 0; i < meshes.size(); i++) {
+                renderer.draw(meshes.get(i));
+            }
+            if (showAxes && aw >= MIN_FOR_AXES && ah >= MIN_FOR_AXES) {
+                int at = (AXIS_PAD + AXIS_LENGTH) * sub;
+                renderer.axes(at, bh - at, AXIS_LENGTH * sub, p.bad(), p.good(), p.accent());
+            }
+            renderer.cutCorners(cut);
+            // Two buffers in turn: a port may still read the one handed over last frame.
+            int[] buffer = bakeBuffers[bakeFlip];
+            if (buffer == null || buffer.length != bw * bh) {
+                buffer = new int[bw * bh];
+                bakeBuffers[bakeFlip] = buffer;
+            }
+            bakeFlip ^= 1;
+            renderer.endInto(buffer);
+            // One key per buffer, so a bake replaces the texture of two frames ago in place: the last may still be
+            // queued for this frame's render.
+            String made = src.bake("scene3d/" + bakeId + "/" + (bakeFlip ^ 1), new ImageSource.Pixels(bw, bh, buffer));
+            if (made == null) {
+                failedW = bw;
+                failedH = bh;
+                failedAt = clock().getAsLong();
+                return false;
+            }
+            failedW = -1;
+            if (!made.equals(bakedTexture)) {
+                bakedBefore = bakedTexture;
+            }
+            bakedTexture = made;
+        }
+        drawnSub = sub;
+        pictureAt(ax, ay, bw, bh, 1D / sub);
+        float alpha = active ? 1F : DISABLED_ALPHA / 255F;
+        if (sub > 1) {
+            d.push(ax, ay, 1F / sub);
+            d.blit(bakedTexture, 0, 0, 0, 0, bw, bh, bw, bh, alpha);
+            d.pop();
+        } else {
+            d.blit(bakedTexture, ax, ay, 0, 0, bw, bh, bw, bh, alpha);
+        }
+        return true;
+    }
+
+    /**
+     * Draws the scene as one texture at screen-pixel size instead of rectangles: no rectangle budget, so a textured
+     * globe keeps its map's detail at any size. It needs the renderer's image source (the game on every port, a
+     * bench that installs one); without it, or past 1024 pixels a side, the scene draws as rectangles as before.
+     * Off by default.
+     */
+    @Incubating
+    public Scene3DComponent texturePicture(boolean on) {
+        texturePicture = on;
+        failedW = -1;
+        if (!on) {
+            freeTextures();
+        }
+        renderer.invalidate();
+        return this;
+    }
+
+    @Override
+    protected void panelClosed() {
+        freeTextures();
+    }
+
+    /** Frees both baked textures; the next texture picture bakes them again. For the host when the screen closes. */
+    void freeTextures() {
+        ImageSource src = ImageFamily.source();
+        if (src != null) {
+            if (bakedBefore != null) {
+                src.drop(bakedBefore);
+            }
+            if (bakedTexture != null) {
+                src.drop(bakedTexture);
+            }
+        }
+        bakedBefore = null;
+        bakedTexture = null;
+    }
+
+    @Incubating
+    public boolean texturePicture() {
+        return texturePicture;
+    }
+
+    private void pictureAt(double left, double top, int cellsW, int cellsH, double unit) {
+        pictureLeft = left;
+        pictureTop = top;
+        pictureCellsW = cellsW;
+        pictureCellsH = cellsH;
+        pictureUnit = unit;
     }
 
     private void makeSmooth(Palette p, long content, int cellsW, int cellsH, int sub, int cut, int aw, int ah) {
@@ -654,6 +984,9 @@ public class Scene3DComponent extends BaseComponent {
         dragging = true;
         lastX = mx;
         lastY = my;
+        pressX = mx;
+        pressY = my;
+        movedFar = false;
         return true;
     }
 
@@ -666,7 +999,13 @@ public class Scene3DComponent extends BaseComponent {
             dragging = false;
             return false;
         }
-        turnBy(mx, my);
+        if (!movedFar && Math.abs(mx - pressX) + Math.abs(my - pressY) > PICK_SLOP) {
+            movedFar = true;
+        }
+        // With a pick callback, a press only turns the view once it has left the click's slop.
+        if (onPick == null || movedFar) {
+            turnBy(mx, my);
+        }
         return true;
     }
 
@@ -704,6 +1043,13 @@ public class Scene3DComponent extends BaseComponent {
             BaseComponent.click();
             reset();
             return true;
+        }
+        if (was && !movedFar && onPick != null && accepts()) {
+            Hit3D hit = pick(mx, my);
+            if (hit != null) {
+                BaseComponent.click();
+                onPick.accept(hit);
+            }
         }
         return was || held;
     }

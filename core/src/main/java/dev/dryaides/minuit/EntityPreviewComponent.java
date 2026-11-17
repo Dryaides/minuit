@@ -32,6 +32,41 @@ public class EntityPreviewComponent extends BaseComponent {
         this(box, null, view);
     }
 
+    @Incubating
+    public EntityPreviewComponent view(EntityView view) {
+        this.view = view;
+        return this;
+    }
+
+    @Incubating
+    public EntityView view() {
+        return this.view;
+    }
+
+    /** Sets {@link #yaw}, brought into 0 to 360 as a turn does. */
+    @Incubating
+    public EntityPreviewComponent yaw(float yaw) {
+        this.yaw = (yaw % 360F + 360F) % 360F;
+        return this;
+    }
+
+    @Incubating
+    public float yaw() {
+        return this.yaw;
+    }
+
+    /** Sets {@link #pitch}, clamped to -30 to 30 as a turn does. */
+    @Incubating
+    public EntityPreviewComponent pitch(float pitch) {
+        this.pitch = Maths.clamp(pitch, -30F, 30F);
+        return this;
+    }
+
+    @Incubating
+    public float pitch() {
+        return this.pitch;
+    }
+
     /** With {@code words}, the tooltip says the preview turns until the player first drags it. */
     public EntityPreviewComponent(Box box, Words words, EntityView view) {
         super(box);

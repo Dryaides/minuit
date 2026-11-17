@@ -14,11 +14,15 @@ import dev.dryaides.minuit.port.mc.WirePayload;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import dev.dryaides.minuit.client.ThemeKey;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +46,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
         Bridges.install();
         TooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
+        KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
         MinuitClient.themeChoices();
         ResourceLocation themes = GameIds.of("minuit", ThemeReload.ID);
         ThemeReload reload = new ThemeReload();
@@ -57,6 +63,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register(BubbleLayer::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(context ->
+                BubbleLayer.surfaces(context.matrixStack(), context.camera().getPosition()));
         HudRenderCallback.EVENT.register(HudFeed::render);
 
         ClientPlayNetworking.registerGlobalReceiver(WirePayload.HELLO,

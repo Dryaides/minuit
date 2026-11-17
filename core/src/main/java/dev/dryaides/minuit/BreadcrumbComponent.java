@@ -55,6 +55,13 @@ public class BreadcrumbComponent extends BaseComponent {
             return this;
         }
 
+        /** The same as {@link #iconArt(IconArt)}, under the name every other slot uses. */
+        @Incubating
+        public Crumb icon(IconArt art) {
+            this.iconArt = art;
+            return this;
+        }
+
         /** Lines for the pointer on this crumb. A label cut short shows in full without this. */
         public Crumb tooltip(String... lines) {
             this.tooltip = lines == null || lines.length == 0 ? null : List.of(lines);
@@ -83,6 +90,7 @@ public class BreadcrumbComponent extends BaseComponent {
     private final List<Crumb> crumbs = new ArrayList<>();
     private ContextMenuComponent menu;
     private int maxCrumb = 110;
+    private int iconSize;
 
     // The layout, worked out when the path, the width or the theme changes, not on every frame.
     private boolean stale = true;
@@ -231,7 +239,19 @@ public class BreadcrumbComponent extends BaseComponent {
 
     /** The height art may take in the bar: a pixel above and below. */
     private int artRoom() {
-        return Math.max(1, h - 2);
+        int room = Math.max(1, h - 2);
+        return this.iconSize > 0 ? Math.min(this.iconSize, room) : room;
+    }
+
+    /**
+     * The icon column's cap in GUI px; art taller shrinks to it on whole screen pixels. 0, the default, lets art
+     * take the bar's height less a pixel above and below.
+     */
+    @Incubating
+    public BreadcrumbComponent iconSize(int size) {
+        this.iconSize = Math.max(0, size);
+        this.stale = true;
+        return this;
     }
 
     /** The width art takes once fitted to the bar. */

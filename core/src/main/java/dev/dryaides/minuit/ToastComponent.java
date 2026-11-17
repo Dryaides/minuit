@@ -15,6 +15,17 @@ public class ToastComponent extends BaseComponent {
         this.toast = toast;
     }
 
+    @Incubating
+    public ToastComponent toast(ToastSpec toast) {
+        this.toast = toast;
+        return this;
+    }
+
+    @Incubating
+    public ToastSpec toast() {
+        return this.toast;
+    }
+
     /** Starts the time as if the toast came in {@code ms} ago: a preview of its fade. */
     public ToastComponent shownFor(long ms) {
         this.timed = this.toast;

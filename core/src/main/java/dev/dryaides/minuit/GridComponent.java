@@ -124,6 +124,7 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
     private final int declaredH;
     private int cursor;
     private final HoverGlows<T> glows = new HoverGlows<>();
+    private CellEffects<T> cellFx;
     public T selected;
     private final Deselectable.State deselection = new Deselectable.State();
 
@@ -141,9 +142,61 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
         setItems(items);
     }
 
+    @Incubating
+    public T selected() {
+        return this.selected;
+    }
+
     public void setItems(List<T> items) {
         this.items = Lists.withoutNulls(items);
+        if (this.cellFx != null) {
+            this.cellFx.clear();
+        }
         fitHeight();
+    }
+
+    /**
+     * Incubating. Runs {@code effects} on each cell while it is in state {@code on}: {@link On#HOVER} under the
+     * pointer, {@link On#SELECTED} for the selected item, {@link On#FOCUS} under the keyboard cursor. A lifted cell
+     * is drawn over its neighbours with the family's shadow at its resting cell; no cell box moves, and a
+     * {@link ScrollComponent} lets the lift of a cell in its top row show past its edge. None (or null) removes them.
+     * Example: {@code grid.cellEffect(On.HOVER, Effects.lift(1))}.
+     */
+    @Incubating
+    public GridComponent<T> cellEffect(On on, Effect... effects) {
+        if (this.cellFx == null) {
+            this.cellFx = new CellEffects<>();
+        }
+        this.cellFx.set(on, effects);
+        if (this.cellFx.empty()) {
+            this.cellFx = null;
+        }
+        return this;
+    }
+
+    @Override
+    int bleedTop() {
+        return this.cellFx == null ? super.bleedTop() : Math.max(super.bleedTop(), this.cellFx.bleedTop());
+    }
+
+    @Override
+    int bleedBottom() {
+        return this.cellFx == null ? super.bleedBottom() : Math.max(super.bleedBottom(), this.cellFx.bleedBottom());
+    }
+
+    @Override
+    int bleedFromY() {
+        return this.cellFx != null && this.cellFx.maxLift > 0 ? this.cellFx.liftedTop : super.bleedFromY();
+    }
+
+    @Override
+    int bleedToY() {
+        return this.cellFx != null && this.cellFx.maxLift > 0 ? this.cellFx.liftedBottom : super.bleedToY();
+    }
+
+    @Override
+    int liftNow() {
+        return this.cellFx == null ? super.liftNow() : Math.max(super.liftNow(), this.cellFx.maxLift);
     }
 
     /**
@@ -165,6 +218,12 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
             return this.columns;
         }
         return Math.max(1, Math.min(this.columns, (this.w + this.gapX) / (this.minCell + this.gapX)));
+    }
+
+    @Override
+    void widthGiven(int w) {
+        this.w = w;
+        fitHeight();
     }
 
     private void fitHeight() {
@@ -226,10 +285,54 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
         if (this.items.isEmpty()) {
             RowLook.drawEmpty(d, theme.palette(), this.emptyText, this.active, this.x, this.y, this.w, this.h);
         }
+        if (this.cellFx != null) {
+            renderWithEffects(d, theme, over, this.cellFx);
+            return;
+        }
         for (int i = 0; i < this.items.size(); i++) {
             T item = this.items.get(i);
             boolean on = item.equals(over);
             this.renderer.draw(d, theme, item, cell(i), on, this.glows.of(item, on), item.equals(this.selected));
+        }
+    }
+
+    /** The cells at rest first, then the lifted ones, so a lifted cell lies over its neighbours. */
+    private void renderWithEffects(Draw d, Theme theme, T over, CellEffects<T> fx) {
+        fx.frame();
+        boolean jump = motion() == MotionStyle.NONE;
+        long now = Redraw.quietClock();
+        int cursorAt = keyboardOn() ? this.cursor : -1;
+        boolean lifted = false;
+        for (int i = 0; i < this.items.size(); i++) {
+            T item = this.items.get(i);
+            boolean on = item.equals(over);
+            boolean chosen = item.equals(this.selected);
+            Box cell = cell(i);
+            int held = (on ? 1 << On.HOVER.ordinal() : 0) | (chosen ? 1 << On.SELECTED.ordinal() : 0)
+                    | (i == cursorAt ? 1 << On.FOCUS.ordinal() : 0);
+            EffectSet s = this.active ? fx.step(item, cell, held, theme.frame(), jump, now) : null;
+            float glow = this.glows.of(item, on);
+            if (s != null && s.lift > 0) {
+                lifted = true;
+                continue;
+            }
+            CellEffects.begin(d, theme, s, cell);
+            this.renderer.draw(d, theme, item, cell, on, glow, chosen);
+            CellEffects.end(d, theme, s, cell);
+        }
+        if (!lifted) {
+            return;
+        }
+        for (int i = 0; i < this.items.size(); i++) {
+            T item = this.items.get(i);
+            EffectSet s = fx.of(item);
+            if (s == null || s.lift == 0) {
+                continue;
+            }
+            Box cell = cell(i);
+            CellEffects.begin(d, theme, s, cell);
+            this.renderer.draw(d, theme, item, cell, item.equals(over), this.glows.peek(item), item.equals(this.selected));
+            CellEffects.end(d, theme, s, cell);
         }
     }
 

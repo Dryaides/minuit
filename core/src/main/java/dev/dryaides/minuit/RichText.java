@@ -201,58 +201,24 @@ public final class RichText {
     /**
      * Lines of at most {@code maxWidth} pixels, broken at spaces across runs; each line keeps the
      * colour and style its characters had. A word longer than the line is broken where it overflows.
+     * A {@code 
+} starts a new paragraph. Laid by {@link TextLayout} in {@link TextStyle#DEFAULT}, so a
+     * paragraph's last line keeps two words when the line above can give one.
      */
     public List<RichText> wrap(Draw d, int maxWidth) {
-        List<RichText> lines = new ArrayList<>();
-        List<Char> current = new ArrayList<>();
-        int width = 0;
-        int lastSpace = -1;
-        for (Run run : this.runs) {
-            for (int i = 0; i < run.text().length(); i++) {
-                Char ch = new Char(run.text().charAt(i), run);
-                int cw = ch.width(d);
-                if (width + cw > maxWidth && !current.isEmpty()) {
-                    List<Char> rest = new ArrayList<>();
-                    if (lastSpace >= 0 && ch.c() != ' ') {
-                        rest.addAll(current.subList(lastSpace + 1, current.size()));
-                        current = new ArrayList<>(current.subList(0, lastSpace));
-                    }
-                    lines.add(build(current));
-                    current = rest;
-                    width = 0;
-                    for (Char kept : current) {
-                        width += kept.width(d);
-                    }
-                    lastSpace = -1;
-                    if (ch.c() == ' ' && current.isEmpty()) {
-                        continue;
-                    }
+        List<TextLayout.Line> laid = TextLayout.lay(d, this, maxWidth, 10, TextStyle.DEFAULT).lines();
+        List<RichText> lines = new ArrayList<>(laid.size());
+        for (TextLayout.Line line : laid) {
+            Builder out = new Builder();
+            for (TextLayout.Placed p : line.runs()) {
+                Run run = p.run();
+                for (int i = 0; i < run.text().length(); i++) {
+                    out.add(run.text().charAt(i), run.color(), run.style(), run.link());
                 }
-                if (ch.c() == ' ') {
-                    lastSpace = current.size();
-                }
-                current.add(ch);
-                width += cw;
             }
-        }
-        if (!current.isEmpty() || lines.isEmpty()) {
-            lines.add(build(current));
+            lines.add(new RichText(out.runs()));
         }
         return lines;
-    }
-
-    private static RichText build(List<Char> chars) {
-        Builder out = new Builder();
-        for (Char ch : chars) {
-            out.add(ch.c(), ch.run().color(), ch.run().style(), ch.run().link());
-        }
-        return new RichText(out.runs());
-    }
-
-    private record Char(char c, Run run) {
-        int width(Draw d) {
-            return d.styledWidth(String.valueOf(this.c), this.run.style());
-        }
     }
 
     /** Gathers characters into runs, a new run each time colour, style or link changes. */

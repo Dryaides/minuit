@@ -26,6 +26,6 @@ You can ship the palette as a file instead of code: a chroma in your jar at
 ## Rules
 
 - Read the theme with `Themes.byId("mymod")` each time you build a screen.
-- `Themes.LEATHER.withIcon(Icon.CLOSE, myArt).as("mymod")` swaps one icon of a preset.
+- `Themes.SLATE.withIcon(Icon.CLOSE, myArt).as("mymod")` swaps one icon of a preset.
 - `new ThemeScreen(parentScreen, "mymod")` opens the theme page for your mod.
 - A second `register` under the same id replaces the first.

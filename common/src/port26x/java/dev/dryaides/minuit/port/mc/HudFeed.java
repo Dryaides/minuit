@@ -43,6 +43,10 @@ public final class HudFeed {
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         HudLayer layer = HudLayer.main();
+        if (layer.idle()) {
+            effectsSeen = -1;
+            return;
+        }
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || GameScreens.hudHidden()) {

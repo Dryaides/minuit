@@ -3,8 +3,11 @@ package dev.dryaides.minuit;
 import dev.dryaides.minuit.internal.Texts;
 
 import dev.dryaides.minuit.internal.Maths;
+import java.util.Collection;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Supplier;
 
 /**
  * A single line of text the player types: a cursor, a selection by mouse or by Shift and the
@@ -59,9 +62,12 @@ public class TextFieldComponent extends BaseComponent {
     private int[] prefixWidths = {0};
     /** When the cursor last moved or the field took the keyboard: the blink starts lit from there. */
     private Icon leading;
+    private IconArt leadingArt;
+    private int iconSize = ICON;
     private boolean clearButton;
     private boolean masked;
     private long blinkFrom;
+    private Function<String, String> completer;
     private int blinkCursor = -1;
 
     public TextFieldComponent(Box box, String initial, Consumer<String> onChange) {
@@ -101,7 +107,30 @@ public class TextFieldComponent extends BaseComponent {
     @Incubating
     public TextFieldComponent leadingIcon(Icon icon) {
         this.leading = icon;
+        this.leadingArt = null;
         return this;
+    }
+
+    /** Any art at the start of the field, an item or a 16x16 glyph; null removes it. Fitted by {@link #iconSize}. */
+    @Incubating
+    public TextFieldComponent leadingIcon(IconArt art) {
+        this.leadingArt = art;
+        this.leading = null;
+        return this;
+    }
+
+    /**
+     * The leading icon's slot in GUI px, 9 by default. Above 9 the slot takes up to the field's height less 2, so a
+     * field 18 tall holds a 16 px icon; taller art shrinks to the slot on whole screen pixels.
+     */
+    @Incubating
+    public TextFieldComponent iconSize(int size) {
+        this.iconSize = Math.max(1, size);
+        return this;
+    }
+
+    private int iconSlot() {
+        return this.iconSize <= ICON ? this.iconSize : Math.max(ICON, Math.min(this.iconSize, this.h - 2));
     }
 
     /** An X at the end of the field while it holds text; a click empties it and calls the change listener. */
@@ -112,7 +141,7 @@ public class TextFieldComponent extends BaseComponent {
     }
 
     private int leftRoom() {
-        return this.leading != null ? ICON + ICON_GAP : 0;
+        return this.leading != null || this.leadingArt != null ? iconSlot() + ICON_GAP : 0;
     }
 
     private boolean showsClear() {
@@ -129,6 +158,56 @@ public class TextFieldComponent extends BaseComponent {
 
     public String text() {
         return this.text;
+    }
+
+    /**
+     * Offers an inline completion: {@code complete} takes the text typed and returns the whole text it suggests, or
+     * null. While the field holds the keyboard, the caret sits at the end and the suggestion starts with the text
+     * (any case), the rest of it is drawn after the caret in the hint ink; Tab, or Right at the end, takes it. Null,
+     * the default, offers none.
+     */
+    @Incubating
+    public TextFieldComponent completion(Function<String, String> complete) {
+        this.completer = complete;
+        return this;
+    }
+
+    /** {@link #completion(Function)} from a list read at each key: the first candidate longer than the text that starts with it. */
+    @Incubating
+    public TextFieldComponent completions(Supplier<? extends Collection<String>> candidates) {
+        if (candidates == null) {
+            this.completer = null;
+            return this;
+        }
+        this.completer = typed -> {
+            for (String candidate : candidates.get()) {
+                if (candidate != null && candidate.length() > typed.length() && candidate.regionMatches(true, 0, typed, 0, typed.length())) {
+                    return candidate;
+                }
+            }
+            return null;
+        };
+        return this;
+    }
+
+    /** The part a Tab would add now, empty when no completion is offered. */
+    @Incubating
+    public String completionRest() {
+        String full = suggestion();
+        return full == null ? "" : full.substring(this.text.length());
+    }
+
+    private String suggestion() {
+        if (this.completer == null || this.masked || this.text.isEmpty() || this.cursor != this.text.length()
+                || this.anchor != this.cursor) {
+            return null;
+        }
+        String full = this.completer.apply(this.text);
+        if (full == null || full.length() <= this.text.length() || !full.regionMatches(true, 0, this.text, 0, this.text.length())
+                || Texts.clip(full, this.maxLength).length() != full.length()) {
+            return null;
+        }
+        return full;
     }
 
     /** Replaces the text without calling the change listener, the cursor at its end. */
@@ -220,8 +299,12 @@ public class TextFieldComponent extends BaseComponent {
         int room = this.w - 2 * PAD - leftRoom() - rightRoom();
         int ty = this.y + (this.h - 8) / 2;
         int iy = this.y + (this.h - ICON) / 2;
-        if (this.leading != null) {
+        if (this.leading != null && this.leadingArt == null && this.iconSize == ICON) {
             theme.icon(this.leading).draw(d, this.x + PAD, iy, theme.frame().fieldHint(p), 1F);
+        } else if (this.leading != null || this.leadingArt != null) {
+            IconArt art = this.leadingArt != null ? this.leadingArt : theme.icon(this.leading);
+            int slot = iconSlot();
+            ItemArt.fit(d, p, art, this.x + PAD, this.y + (this.h - slot) / 2, slot, theme.frame().fieldHint(p), true);
         }
         if (showsClear()) {
             int cx = this.x + this.w - PAD - ICON;
@@ -249,6 +332,12 @@ public class TextFieldComponent extends BaseComponent {
             d.text(shown.substring(sel[1] * glyph), origin + widths[sel[1]], ty, ink);
         } else {
             d.text(shown, origin, ty, ink);
+            if (this.focused) {
+                String rest = completionRest();
+                if (!rest.isEmpty()) {
+                    d.text(rest, origin + widths[this.text.length()], ty, theme.frame().fieldHint(p));
+                }
+            }
         }
         if (this.focused && cursorLit()) {
             d.fill(origin + cursorX, ty - 1, origin + cursorX + 1, ty + 9, ink);
@@ -308,6 +397,13 @@ public class TextFieldComponent extends BaseComponent {
     @Override
     public boolean keyPressed(InputKey key, boolean shift) {
         int[] sel = selection();
+        if (key == InputKey.TAB || key == InputKey.RIGHT && !shift) {
+            String full = suggestion();
+            if (full != null) {
+                replace(0, this.text.length(), full);
+                return true;
+            }
+        }
         switch (key) {
             case LEFT -> moveCursor(this.cursor - 1, shift);
             case RIGHT -> moveCursor(this.cursor + 1, shift);

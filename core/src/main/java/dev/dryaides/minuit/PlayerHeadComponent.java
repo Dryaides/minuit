@@ -19,6 +19,17 @@ public class PlayerHeadComponent extends BaseComponent {
         this.skin = skin;
     }
 
+    @Incubating
+    public PlayerHeadComponent skin(AsyncImage skin) {
+        this.skin = skin;
+        return this;
+    }
+
+    @Incubating
+    public AsyncImage skin() {
+        return this.skin;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         int size = Math.min(this.w, this.h);

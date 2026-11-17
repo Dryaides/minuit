@@ -36,14 +36,15 @@ public class CardComponent extends BaseComponent {
     private static final int BUTTON_GAP = 4;
     private static final int RULE_GAP = 3;
     private static final int LIFT = 2;
-    private static final int LIFT_MS = 90;
-    private static final int HELD_ALPHA = 0x20;
+    /** A held card's wash: {@link RowLook#tint} at 0.8 is the text colour at alpha 0x20. */
+    private static final float HELD_TINT = 0.8F;
+    private static final float HOVER_TINT = 0.5F;
     private static final int MIN_ROOM = 12;
 
     private final List<ButtonComponent> buttons = new ArrayList<>();
     private final List<Boolean> buttonsOn = new ArrayList<>();
-    private final SurfaceLook.Tween lifted = new SurfaceLook.Tween(LIFT_MS, 0F);
-    private final RowLook.HoverFade hoverFade = new RowLook.HoverFade();
+    /** False once a mod sets the card's effects itself: then the card no longer redeclares its own. */
+    private boolean ownEffects = true;
 
     private String title = "";
     private String subtitle = "";
@@ -59,16 +60,39 @@ public class CardComponent extends BaseComponent {
     private boolean selected;
     private boolean claimable;
 
-    private List<String> lines = List.of();
+    private List<TextLayout.Line> lines = List.of();
+    private int linesH;
+    private TextStyle textStyle = TextStyle.DEFAULT;
+    private TextStyle laidStyle;
     private String laidText;
     private int laidRoom = -1;
     private boolean holding;
     private boolean titleCut;
-    private int liftNow;
     private int lastButtonsW = -1;
 
     public CardComponent(Box box) {
         super(box);
+        defaultEffects();
+    }
+
+    /** The card's own effects: a 2 px lift on hover and, with {@link #onClick}, a wash on hover and a deeper one held. */
+    private void defaultEffects() {
+        if (!ownEffects) {
+            return;
+        }
+        Effect lifts = lift ? Effects.lift(LIFT) : null;
+        Effect wash = onClick != null ? Effects.tint(HOVER_TINT).easing(Glide.Easing.LINEAR) : null;
+        super.effect(On.HOVER, lifts, wash);
+        super.effect(On.PRESS, onClick != null ? Effects.tint(HELD_TINT).ms(0) : null);
+    }
+
+    /** Incubating. Replaces the card's own lift and wash on that state; they are not set again after this. */
+    @Incubating
+    @Override
+    public CardComponent effect(On on, Effect... effects) {
+        ownEffects = false;
+        super.effect(on, effects);
+        return this;
     }
 
     // ---- setup ----
@@ -87,6 +111,13 @@ public class CardComponent extends BaseComponent {
     /** The wrapped body. */
     public CardComponent text(String text) {
         this.text = text == null ? "" : text;
+        return this;
+    }
+
+    /** How the body text wraps: alignment, spacing, indents, the last-line rule, a line limit. {@link TextStyle#DEFAULT} until set. */
+    @Incubating
+    public CardComponent textStyle(TextStyle style) {
+        this.textStyle = style == null ? TextStyle.DEFAULT : style;
         return this;
     }
 
@@ -161,12 +192,14 @@ public class CardComponent extends BaseComponent {
     /** Makes the whole card a button: a click, Enter or Space runs this. */
     public CardComponent onClick(Runnable onClick) {
         this.onClick = onClick;
+        defaultEffects();
         return this;
     }
 
     /** False to keep the card still under the pointer. On by default. */
     public CardComponent lift(boolean lift) {
         this.lift = lift;
+        defaultEffects();
         return this;
     }
 
@@ -208,7 +241,7 @@ public class CardComponent extends BaseComponent {
         wrap(textRoom());
         int top = contentTop(0) + headerH();
         if (!lines.isEmpty()) {
-            top += (headerH() > 0 ? GAP : 0) + lines.size() * LINE - 2;
+            top += (headerH() > 0 ? GAP : 0) + linesH;
         }
         return top + footerH() + PAD;
     }
@@ -237,7 +270,7 @@ public class CardComponent extends BaseComponent {
 
     /** How far the card is lifted now, in pixels. */
     int liftNow() {
-        return liftNow;
+        return -faceDy();
     }
 
     /** The footer's buttons, to read or to give a tooltip; {@link #footerButtonActive} turns one off. */
@@ -247,7 +280,7 @@ public class CardComponent extends BaseComponent {
 
     /** The picture's place. */
     Box mediaBox() {
-        return new Box("media", x + MEDIA_INSET, y - liftNow + MEDIA_INSET, Math.max(0, w - 2 * MEDIA_INSET), mediaH);
+        return new Box("media", x + MEDIA_INSET, y + faceDy() + MEDIA_INSET, Math.max(0, w - 2 * MEDIA_INSET), mediaH);
     }
 
     int lineCount() {
@@ -298,12 +331,20 @@ public class CardComponent extends BaseComponent {
     }
 
     private void wrap(int room) {
-        if (room == laidRoom && text.equals(laidText)) {
+        if (room == laidRoom && text.equals(laidText) && textStyle == laidStyle) {
             return;
         }
         laidRoom = room;
         laidText = text;
-        lines = text.isEmpty() || room <= 0 ? List.of() : TextMeasure.wrapAll(text, room);
+        laidStyle = textStyle;
+        if (text.isEmpty() || room <= 0) {
+            lines = List.of();
+            linesH = 0;
+        } else {
+            TextLayout laid = TextLayout.lay(TextMeasure.draw(), text, 0, room, LINE, textStyle);
+            lines = laid.lines();
+            linesH = laid.height();
+        }
     }
 
     /** The buttons follow the card, lift included, so that their hover, clicks and rings all stay true. */
@@ -329,7 +370,7 @@ public class CardComponent extends BaseComponent {
             }
         }
         int right = x + w - PAD;
-        int by = y - liftNow + h - PAD - BUTTON_H;
+        int by = y + faceDy() + h - PAD - BUTTON_H;
         for (int i = count - 1; i >= 0; i--) {
             ButtonComponent button = buttons.get(i);
             right -= button.w;
@@ -360,29 +401,20 @@ public class CardComponent extends BaseComponent {
         }
         Palette p = t.palette();
         FrameStyle frame = t.frame();
-        boolean over = active && isOver(mx, my);
-        boolean pressed = holding && over;
-        lifted.go(lift && active && over && !pressed ? LIFT : 0F);
-        liftNow = Math.round(lifted.value());
+        // The wrapper draws the face lifted: (mx, my) is the pointer on the face, (rx, ry) on the screen.
+        int rx = mx + faceDx();
+        int ry = my + faceDy();
         placeButtons();
-        int cy = y - liftNow;
+        int cy = y;
 
-        if (liftNow > 0) {
-            d.nextLayer(); // the shadow may fall on a neighbour's words
-            frame.dropShadow(d, p, x, y, w, h, liftNow);
-        }
         // The panel's look, not the section's: in bedrock a section is one rule, which does not read as a block.
         frame.panel(d, p, x, cy, w, h);
-        hoverFade.step(over && onClick != null ? 0 : -1);
-        if (active && onClick != null && over) {
-            int wash = pressed ? Shapes.alpha(p.text(), HELD_ALPHA) : RowLook.tint(p, 0.5F * hoverFade.fade());
-            frame.plate(d, p, x + 1, cy + 1, w - 2, h - 2, wash, 0);
-        }
+        drawTint(d, t, x, cy, w, h);
         d.scissor(x, cy, x + w, cy + h);
         drawMedia(d, t, p, cy);
         hoveredItem = null;
         ItemView item = picture != null ? picture.item() : null;
-        if (item != null && active && hasMedia() && mediaBox().contains(mx, my) && !overFooterButton(mx, my)) {
+        if (item != null && active && hasMedia() && mediaBox().contains(rx, ry) && !overFooterButton(rx, ry)) {
             hoveredItem = item;
         }
         drawWords(d, t, p, cy);
@@ -394,8 +426,16 @@ public class CardComponent extends BaseComponent {
         if (claimable && active && !selected) {
             frame.panelEdge(d, p, x, cy, w, h, 2, p.good());
         }
+        // The buttons stand where they are seen, so that their focus ring and tooltips follow the face.
+        boolean back = faceDx() != 0 || faceDy() != 0;
+        if (back) {
+            d.push(-faceDx(), -faceDy(), 1F);
+        }
         for (int i = 0; i < buttons.size(); i++) {
-            buttons.get(i).draw(d, t, mx, my, delta);
+            buttons.get(i).draw(d, t, rx, ry, delta);
+        }
+        if (back) {
+            d.pop();
         }
     }
 
@@ -466,15 +506,26 @@ public class CardComponent extends BaseComponent {
             line += headH + GAP;
         }
         wrap(textRoom());
-        int fit = Math.max(0, (bottom - line + 2) / LINE);
-        int count = Math.min(fit, lines.size());
+        int count = 0;
+        while (count < lines.size() && lines.get(count).y() + FONT_H <= bottom - line) {
+            count++;
+        }
         for (int i = 0; i < count; i++) {
-            String row = lines.get(i);
+            TextLayout.Line row = lines.get(i);
             if (i == count - 1 && count < lines.size()) {
-                row = d.ellipsize(row + Draw.ELLIPSIS, inner, text);
+                String cut = d.ellipsize(row.plain() + Draw.ELLIPSIS, inner, text);
+                int spare = Math.max(0, inner - d.width(cut));
+                int cutX = switch (textStyle.align()) {
+                    case CENTER -> left + spare / 2;
+                    case RIGHT -> left + spare;
+                    default -> left + Math.min(row.left(), spare);
+                };
+                d.text(cut, cutX, line + row.y(), soft);
+            } else {
+                for (TextLayout.Placed run : row.runs()) {
+                    d.text(run.run().text(), left + run.x(), line + row.y(), soft);
+                }
             }
-            d.text(row, left, line, soft);
-            line += LINE;
         }
         drawFooter(d, t, p, cy, soft);
     }
@@ -527,7 +578,7 @@ public class CardComponent extends BaseComponent {
     /** A lifted card reaches higher: without this, the pointer on its top edge would drop it and lift it again. */
     @Override
     public boolean isOver(double mx, double my) {
-        return visible && mx >= x && mx < x + w && my >= y - liftNow && my < y + h;
+        return visible && mx >= x && mx < x + w && my >= y + faceDy() && my < y + h;
     }
 
     @Override
@@ -572,6 +623,21 @@ public class CardComponent extends BaseComponent {
     }
 
     @Override
+    protected boolean effectPressed() {
+        return holding;
+    }
+
+    @Override
+    protected boolean effectSelected() {
+        return selected;
+    }
+
+    @Override
+    protected boolean drawsTintItself() {
+        return true;
+    }
+
+    @Override
     protected boolean navigable() {
         return visible && active && onClick != null;
     }
@@ -604,7 +670,7 @@ public class CardComponent extends BaseComponent {
 
     @Override
     protected Box focusBox() {
-        return new Box("card", x, y - liftNow, w, h);
+        return new Box("card", x, y + faceDy(), w, h);
     }
 
     @Override

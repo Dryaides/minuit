@@ -19,6 +19,39 @@ public final class ThemePreview extends BaseComponent {
         this.action = action;
     }
 
+    @Incubating
+    public ThemePreview look(Theme look) {
+        this.look = look;
+        return this;
+    }
+
+    @Incubating
+    public Theme look() {
+        return this.look;
+    }
+
+    @Incubating
+    public ThemePreview name(String name) {
+        this.name = name;
+        return this;
+    }
+
+    @Incubating
+    public String name() {
+        return this.name;
+    }
+
+    @Incubating
+    public ThemePreview selected(boolean selected) {
+        this.selected = selected;
+        return this;
+    }
+
+    @Incubating
+    public boolean selected() {
+        return this.selected;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         paint(d, theme, this.look, this.name, box(), this.hoverAnim, this.selected);

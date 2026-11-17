@@ -158,6 +158,14 @@ public final class PictureDemo implements Demo {
             s.key(InputKey.RIGHT);
             s.waitMs(300);
         });
+        stage.state("keys from the panel cursor", 200, 120, s -> {
+            zoomable(s);
+            s.key(InputKey.TAB);
+            s.type("++");
+            s.key(InputKey.RIGHT);
+            s.key(InputKey.RIGHT);
+            s.waitMs(300);
+        });
         stage.state("zoom easing, half way", 200, 120, s -> {
             PictureComponent p = zoomable(s);
             s.scroll(100, 60, 4);

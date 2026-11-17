@@ -42,6 +42,30 @@ public class ProcessComponent extends BaseComponent {
         this.kind = kind;
     }
 
+    /** Sets {@link #fraction}: 0 to 1, clamped when drawn. */
+    @Incubating
+    public ProcessComponent fraction(float fraction) {
+        this.fraction = fraction;
+        return this;
+    }
+
+    @Incubating
+    public float fraction() {
+        return this.fraction;
+    }
+
+    /** Sets {@link #color}; 0 takes the theme's accent. */
+    @Incubating
+    public ProcessComponent color(int color) {
+        this.color = color;
+        return this;
+    }
+
+    @Incubating
+    public int color() {
+        return this.color;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();

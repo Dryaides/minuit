@@ -91,7 +91,7 @@ class ToggleComponentTest {
     @Test
     void unflippedKnobStaysOnItsSide() {
         HostState.clock(() -> this.now);
-        Theme[] themes = {Themes.MINIMALIST, Themes.SLATE, Themes.LEATHER};
+        Theme[] themes = {Themes.MINIMALIST, Themes.SLATE, new Theme("light", dev.dryaides.minuit.internal.ThemeFiles.builtIn("cream", ThemeChoice.Variant.LIGHT), FrameStyles.BUBBLY)};
         ToggleComponent hints = new ToggleComponent(new Box("hints", 10, 42, 140, 12), "Show hints", false, v -> { });
         int off = 10 + 1;
         for (int loop = 0; loop < 6; loop++) {

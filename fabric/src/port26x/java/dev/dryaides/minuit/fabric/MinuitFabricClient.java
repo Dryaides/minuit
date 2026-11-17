@@ -14,12 +14,16 @@ import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import dev.dryaides.minuit.client.ThemeKey;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ServerboundPlayChannelEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
@@ -40,12 +44,16 @@ public final class MinuitFabricClient implements ClientModInitializer {
         Bridges.install();
         WholeGamePacks.install();
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
+        KeyMappingHelper.registerKeyMapping(ThemeKey.KEY);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
         MinuitClient.themeChoices();
         ClientTooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
                 Identifier.fromNamespaceAndPath("minuit", ThemeReload.ID), new ThemeReload());
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("minuit", "bubbles"), BubbleLayer::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> BubbleLayer.surfaces(context.poseStack(),
+                context.submitNodeCollector(), context.levelState().cameraRenderState));
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("minuit", "hud"), HudFeed::render);
 

@@ -47,6 +47,7 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
     /** Top of each row in the content, one entry more than rows: the last is the content height. */
     private int[] tops;
     private final HoverGlows<T> glows = new HoverGlows<>();
+    private CellEffects<T> cellFx;
     private final ScrollBar bar = new ScrollBar();
     private FrameStyle frame = FrameStyles.VANILLA;
     public T selected;
@@ -66,6 +67,12 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
         this.renderer = renderer;
         this.onClick = onClick;
         this.max = this.h;
+    }
+
+    @Override
+    void heightGiven(int h) {
+        this.max = h;
+        fitHeight();
     }
 
     /** Sizes the box by the scroll rule, never under one row so an empty list keeps a visible well. */
@@ -132,8 +139,28 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
         return this;
     }
 
+    /**
+     * Incubating. Runs {@code effects} on each row while it is in state {@code on}: {@link On#HOVER} under the
+     * pointer, {@link On#SELECTED} for the selected item. The rows' boxes never move; the list's own edge clips them.
+     * None (or null) removes them. Example: {@code list.cellEffect(On.HOVER, Effects.tint(0.5F))}.
+     */
+    @Incubating
+    public ListComponent<T> cellEffect(On on, Effect... effects) {
+        if (this.cellFx == null) {
+            this.cellFx = new CellEffects<>();
+        }
+        this.cellFx.set(on, effects);
+        if (this.cellFx.empty()) {
+            this.cellFx = null;
+        }
+        return this;
+    }
+
     public void setItems(List<T> items) {
         this.items = new ArrayList<>(Lists.withoutNulls(items));
+        if (this.cellFx != null) {
+            this.cellFx.clear();
+        }
         layoutRows();
         fitHeight();
         this.bar.content(contentHeight(), this.h);
@@ -233,6 +260,12 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
         int cx = in ? mx : Integer.MIN_VALUE;
         int cy = in ? my : Integer.MIN_VALUE;
         this.glows.frame(Redraw.quietClock());
+        CellEffects<T> fx = this.cellFx;
+        boolean jump = false;
+        if (fx != null) {
+            fx.frame();
+            jump = motion() == MotionStyle.NONE;
+        }
         d.scissor(this.x + 1, this.y + 1, this.x + this.w - 1, this.y + this.h - 1);
         int scroll = this.bar.offset();
         int first = rowIndexAt(scroll);
@@ -245,6 +278,14 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
             boolean rowHover = in && my >= ry && my < ry + heightOf(i);
             boolean isSelected = java.util.Objects.equals(item, this.selected);
             float glow = this.glows.of(item, rowHover);
+            EffectSet cellNow = null;
+            Box cell = null;
+            if (fx != null && this.active) {
+                cell = rowBox(i, scroll);
+                int held = (rowHover ? 1 << On.HOVER.ordinal() : 0) | (isSelected ? 1 << On.SELECTED.ordinal() : 0);
+                cellNow = fx.step(item, cell, held, theme.frame(), jump, Redraw.quietClock());
+                CellEffects.begin(d, theme, cellNow, cell);
+            }
             if (isSelected || glow > 0F) {
                 theme.frame().row(d, p, this.x + 2, ry + 1, this.w - 4 - ScrollBar.room(this.frame), heightOf(i) - 2,
                         isSelected ? p.primary() : Shapes.mix(Shapes.alpha(p.raised(), 0), p.raised(), glow));
@@ -252,6 +293,9 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
             this.renderer.draw(d, theme, item, rowBox(i, scroll), rowHover, isSelected);
             for (BaseComponent w : widgetsOf(i)) {
                 w.draw(d, theme, cx, cy, this.delta);
+            }
+            if (cellNow != null) {
+                CellEffects.end(d, theme, cellNow, cell);
             }
         }
         if (this.items.isEmpty()) {
@@ -280,13 +324,32 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
 
     @Override
     public List<String> tooltipAt(double mx, double my) {
+        BaseComponent w = tipWidget(mx, my);
+        return w != null ? w.tooltipAt(mx, my) : super.tooltipAt(mx, my);
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        BaseComponent w = tipWidget(mx, my);
+        return w != null ? w.tooltipBox(mx, my, room) : null;
+    }
+
+    private BaseComponent tipWidget(double mx, double my) {
         for (BaseComponent w : widgetsOf(indexAt(mx, my))) {
-            List<String> lines = w.visible ? w.tooltipAt(mx, my) : null;
-            if (lines != null) {
-                return lines;
+            if (w.visible && w.tooltipAt(mx, my) != null) {
+                return w;
             }
         }
-        return super.tooltipAt(mx, my);
+        return null;
     }
 
     @Override

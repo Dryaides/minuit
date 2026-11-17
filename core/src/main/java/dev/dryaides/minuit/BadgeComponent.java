@@ -30,6 +30,7 @@ public class BadgeComponent extends BaseComponent {
     private static final int PAD = 4;
     private static final int DOT = 4;
     private static final int DOT_GAP = 3;
+    private static final int ICON_GAP = 3;
     private static final int DEFAULT_MAX = 99;
     /** Below this, the badge has no room for its text: it shows as a plain dot. */
     private static final int MIN_TEXT_H = 9;
@@ -50,6 +51,7 @@ public class BadgeComponent extends BaseComponent {
     private boolean cut;
     private boolean pulse;
     private long changedAt = -PULSE_MS;
+    private IconArt icon;
 
     public BadgeComponent(Box box, String text) {
         super(box);
@@ -146,6 +148,17 @@ public class BadgeComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * A small picture before the text, fitted to the badge's height less 3 px (8 px in a badge of {@link #HEIGHT}):
+     * an item, a sprite, or a glyph in the text's colour. A chip naming who gave a quest, where a thing comes from.
+     * Null for none.
+     */
+    @Incubating
+    public BadgeComponent icon(IconArt icon) {
+        this.icon = icon;
+        return this;
+    }
+
     /** True to draw only the dot and the text in their colour, with no face behind them: a status beside a name. */
     public BadgeComponent bare(boolean bare) {
         this.bare = bare;
@@ -175,7 +188,7 @@ public class BadgeComponent extends BaseComponent {
     }
 
     private boolean gone() {
-        return (count == 0 && !showZero) || (text.isEmpty() && !dot);
+        return (count == 0 && !showZero) || (text.isEmpty() && !dot && icon == null);
     }
 
     /** The width the content wants. */
@@ -183,10 +196,11 @@ public class BadgeComponent extends BaseComponent {
         if (gone()) {
             return 0;
         }
-        if (text.isEmpty()) {
+        if (text.isEmpty() && icon == null) {
             return bare ? DOT : DOT + 2 * Math.max(1, (h - DOT) / 2);
         }
-        int content = TextMeasure.width(text) - 1 + (dot ? DOT + DOT_GAP : 0);
+        int words = text.isEmpty() ? 0 : TextMeasure.width(text) - 1;
+        int content = words + (dot ? DOT + DOT_GAP : 0) + (icon == null ? 0 : iconSide(h) + (text.isEmpty() ? 0 : ICON_GAP));
         return bare ? content : content + 2 * PAD;
     }
 
@@ -241,6 +255,11 @@ public class BadgeComponent extends BaseComponent {
             t.frame().dot(d, p, left, dotY, DOT, dotInk, 0);
             left += DOT + DOT_GAP;
         }
+        if (icon != null) {
+            int side = iconSide(h);
+            ItemArt.fit(d, p, icon, left, y + (h - side) / 2, side, ink, active);
+            left += side + ICON_GAP;
+        }
         if (!text.isEmpty()) {
             int room = x + w - pad - left;
             // The font's last column is the space after the letter: it does not count against the margin.
@@ -268,6 +287,10 @@ public class BadgeComponent extends BaseComponent {
         d.fill(x - reach, y + h + reach - 1, x + w + reach, y + h + reach, ink);
         d.fill(x - reach, y - reach + 1, x - reach + 1, y + h + reach - 1, ink);
         d.fill(x + w + reach - 1, y - reach + 1, x + w + reach, y + h + reach - 1, ink);
+    }
+
+    private static int iconSide(int height) {
+        return Math.max(1, height - 3);
     }
 
     /** The letters have a line under them for descenders: an odd height centres the capitals one pixel lower. */

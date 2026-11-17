@@ -59,6 +59,7 @@ public abstract class BaseComponent {
     private Tip invalidTip;
     private List<String> invalidLines;
     private boolean invalidMarked;
+    private boolean reasonCaption;
     private Skin skin;
     private Decor[] decors;
     private Theme skinnedFrom;
@@ -68,6 +69,8 @@ public abstract class BaseComponent {
     public MotionStyle motionStyle;
     /** Holds the keyboard; set by {@link PanelComponent} on a click. */
     public boolean focused;
+    /** Set by {@link PanelComponent} while its keyboard cursor stands on this stop; see {@link #keyboardOn}. */
+    boolean cursorOn;
     /** 0 at rest, 1 under the mouse, eased between on {@link #clock()}. */
     protected float hoverAnim;
     private long hoverTime;
@@ -75,6 +78,7 @@ public abstract class BaseComponent {
     protected float delta = 1F;
     private Glide glide;
     private float glideDistance;
+    private EffectSet effectSet;
 
     protected BaseComponent(int x, int y, int w, int h) {
         this.x = x;
@@ -85,6 +89,60 @@ public abstract class BaseComponent {
 
     protected BaseComponent(Box box) {
         this(box.x(), box.y(), box.w(), box.h());
+    }
+
+    /** Shows or hides the widget, running its {@link On#APPEAR} or {@link On#DISAPPEAR} effects on a change. */
+    @Incubating
+    public BaseComponent visible(boolean visible) {
+        boolean was = this.visible;
+        this.visible = visible;
+        if (this.effectSet != null && was != visible) {
+            this.effectSet.start(visible);
+        }
+        return this;
+    }
+
+    /** Incubating. Shows the widget and runs its {@link On#APPEAR} effects again, from wherever they are. */
+    @Incubating
+    public void appear() {
+        this.visible = true;
+        if (this.effectSet != null) {
+            this.effectSet.start(true);
+        }
+    }
+
+    /** Incubating. {@code visible(false)}: the widget goes with its {@link On#DISAPPEAR} effects. */
+    @Incubating
+    public void disappear() {
+        visible(false);
+    }
+
+    @Incubating
+    public boolean visible() {
+        return this.visible;
+    }
+
+    @Incubating
+    public BaseComponent active(boolean active) {
+        this.active = active;
+        return this;
+    }
+
+    @Incubating
+    public boolean active() {
+        return this.active;
+    }
+
+    /** Sets {@link #motionStyle}; null follows the screen. */
+    @Incubating
+    public BaseComponent motionStyle(MotionStyle motionStyle) {
+        this.motionStyle = motionStyle;
+        return this;
+    }
+
+    @Incubating
+    public MotionStyle motionStyle() {
+        return this.motionStyle;
     }
 
     public Box box() {
@@ -108,7 +166,32 @@ public abstract class BaseComponent {
 
     /** False while its glide carries it or keeps it away. */
     protected final boolean settled() {
-        return this.glide == null || this.glide.shown() && !this.glide.moving();
+        return (this.glide == null || this.glide.shown() && !this.glide.moving())
+                && (this.effectSet == null || !this.effectSet.inTransit());
+    }
+
+    /** A panel added this widget: its appear runs. */
+    void added() {
+        if (this.effectSet != null && this.visible) {
+            this.effectSet.start(true);
+        }
+    }
+
+    /**
+     * A panel removes this widget: true when it has a disappear to show first, which this starts. The widget is then
+     * hidden; {@link #effectLeaving()} tells when the panel may let it go.
+     */
+    boolean leavesSlowly() {
+        if (this.effectSet == null || !this.visible || !this.effectSet.has(On.DISAPPEAR)) {
+            return false;
+        }
+        visible(false);
+        return effectLeaving();
+    }
+
+    /** True while a disappear still shows the hidden widget. */
+    boolean effectLeaving() {
+        return this.effectSet != null && this.effectSet.leavingOn();
     }
 
     public boolean isOver(double mx, double my) {
@@ -138,6 +221,32 @@ public abstract class BaseComponent {
      */
     public int tooltipY(double mx, double my) {
         return (int) Math.floor(my);
+    }
+
+    /**
+     * The box this widget's tip must not cover while the mouse is at ({@code mx}, {@code my}), or null: the host
+     * then lays the tip under the box, above it when there is no room under. A row whose tip explains the row
+     * returns its own box, so the tip hides neither the row nor the one the player reads next.
+     */
+    @Incubating
+    public Box tooltipAvoids(double mx, double my) {
+        return null;
+    }
+
+    /**
+     * Free room beside {@link #tooltipAvoids} the tip may fill when it can sit neither under nor above that box, in the same
+     * coordinates, or null: the tip then goes under the box. A row with an empty cell next to it on its line
+     * returns that cell, so the tip covers no row the player reads next.
+     */
+    @Incubating
+    public Box tooltipRoom(double mx, double my) {
+        return null;
+    }
+
+    /** {@link #tooltipRoom} when {@code room}, else {@link #tooltipAvoids}: the one call a container passes on. */
+    @Incubating
+    public final Box tooltipBox(double mx, double my, boolean room) {
+        return room ? tooltipRoom(mx, my) : tooltipAvoids(mx, my);
     }
 
     /**
@@ -208,6 +317,20 @@ public abstract class BaseComponent {
         return this;
     }
 
+    /**
+     * True: while this widget is disabled with a reason, the reason's first line is also drawn under the widget, in
+     * the faint text colour and cut to its width, for a player who never hovers. The line sits 2 pixels below the
+     * box and takes 9; leave that room in the layout. The tip still shows the whole reason. Off by default.
+     */
+    @Incubating
+    public BaseComponent reasonCaption(boolean on) {
+        this.reasonCaption = on;
+        return this;
+    }
+
+    /** The height {@link #reasonCaption} draws under the box: a 2 pixel gap and a text line. Incubating. */
+    public static final int REASON_CAPTION_HEIGHT = 11;
+
     /** The disabled reason while it shows, else null; the panel lays a cut text's full tip under it, not over it. */
     final Tip reasonTip() {
         return this.active ? null : this.reasonTip;
@@ -246,11 +369,23 @@ public abstract class BaseComponent {
 
     /** Draws the widget; {@code delta} is the frame time in ticks, for animations. */
     public final void draw(Draw d, Theme theme, int mx, int my, float delta) {
-        if (!this.visible || this.glide != null && this.glide.away()) {
+        EffectSet fx = this.effectSet;
+        if (fx != null && fx.transitOn()) {
+            fx.stepTransit(motion() == MotionStyle.NONE);
+        }
+        if (!this.visible && (fx == null || !fx.leaving) || this.glide != null && this.glide.away()) {
             return;
         }
         float gx = this.glide == null ? 0F : this.glide.offsetX(this.glideDistance);
         float gy = this.glide == null ? 0F : this.glide.offsetY(this.glideDistance);
+        boolean faded = fx != null && fx.alpha < 1F;
+        if (fx != null) {
+            gx += fx.dx;
+            gy += fx.dy;
+        }
+        if (faded) {
+            d.pushAlpha(fx.alpha);
+        }
         boolean moved = gx != 0F || gy != 0F;
         if (moved) {
             d.push(gx, gy, 1F);
@@ -278,9 +413,30 @@ public abstract class BaseComponent {
         if (this.decors != null) {
             decorate(d, false);
         }
-        render(d, shown, mx - Math.round(gx), my - Math.round(gy), hovered);
+        int faceY = 0;
+        if (fx != null) {
+            fx.step(shown.frame(), effectStates(hovered), motion() == MotionStyle.NONE, Redraw.quietClock());
+            faceY = -fx.lift;
+            if (fx.lift > 0) {
+                d.nextLayer(); // the shadow may fall on a neighbour's words
+                shown.frame().dropShadow(d, shown.palette(), this.x, this.y, this.w, this.h, fx.lift);
+                d.push(0F, faceY, 1F);
+            }
+        }
+        render(d, shown, mx - Math.round(gx), my - Math.round(gy) - faceY, hovered);
+        if (fx != null) {
+            if (fx.tint > 0F && !drawsTintItself()) {
+                drawTint(d, shown, this.x, this.y, this.w, this.h);
+            }
+        }
         if (this.invalidMarked) {
             drawInvalid(d, shown);
+        }
+        if (faceY != 0) {
+            d.pop();
+        }
+        if (this.reasonCaption && !this.active && this.reasonLines != null) {
+            d.textFit(this.reasonLines.get(0), this.x, this.y + this.h + 2, this.w, shown.palette().textFaint());
         }
         if (this.decors != null) {
             decorate(d, true);
@@ -293,6 +449,9 @@ public abstract class BaseComponent {
         d.cutComponent = cutterWas;
         if (moved) {
             d.pop();
+        }
+        if (faded) {
+            d.popAlpha();
         }
     }
 
@@ -367,6 +526,127 @@ public abstract class BaseComponent {
         return hovered ? Math.min(1F, from + dt / HOVER_IN_MS) : Math.max(0F, from - dt / HOVER_OUT_MS);
     }
 
+    private int effectStates(boolean hovered) {
+        int held = 0;
+        if (hovered) {
+            held |= 1 << On.HOVER.ordinal();
+            if (effectPressed()) {
+                held |= 1 << On.PRESS.ordinal();
+            }
+        }
+        if (keyboardOn()) {
+            held |= 1 << On.FOCUS.ordinal();
+        }
+        if (effectSelected()) {
+            held |= 1 << On.SELECTED.ordinal();
+        }
+        if (!this.active) {
+            held |= 1 << On.DISABLED.ordinal();
+        }
+        return held;
+    }
+
+    /**
+     * Incubating. Runs {@code effects} while this widget is in state {@code on}, in place of what it ran there; none
+     * (or null) removes them. An effect never moves the layout box: the face is drawn off it, by at most
+     * {@link #bleed()}, and the family may turn an effect into its own ({@link FrameStyle#effectFor}).
+     */
+    @Incubating
+    public BaseComponent effect(On on, Effect... effects) {
+        if (effects == null || effects.length == 0) {
+            if (this.effectSet != null) {
+                this.effectSet.set(on, new Effect[0]);
+            }
+        } else {
+            if (this.effectSet == null) {
+                this.effectSet = new EffectSet();
+            }
+            this.effectSet.set(on, effects);
+        }
+        if (this.effectSet != null && this.effectSet.empty()) {
+            this.effectSet = null;
+        } else if (on == On.APPEAR && this.effectSet != null && this.effectSet.has(On.APPEAR) && this.visible) {
+            this.effectSet.start(true);
+        }
+        return this;
+    }
+
+    /** Incubating. The pixels this widget's declared effects may draw outside its box, per side. */
+    @Incubating
+    public Insets bleed() {
+        return this.effectSet == null ? Insets.NONE : this.effectSet.bleed();
+    }
+
+    /** {@link #bleed()}'s top, without building it: a clipping container reads it each frame. */
+    int bleedTop() {
+        return this.effectSet == null ? 0 : this.effectSet.bleedTop();
+    }
+
+    /** {@link #bleed()}'s bottom, without building it. */
+    int bleedBottom() {
+        return this.effectSet == null ? 0 : this.effectSet.bleedBottom();
+    }
+
+    /** The top of the part whose effects draw past it, for a clipping container: the box, or a grid's lifted cell. */
+    int bleedFromY() {
+        return this.y;
+    }
+
+    /** {@link #bleedFromY}'s bottom. */
+    int bleedToY() {
+        return this.y + this.h;
+    }
+
+    /** Whole pixels the face was lifted at its last draw, 0 when it rests. */
+    int liftNow() {
+        return this.effectSet == null ? 0 : this.effectSet.lift;
+    }
+
+    /** Incubating. True while a press is held on this widget; {@link On#PRESS} counts it only under the pointer. */
+    @Incubating
+    protected boolean effectPressed() {
+        return false;
+    }
+
+    /** Incubating. True while this widget is the chosen one, for {@link On#SELECTED}. */
+    @Incubating
+    protected boolean effectSelected() {
+        return false;
+    }
+
+    /**
+     * Incubating. How far its effects draw the face off its box now, in whole pixels: the pointer a child is asked
+     * with moves by the same amount.
+     */
+    @Incubating
+    protected final int faceDx() {
+        return 0;
+    }
+
+    /** Incubating. {@link #faceDx} downward: a lift is negative. */
+    @Incubating
+    protected final int faceDy() {
+        return this.effectSet == null ? 0 : -this.effectSet.lift;
+    }
+
+    /**
+     * Incubating. True for a widget that draws its tint itself, under its content, by {@link #drawTint}; otherwise the
+     * tint is drawn over the widget.
+     */
+    @Incubating
+    protected boolean drawsTintItself() {
+        return false;
+    }
+
+    /** Incubating. The tint its effects show now, in the family's plate shape 1 px inside the box; nothing when none. */
+    @Incubating
+    protected final void drawTint(Draw d, Theme theme, int x, int y, int w, int h) {
+        if (this.effectSet != null && this.effectSet.tint > 0F) {
+            Palette p = theme.palette();
+            theme.frame().plate(d, p, x + 1, y + 1, w - 2, h - 2, RowLook.tint(p, this.effectSet.tint), 0);
+        }
+    }
+
     /** The style this widget moves with now. */
     protected MotionStyle motion() {
         return MotionStyle.resolve(reducedMotion(), playerMotion(), this.motionStyle, screenMotion());
@@ -383,6 +663,19 @@ public abstract class BaseComponent {
 
     /** The panel's translations, given when the panel adds this widget; a widget with default texts keeps them. */
     void words(Words words) {
+    }
+
+    /**
+     * The container holding this widget sized it to {@code h}. A widget that keeps a declared height of its own (a
+     * scroll box, a list) takes {@code h} as its new declared height, so its next fit does not undo the container's.
+     */
+    void heightGiven(int h) {
+        this.h = h;
+    }
+
+    /** The container holding this widget sized it to {@code w}. A widget whose height follows its width refits. */
+    void widthGiven(int w) {
+        this.w = w;
     }
 
     /**
@@ -421,6 +714,14 @@ public abstract class BaseComponent {
     public void tick() {
     }
 
+    /**
+     * The screen holding this widget closed ({@link PanelComponent#closingAll}): free what outlives a draw, a baked
+     * texture for instance. A widget holding others passes it on. Does nothing by default.
+     */
+    @Incubating
+    protected void panelClosed() {
+    }
+
     public boolean mouseClicked(double mx, double my, int button) {
         return false;
     }
@@ -443,12 +744,13 @@ public abstract class BaseComponent {
     }
 
     /**
-     * True for a widget that holds the keyboard only to hand it to the panel inside it, with no focused look of
-     * its own: an Escape it leaves unused lets go of it and goes on to the panel's back at once, so the player
-     * does not press a key that changes nothing.
+     * True, the default: an Escape this widget leaves unused while it holds the keyboard lets go of it and goes on
+     * to the panel's back or the host's close at once, so a click on a list or a window never costs a second
+     * Escape. A widget with something of its own to close (an open list, a text being edited) uses the key in
+     * {@link #keyPressed} instead. False keeps the first Escape for letting go only.
      */
     protected boolean passesKeys() {
-        return false;
+        return true;
     }
 
     /**
@@ -513,9 +815,12 @@ public abstract class BaseComponent {
         return false;
     }
 
-    /** The box the focus ring goes around, screen coordinates. */
+    /** The box the focus ring goes around, screen coordinates; it follows the face its effects move. */
     protected Box focusBox() {
-        return box();
+        if (this.effectSet == null || this.effectSet.lift == 0) {
+            return box();
+        }
+        return new Box(getClass().getSimpleName(), this.x, this.y - this.effectSet.lift, this.w, this.h);
     }
 
     /** {@link #focusBox} in this family, for a widget whose outline the family draws past its box. */
@@ -541,12 +846,22 @@ public abstract class BaseComponent {
         return focusCorner();
     }
 
+    /**
+     * True while this widget holds the keyboard ({@link #focused}) or the panel's keyboard cursor stands on it. A stop
+     * that does not take the keyboard ({@link #takesFocus} false) still gets the keys and typed characters while the
+     * cursor is on it, and reads this, not {@code focused}, for those keys and for its keyboard look.
+     */
+    @Incubating
+    protected final boolean keyboardOn() {
+        return this.focused || this.cursorOn;
+    }
+
     /** A key while this widget is {@link #focused}, or while the keyboard is on this stop; true when it used it. */
     public boolean keyPressed(InputKey key, boolean shift) {
         return false;
     }
 
-    /** A typed character, as a code point, while this widget is {@link #focused}. */
+    /** A typed character, as a code point, while this widget is {@link #focused}, or while the keyboard is on this stop. */
     public boolean charTyped(int codepoint) {
         return false;
     }

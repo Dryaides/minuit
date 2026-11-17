@@ -40,6 +40,54 @@ public class ScrollComponent extends BaseComponent {
         this.max = this.h;
     }
 
+    /** Sets {@link #fit}. */
+    @Incubating
+    public ScrollComponent fit(boolean fit) {
+        this.fit = fit;
+        return this;
+    }
+
+    @Incubating
+    public boolean fit() {
+        return this.fit;
+    }
+
+    /** Sets {@link #max}. */
+    @Incubating
+    public ScrollComponent max(int max) {
+        this.max = max;
+        return this;
+    }
+
+    @Incubating
+    public int max() {
+        return this.max;
+    }
+
+    /** Sets {@link #step}. */
+    @Incubating
+    public ScrollComponent step(int step) {
+        this.step = step;
+        return this;
+    }
+
+    @Incubating
+    public int step() {
+        return this.step;
+    }
+
+    /** Sets {@link #bottomRoom}. */
+    @Incubating
+    public ScrollComponent bottomRoom(int bottomRoom) {
+        this.bottomRoom = bottomRoom;
+        return this;
+    }
+
+    @Incubating
+    public int bottomRoom() {
+        return this.bottomRoom;
+    }
+
     /** Adds a widget at its unscrolled place; the content grows to hold it. */
     public <W extends BaseComponent> W add(W widget) {
         widget.y -= this.bar.offset();
@@ -137,6 +185,12 @@ public class ScrollComponent extends BaseComponent {
     }
 
     /** Sizes the box to its content within {@link #max}, or to {@link #NORMAL} of it once the content overflows. */
+    @Override
+    void heightGiven(int h) {
+        this.max = h;
+        fitContent();
+    }
+
     private void fitContent() {
         if (!this.fit) {
             this.h = this.max;
@@ -165,6 +219,16 @@ public class ScrollComponent extends BaseComponent {
         return isOver(mx, my) && mx < this.x + this.w - BAR;
     }
 
+    /** True when the point lies in the part of the box the children show through, the bar left out. */
+    boolean inView(double mx, double my) {
+        return inside(mx, my);
+    }
+
+    /** True when some of {@code box}, in screen coordinates as scrolled now, shows in the box. */
+    boolean shows(Box box) {
+        return box.y() < this.y + this.h && box.y() + box.h() > this.y;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         setScroll(this.bar.offset());
@@ -180,7 +244,29 @@ public class ScrollComponent extends BaseComponent {
         d.scissor(this.x, this.y, this.x + this.w, this.y + this.h);
         for (BaseComponent child : this.children) {
             if (child.y < this.y + this.h && child.y + child.h > this.y) {
-                child.draw(d, theme, cx, cy, this.delta);
+                // A lifted child whose box lies inside on a side may draw its declared bleed past that edge:
+                // nothing scrolled out is there. The content height never counts it.
+                int top = this.y;
+                int bottom = this.y + this.h;
+                if (child.liftNow() > 0 || cx >= child.x && cx < child.x + child.w && cy >= child.y && cy < child.y + child.h) {
+                    int from = child.bleedFromY();
+                    int to = child.bleedToY();
+                    if (from >= this.y) {
+                        top = Math.min(top, from - child.bleedTop());
+                    }
+                    if (to <= this.y + this.h) {
+                        bottom = Math.max(bottom, to + child.bleedBottom());
+                    }
+                }
+                if (top < this.y || bottom > this.y + this.h) {
+                    d.endScissor();
+                    d.scissor(this.x, top, this.x + this.w, bottom);
+                    child.draw(d, theme, cx, cy, this.delta);
+                    d.endScissor();
+                    d.scissor(this.x, this.y, this.x + this.w, this.y + this.h);
+                } else {
+                    child.draw(d, theme, cx, cy, this.delta);
+                }
             }
         }
         d.endScissor();
@@ -219,6 +305,29 @@ public class ScrollComponent extends BaseComponent {
             }
         }
         return this.tooltip;
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!inside(mx, my)) {
+            return null;
+        }
+        for (int i = this.children.size() - 1; i >= 0; i--) {
+            BaseComponent child = this.children.get(i);
+            if (child.visible && child.tooltipAt(mx, my) != null) {
+                return child.tooltipBox(mx, my, room);
+            }
+        }
+        return null;
     }
 
     @Override
@@ -359,6 +468,13 @@ public class ScrollComponent extends BaseComponent {
     public void tick() {
         for (BaseComponent child : List.copyOf(this.children)) {
             child.tick();
+        }
+    }
+
+    @Override
+    protected void panelClosed() {
+        for (BaseComponent child : List.copyOf(this.children)) {
+            child.panelClosed();
         }
     }
 }

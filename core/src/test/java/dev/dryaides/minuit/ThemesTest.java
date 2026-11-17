@@ -21,17 +21,17 @@ class ThemesTest {
 
     private static final ThemeChoice GLASS = new ThemeChoice("bedrock", "bedrock", ThemeChoice.Variant.GLASS);
     private static final ThemeChoice SOFT = new ThemeChoice("soft", "sand", ThemeChoice.Variant.DARK);
-    private static final ThemeChoice LEATHER = new ThemeChoice("leather", "paper", ThemeChoice.Variant.LIGHT);
+    private static final ThemeChoice NOTEBOOK = new ThemeChoice("notebook", "cream", ThemeChoice.Variant.LIGHT);
 
     @BeforeEach
     void load() throws Exception {
         List<ThemeFiles.Entry> entries = new ArrayList<>(ThemeFiles.fromDirectory(
                 Path.of("src/main/resources/assets/minuit/minuit"), "minuit"));
-        entries.add(new ThemeFiles.Entry("goodboy:minuit/themes/leather/family.json", "goodboy",
-                "themes/leather/family.json", "{\"style\": \"leather\", \"private\": true, \"chromas\": [\"paper\"]}"));
+        entries.add(new ThemeFiles.Entry("goodboy:minuit/themes/notebook/family.json", "goodboy",
+                "themes/notebook/family.json", "{\"style\": \"bubbly\", \"private\": true, \"chromas\": [\"cream\"]}"));
         Themes.load(ThemeFiles.assemble(entries, s -> { }));
         Themes.register(Themes.SLATE.as("sesame"));
-        Themes.register(Themes.LEATHER.as("goodboy"));
+        Themes.register(Themes.SLATE.as("goodboy"));
     }
 
     @AfterEach
@@ -81,14 +81,14 @@ class ThemesTest {
         assertEquals(GLASS, choices.forMod("a mod installed later"));
     }
 
-    /** Leather is Good Boy's private family: offered on its page only, and worn by its screens only. */
+    /** A notebook family is Good Boy's private family: offered on its page only, and worn by its screens only. */
     @Test
     void privateFamilyStaysWithItsMod() {
-        assertEquals("goodboy", Themes.family("goodboy", "leather").owner());
-        assertNull(Themes.family("sesame", "leather"));
-        assertEquals(List.of(), Themes.families("sesame").stream().filter(f -> f.id().equals("leather")).toList());
-        Themes.choose(ThemeChoices.NONE.everyMod(LEATHER));
-        assertSame(FrameStyles.LEATHER, Themes.byId("goodboy").frame());
+        assertEquals("goodboy", Themes.family("goodboy", "notebook").owner());
+        assertNull(Themes.family("sesame", "notebook"));
+        assertEquals(List.of(), Themes.families("sesame").stream().filter(f -> f.id().equals("notebook")).toList());
+        Themes.choose(ThemeChoices.NONE.everyMod(NOTEBOOK));
+        assertSame(FrameStyles.BUBBLY, Themes.byId("goodboy").frame());
         assertSame(FrameStyles.SLATE, Themes.byId("sesame").frame());
     }
 

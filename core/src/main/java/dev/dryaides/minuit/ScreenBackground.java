@@ -39,7 +39,7 @@ public record ScreenBackground(String id, String nameKey, int order, Painter pai
         this.painter.paint(d, p, width, height);
     }
 
-    private static final Set<String> MISSING = ConcurrentHashMap.newKeySet();
+    private static final Set<String> MISSING = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final List<ScreenBackground> BUILT_IN = List.of(
             builtIn(NONE, 0, (d, p, w, h) -> { }),
             builtIn("plain", 10, (d, p, w, h) -> d.fill(0, 0, w, h, base(p))),

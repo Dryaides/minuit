@@ -19,11 +19,19 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 public final class MinuitClientTooltip implements ClientTooltipComponent {
 
     private final Tip tip;
+    /** The tip whose frame dressing (decor, shine, corner mark) this part draws round the game's box; null: none. */
+    private final Tip dress;
     private Theme theme;
     private TipLayout layout;
 
     /** Measured in {@code theme}, the one the box is expected to wear (null: the game's box). */
     MinuitClientTooltip(Tip tip, Theme theme) {
+        this(tip, theme, tip);
+    }
+
+    /** As {@link #MinuitClientTooltip(Tip, Theme)}, the box dressed as {@code dress}'s frame (null: left as is). */
+    MinuitClientTooltip(Tip tip, Theme theme, Tip dress) {
+        this.dress = TipLayout.dresses(dress) ? dress : null;
         this.tip = TipRuns.withoutItems(tip);
         this.theme = theme;
         this.layout = TipLayout.of(GuiDraw.measure(), this.tip, theme);
@@ -49,6 +57,11 @@ public final class MinuitClientTooltip implements ClientTooltipComponent {
             this.theme = box;
             this.layout = TipLayout.of(d, this.tip, box);
         }
-        this.layout.drawParts(d, x, y);
+        this.layout.drawInGameBox(d, this.dress, x, y);
+    }
+
+    /** True when this part dresses the game's box round it. */
+    boolean dresses() {
+        return this.dress != null;
     }
 }

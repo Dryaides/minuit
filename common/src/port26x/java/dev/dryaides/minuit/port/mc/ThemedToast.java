@@ -4,6 +4,8 @@ import dev.dryaides.minuit.ToastArt;
 import dev.dryaides.minuit.ToastSpec;
 import dev.dryaides.minuit.Themes;
 import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.internal.GameToasts;
 import dev.dryaides.minuit.internal.ToastTimer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -13,7 +15,8 @@ import net.minecraft.client.gui.components.toasts.ToastManager;
 
 /**
  * A minuit toast in the game's toast stack, drawn by {@link ToastArt} in the mod's theme as it is each
- * frame, so a theme change applies to a toast on screen. The stack plays the in and out sounds and
+ * frame, so a theme change applies to a toast on screen; on the game's own card and in its colours when the player
+ * chose the vanilla look ({@link GameToasts#VANILLA}). The stack plays the in and out sounds and
  * scales the time by the player's Notification Time option. Client only, not API.
  */
 public final class ThemedToast implements Toast {
@@ -47,6 +50,23 @@ public final class ThemedToast implements Toast {
     }
 
     @Override
+    public int width() {
+        return this.toast.cardWidth();
+    }
+
+    /** The stack gives a toast whole 32 px slots, as many as this height takes; the card is drawn at their top. */
+    @Override
+    public int height() {
+        return MinuitClient.gameToasts() == GameToasts.VANILLA ? ToastArt.H : this.toast.cardHeight();
+    }
+
+    /** The game places a toast at slot times its own height; a taller card still starts at its first slot. */
+    @Override
+    public float yPos(int firstSlotIndex) {
+        return firstSlotIndex * (float) Toast.SLOT_HEIGHT;
+    }
+
+    @Override
     public Object getToken() {
         return this.toast.key() == null ? NO_TOKEN : token(this.modId, this.toast.key());
     }
@@ -64,6 +84,11 @@ public final class ThemedToast implements Toast {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, Font font, long fullyVisibleForMs) {
+        if (MinuitClient.gameToasts() == GameToasts.VANILLA) {
+            AdvancementToasts.card(graphics, this.toast.cardWidth());
+            ToastArt.draw(new GuiDraw(graphics), null, this.toast, 0, 0, this.timer.age(fullyVisibleForMs), false);
+            return;
+        }
         ToastArt.draw(new GuiDraw(graphics), Themes.byId(this.modId), this.toast, 0, 0,
                 this.timer.age(fullyVisibleForMs));
     }

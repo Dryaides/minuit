@@ -38,57 +38,11 @@ public final class FrameStyles {
     private static final class Holder {
         static final Map<String, FrameStyle> BY_NAME = Map.of(
                 "leather", LEATHER, "slate", SLATE, "bedrock", BEDROCK, "soft", SOFT, "bubbly", BUBBLY,
-                "vanilla", VANILLA);
+                "vanilla", VANILLA, "orbit", ORBIT);
     }
 
-    /** A notebook: stitched leather cover, a paper page, cards with a ruled line under the title. */
-    public static final FrameStyle LEATHER = new FrameStyle() {
-        @Override
-        public Insets panelInsets() {
-            return new Insets(6, 6, 6, 7);
-        }
-
-        @Override
-        public int panelShadow() {
-            return 3;
-        }
-
-        @Override
-        public int corner() {
-            return 6;
-        }
-
-        @Override
-        public void panel(Draw d, Palette p, int x, int y, int w, int h) {
-            Shapes.rounded(d, x + 2, y + 3, w, h, 6, p.shadow());
-            Shapes.rounded(d, x, y, w, h, 6, p.frameDark());
-            Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, 5, p.frame());
-            d.fill(x + 6, y + 2, x + w - 6, y + 3, p.frameLight());
-            for (int sx = x + 8; sx < x + w - 10; sx += 6) {
-                d.fill(sx, y + 3, sx + 3, y + 4, p.trim());
-                d.fill(sx, y + h - 4, sx + 3, y + h - 3, p.trim());
-            }
-            Shapes.rounded(d, x + 5, y + 5, w - 10, h - 10, 3, p.surfaceEdge());
-            Shapes.rounded(d, x + 6, y + 6, w - 12, h - 13, 2, p.surface());
-        }
-
-        @Override
-        public void header(Draw d, Palette p, int x, int y, int w, int h) {
-            d.fill(x + 2, y + h - 1, x + w - 2, y + h, p.wellEdge());
-        }
-
-        @Override
-        public void section(Draw d, Palette p, int x, int y, int w, int h) {
-            Shapes.rounded(d, x, y, w, h, 3, p.section());
-            d.fill(x + 3, y + 14, x + w - 3, y + 15, p.surfaceEdge());
-        }
-
-        @Override
-        public void well(Draw d, Palette p, int x, int y, int w, int h, boolean focused) {
-            Shapes.rounded(d, x, y, w, h, 3, focused ? p.frame() : p.wellEdge());
-            Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, 2, p.well());
-        }
-    };
+    /** A spacecraft display: see-through faces in hairline keylines, bracketed corners, no bevel; see {@link OrbitFrame}. Incubating. */
+    public static final FrameStyle ORBIT = new OrbitFrame();
 
     /** The kit's own: a flat dark card with a thin border, readable over any world. */
     public static final FrameStyle SLATE = new FrameStyle() {
@@ -196,9 +150,12 @@ public final class FrameStyles {
             row(d, x, y, w, 3, edge, edge, edge, edge);
             row(d, x, y + 1, w, 2, edge, lit, lit, lit);
             row(d, x, y + 2, w, 1, edge, lit, body, body);
-            for (int r = 3; r < h - 5; r++) {
-                row(d, x, y + r, w, 0, edge, lit, body, body);
-            }
+            // The body rows are all alike: one tall fill per column instead of seven fills per row.
+            d.fill(x, y + 3, x + 1, y + h - 5, edge);
+            d.fill(x + w - 1, y + 3, x + w, y + h - 5, edge);
+            d.fill(x + 1, y + 3, x + 2, y + h - 5, lit);
+            d.fill(x + w - 2, y + 3, x + w - 1, y + h - 5, lit);
+            d.fill(x + 2, y + 3, x + w - 2, y + h - 5, body);
             int b = y + h - 5;
             row(d, x, b, w, 0, edge, ledge, lit, body);
             row(d, x, b + 1, w, 0, edge, ledge, ledge, lit);
@@ -212,9 +169,8 @@ public final class FrameStyles {
          * {@code c0, c1, c2} inward from there up to the third column, and {@code mid} across the rest.
          */
         private static void row(Draw d, int x, int y, int w, int skip, int c0, int c1, int c2, int mid) {
-            int[] cols = {c0, c1, c2};
             for (int i = skip; i < 3; i++) {
-                int c = cols[i - skip];
+                int c = i - skip == 0 ? c0 : i - skip == 1 ? c1 : c2;
                 d.fill(x + i, y, x + i + 1, y + 1, c);
                 d.fill(x + w - 1 - i, y, x + w - i, y + 1, c);
             }
@@ -1103,6 +1059,29 @@ public final class FrameStyles {
             return end;
         }
 
+        /** The last well colour's steps, {@code {well, face, lit, shade, deep, glow}}: each step searches up to 64 mixes. */
+        private static volatile int[] lastWellSteps = {0};
+
+        private static int[] wellSteps(int well) {
+            int[] known = lastWellSteps;
+            if (known.length == 6 && known[0] == well) {
+                return known;
+            }
+            int face = well;
+            int lit = step(face, LIT_STEP, true);
+            if (Shapes.contrast(lit, face) < LIT_STEP) {
+                face = step(lit, LIT_STEP, false);
+            }
+            int shade = step(face, SHADE_STEP, false);
+            if (Shapes.contrast(shade, face) < SHADE_STEP) {
+                face = step(shade, SHADE_STEP, true);
+                lit = step(face, LIT_STEP, true);
+            }
+            int[] made = {well, face, lit, shade, step(shade, RIM_STEP, false), step(lit, RIM_STEP, true)};
+            lastWellSteps = made;
+            return made;
+        }
+
         private static int lit(Palette p) {
             return Shapes.contrast(p.frameLight(), p.surface()) < 1.1 ? p.surfaceEdge() : p.frameLight();
         }
@@ -1158,18 +1137,12 @@ public final class FrameStyles {
                 lined(d, focused ? p.accent() : p.line(), x, y, w, h, 3, p.well());
                 return;
             }
-            int face = p.well() | 0xFF000000;
-            int lit = step(face, LIT_STEP, true);
-            if (Shapes.contrast(lit, face) < LIT_STEP) {
-                face = step(lit, LIT_STEP, false);
-            }
-            int shade = step(face, SHADE_STEP, false);
-            if (Shapes.contrast(shade, face) < SHADE_STEP) {
-                face = step(shade, SHADE_STEP, true);
-                lit = step(face, LIT_STEP, true);
-            }
-            int deep = step(shade, RIM_STEP, false);
-            int glow = step(lit, RIM_STEP, true);
+            int[] steps = wellSteps(p.well() | 0xFF000000);
+            int face = steps[1];
+            int lit = steps[2];
+            int shade = steps[3];
+            int deep = steps[4];
+            int glow = steps[5];
             Shapes.rounded(d, x, y, w - 1, h - 1, 3, deep);
             Shapes.rounded(d, x + 1, y + 1, w - 1, h - 1, 3, glow);
             Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, 2, face);
@@ -1289,6 +1262,38 @@ public final class FrameStyles {
             return 4;
         }
 
+        @Override
+        public boolean selectedKeepsRelief() {
+            return true;
+        }
+
+        /** Layer 6 is the rim: the idle face around the coloured relief, corners included. */
+        private static final FillFold.Geometry CHOSEN_SHAPE = (d, w, h, e) -> {
+            Shapes.rounded(d, 1, 1, w, h, 3, 0);
+            Shapes.rounded(d, 0, 0, w, h, 3, 6);
+            if (w < 4 || h < 4) {
+                return;
+            }
+            int mx = Shapes.left(1);
+            int mw = w - Shapes.right(1) - mx;
+            Shapes.rounded(d, mx, 1, mw, h - 2, 2, 1);
+            edge(d, mx, 1, mw, h - 2, 2, -1, 1, 2);
+            edge(d, mx, 1, mw, h - 2, 2, 1, 1, 3);
+            if (h >= 10) {
+                edge(d, mx, 1, mw, h - 2, 2, -1, 2, 4);
+                edge(d, mx, 1, mw, h - 2, 2, 1, 2, 5);
+            }
+        };
+
+        @Override
+        public void chosenSegment(Draw d, Palette p, int x, int y, int w, int h, int face) {
+            float lit = luminance(p.surface()) < 0.5F ? LIT * Math.min(1F, 0.8F + 0.4F * luminance(face)) : LIT;
+            int[] c = FillFold.colors();
+            clayColors(c, 0, face, Shapes.alpha(p.frameDark(), 0x60), 1, lit);
+            c[6] = p.raised();
+            FillFold.draw(d, CHOSEN, CHOSEN_SHAPE, x, y, w, h, 0, c, 7);
+        }
+
         private static final float LIT = 0.55F;
 
         /**
@@ -1312,23 +1317,24 @@ public final class FrameStyles {
         private static void edge(Draw d, int x, int y, int w, int h, int r, int dy, int depth, int color) {
             r = radius(w, h, r);
             for (int row = 0; row < h; row++) {
-                int lo = inset(h, r, row);
-                int hi = w - lo;
+                int lo = Shapes.left(inset(h, r, row));
+                int hi = w - Shapes.right(inset(h, r, row));
                 if (depth > 1) {
                     int near = row + dy * (depth - 1);
                     if (near < 0 || near >= h) {
                         continue;
                     }
                     int in = inset(h, r, near);
-                    lo = Math.max(lo, in);
-                    hi = Math.min(hi, w - in);
+                    lo = Math.max(lo, Shapes.left(in));
+                    hi = Math.min(hi, w - Shapes.right(in));
                 }
                 if (lo >= hi) {
                     continue;
                 }
                 int far = row + dy * depth;
-                int a = far >= 0 && far < h ? inset(h, r, far) : w;
-                int b = w - a;
+                boolean inside = far >= 0 && far < h;
+                int a = inside ? Shapes.left(inset(h, r, far)) : w;
+                int b = inside ? w - Shapes.right(inset(h, r, far)) : 0;
                 if (a >= b) {
                     d.fill(x + lo, y + row, x + hi, y + row + 1, color);
                 } else {
@@ -1350,15 +1356,17 @@ public final class FrameStyles {
             if (relief == 0 || w < 4 || h < 4) {
                 return;
             }
-            int mw = w - 2;
+            // A side that meets a neighbour (a joined segment) has no rim: the lit and shaded rows run to its edge.
+            int mx = x + Shapes.left(1);
+            int mw = x + w - Shapes.right(1) - mx;
             int mh = h - 2;
             int mr = Math.max(0, r - 1);
             int up = relief > 0 ? -1 : 1;
-            edge(d, x + 1, y + 1, mw, mh, mr, up, 1, c + 2);
-            edge(d, x + 1, y + 1, mw, mh, mr, -up, 1, c + 3);
+            edge(d, mx, y + 1, mw, mh, mr, up, 1, c + 2);
+            edge(d, mx, y + 1, mw, mh, mr, -up, 1, c + 3);
             if (h >= 10) {
-                edge(d, x + 1, y + 1, mw, mh, mr, up, 2, c + 4);
-                edge(d, x + 1, y + 1, mw, mh, mr, -up, 2, c + 5);
+                edge(d, mx, y + 1, mw, mh, mr, up, 2, c + 4);
+                edge(d, mx, y + 1, mw, mh, mr, -up, 2, c + 5);
             }
         }
 
@@ -1417,6 +1425,7 @@ public final class FrameStyles {
         private static final int TOGGLE = 5;
         private static final int PLATE = 6;
         private static final int DOT = 7;
+        private static final int CHOSEN = 8;
 
         /** extra: the relief plus one. A button, a header, a section, a knob. */
         private static final FillFold.Geometry RAISED_SHAPE = (d, w, h, e) -> clay(d, 0, 0, w, h, 3, true, e - 1, 0);
@@ -1569,4 +1578,10 @@ public final class FrameStyles {
             FillFold.draw(d, DOT, DOT_SHAPE, x, y, side, side, (fill != 0 ? 1 : 0) | (edge != 0 ? 2 : 0), c, 2);
         }
     };
+
+    /**
+     * Kept so mods built against minuit 2.0 and 2.1 keep loading: it draws as {@link #BUBBLY}. Removed in 3.0.
+     */
+    @Deprecated
+    public static final FrameStyle LEATHER = BUBBLY;
 }

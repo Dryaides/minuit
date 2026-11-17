@@ -6,6 +6,7 @@ import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.Incubating;
 import dev.dryaides.minuit.Theme;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 /**
@@ -21,13 +22,23 @@ import java.util.function.Predicate;
  * }</pre>
  *
  * Setters return this. Hidden behind blocks unless {@link #seeThrough}.
+ *
+ * <p>{@link Mode#SURFACE} lays the tag flat on its anchor's block face instead, sized in blocks and depth tested
+ * like the face: content drawn into a texture on the face, text only in the {@link #hint} label of the aimed tag.
  */
 @Incubating
 public class WorldTag {
 
-    /** How the tag is drawn; 2.1.0 has the camera-facing mode only. */
+    /**
+     * How the tag is drawn. {@code FACING}: a billboard on minuit's HUD layer, a constant size on screen.
+     * {@code SURFACE}: flat on a block face ({@link WorldAnchor#face} anchors only), {@link #worldWidth} blocks
+     * wide, hidden by what stands in front of it; on ports without a world pass (1.12.2, 1.16.5 to 1.19.2) it
+     * is drawn as {@code FACING}.
+     */
     @Incubating
-    public enum Mode { FACING }
+    public enum Mode { FACING, SURFACE }
+
+    private static final AtomicInteger SERIALS = new AtomicInteger();
 
     /** Free content in a {@code w} x {@code h} box at (0, 0). */
     @Incubating
@@ -45,6 +56,7 @@ public class WorldTag {
     final Box painterBox;
     double range = 8;
     double fade = 1;
+    double horizontalRange;
     boolean seeThrough;
     boolean backFace;
     float size = 1F;
@@ -52,6 +64,10 @@ public class WorldTag {
     int life = -1;
     Predicate<WorldClick> onClick;
     String hint;
+    volatile Mode mode = Mode.FACING;
+    boolean backing = true;
+    boolean hideWhileSneaking;
+    final int serial = SERIALS.incrementAndGet();
 
     int age;
     volatile boolean clear = true;
@@ -61,6 +77,14 @@ public class WorldTag {
     float screenY;
     float scale;
     float alpha;
+    /** Added while no level was live: kept by the next level entered. */
+    volatile boolean pending;
+    /** Drawn flat on its face this frame. */
+    boolean flat;
+    int hoverX;
+    int hoverY;
+    int[] tile;
+    String tileTexture;
 
     @Incubating
     public WorldTag(String modId, String id, WorldAnchor anchor, BaseComponent content) {
@@ -82,9 +106,12 @@ public class WorldTag {
         this.painterBox = new Box(id, 0, 0, w, h);
     }
 
-    /** Moves the tag. */
+    /** Moves the tag; a {@link Mode#SURFACE} tag takes face anchors only. */
     @Incubating
     public WorldTag anchor(WorldAnchor anchor) {
+        if (this.mode == Mode.SURFACE) {
+            requireFace(anchor);
+        }
         this.anchor = anchor;
         return this;
     }
@@ -117,6 +144,16 @@ public class WorldTag {
         return this;
     }
 
+    /**
+     * Also hidden past this many blocks from the camera across the ground (x and z only), whatever the height
+     * difference; 0, the default, for no such test. Tests the same anchor point as {@link #range}, with no fade.
+     */
+    @Incubating
+    public WorldTag horizontalRange(double blocks) {
+        this.horizontalRange = Math.max(0, blocks);
+        return this;
+    }
+
     /** Fades out over the last {@code blocks} of the range; 1 by default, 0 for a hard edge. */
     @Incubating
     public WorldTag fade(double blocks) {
@@ -146,7 +183,11 @@ public class WorldTag {
         return this;
     }
 
-    /** As wide as {@code blocks} in the world, so it shrinks with distance like an object, never under half the GUI size. */
+    /**
+     * As wide as {@code blocks} in the world, so it shrinks with distance like an object, never under half the GUI
+     * size. A {@link Mode#SURFACE} tag is this wide on its face; with none set it takes one tag pixel per block
+     * texel (16 per block). The height follows the content's aspect.
+     */
     @Incubating
     public WorldTag worldWidth(double blocks) {
         this.worldWidth = blocks;
@@ -168,20 +209,55 @@ public class WorldTag {
         return this;
     }
 
-    /** One line under the tag while it is aimed; null for none. */
+    /**
+     * One line under the tag while it is aimed; null for none. On a {@link Mode#SURFACE} tag it is the tag's only
+     * text, on a theme plate under the tile, one line per {@code \n}.
+     */
     @Incubating
     public WorldTag hint(String line) {
         this.hint = line;
         return this;
     }
 
-    /** {@link Mode#FACING} is the only mode in 2.1.0. */
+    /** {@link Mode#FACING} by default; {@link Mode#SURFACE} needs a face anchor. */
     @Incubating
     public WorldTag mode(Mode mode) {
-        if (mode != Mode.FACING) {
-            throw new IllegalArgumentException(String.valueOf(mode));
+        if (mode == null) {
+            throw new IllegalArgumentException("null mode");
         }
+        if (mode == Mode.SURFACE) {
+            requireFace(this.anchor);
+        }
+        this.mode = mode;
         return this;
+    }
+
+    @Incubating
+    public Mode mode() {
+        return this.mode;
+    }
+
+    /**
+     * A {@link Mode#SURFACE} tag draws the theme's raised face (its button look) under its content, lit while
+     * aimed; on by default, off for content that draws its own tile.
+     */
+    @Incubating
+    public WorldTag backing(boolean on) {
+        this.backing = on;
+        return this;
+    }
+
+    /** Neither drawn nor aimed while the player sneaks; off by default. */
+    @Incubating
+    public WorldTag hideWhileSneaking(boolean on) {
+        this.hideWhileSneaking = on;
+        return this;
+    }
+
+    private static void requireFace(WorldAnchor anchor) {
+        if (anchor == null || anchor.kind != WorldAnchor.Kind.FACE) {
+            throw new IllegalArgumentException("a SURFACE tag needs a face anchor");
+        }
     }
 
     int width() {

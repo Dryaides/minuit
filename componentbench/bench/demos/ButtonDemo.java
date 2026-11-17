@@ -80,6 +80,8 @@ public final class ButtonDemo implements Demo {
         stage.state("progress failed", 110, 36, s ->
                 s.add(new ButtonComponent(new Box("f", 8, 8, 94, 20), "Install", () -> { })
                         .progress(0.6F).failed("Failed")));
+        stage.state("cooldown a third left", 110, 36, s ->
+                s.add(new ButtonComponent(new Box("c", 8, 8, 94, 20), "Dash", () -> { }).cooldown(0.33F)));
         stage.state("hold to confirm halfway", 110, 36, s -> {
             s.add(new ButtonComponent(new Box("h", 8, 8, 94, 20), "Hold to delete", () -> { })
                     .role(ButtonComponent.Role.DESTRUCTIVE).holdToConfirm(1000));

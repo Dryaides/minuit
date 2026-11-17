@@ -17,6 +17,29 @@ public class WaveComponent extends BaseComponent {
         super(box);
     }
 
+    @Incubating
+    public WaveComponent live(boolean live) {
+        this.live = live;
+        return this;
+    }
+
+    @Incubating
+    public boolean live() {
+        return this.live;
+    }
+
+    /** Sets {@link #color}; 0 keeps the theme's accent. */
+    @Incubating
+    public WaveComponent color(int color) {
+        this.color = color;
+        return this;
+    }
+
+    @Incubating
+    public int color() {
+        return this.color;
+    }
+
     /** 0 to 1, on {@link MeterComponent#position}'s scale. */
     public void level(float value) {
         this.level = Maths.clamp(value, 0F, 1F);

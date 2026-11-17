@@ -27,6 +27,32 @@ public class SectionComponent extends BaseComponent {
         fit();
     }
 
+    @Incubating
+    public SectionComponent title(String title) {
+        this.title = title;
+        return this;
+    }
+
+    @Incubating
+    public String title() {
+        return this.title;
+    }
+
+    /** Opens or folds the section as {@link #setOpen} does, without its callback. */
+    @Incubating
+    public SectionComponent open(boolean open) {
+        if (this.open != open) {
+            this.open = open;
+            fit();
+        }
+        return this;
+    }
+
+    @Incubating
+    public boolean open() {
+        return this.open;
+    }
+
     /** Called after the section folds or unfolds, once its height has changed. */
     public SectionComponent onToggle(Runnable onToggle) {
         this.onToggle = onToggle;
@@ -110,16 +136,35 @@ public class SectionComponent extends BaseComponent {
         if (!isOver(mx, my)) {
             return null;
         }
+        BaseComponent child = tipChild(mx, my);
+        return child != null ? child.tooltipAt(mx, my) : this.tooltip;
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        BaseComponent child = isOver(mx, my) ? tipChild(mx, my) : null;
+        return child != null ? child.tooltipBox(mx, my, room) : null;
+    }
+
+    private BaseComponent tipChild(double mx, double my) {
         if (this.open) {
             for (int i = this.children.size() - 1; i >= 0; i--) {
                 BaseComponent child = this.children.get(i);
-                List<String> lines = child.visible ? child.tooltipAt(mx, my) : null;
-                if (lines != null) {
-                    return lines;
+                if (child.visible && child.tooltipAt(mx, my) != null) {
+                    return child;
                 }
             }
         }
-        return this.tooltip;
+        return null;
     }
 
     @Override
@@ -211,6 +256,13 @@ public class SectionComponent extends BaseComponent {
     public void tick() {
         for (BaseComponent child : List.copyOf(this.children)) {
             child.tick();
+        }
+    }
+
+    @Override
+    protected void panelClosed() {
+        for (BaseComponent child : List.copyOf(this.children)) {
+            child.panelClosed();
         }
     }
 }

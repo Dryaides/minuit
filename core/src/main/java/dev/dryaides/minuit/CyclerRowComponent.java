@@ -36,6 +36,11 @@ public class CyclerRowComponent extends BaseComponent {
         this.next = ButtonComponent.small(new Box("next", box.x(), box.y(), ARROW, ARROW), ">", () -> step(1));
     }
 
+    @Incubating
+    public boolean wrap() {
+        return this.wrap;
+    }
+
     public CyclerRowComponent wrap(boolean value) {
         this.wrap = value;
         return this;

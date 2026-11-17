@@ -9,13 +9,21 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /** PNG bytes to a game texture, for {@link dev.dryaides.minuit.client.AsyncImages}. Client only. */
 public final class GameTextures implements TextureBridge, ImageSource {
 
     private final Set<Identifier> baked = new HashSet<>();
+
+    /**
+     * Baked images freed at the next client tick, never at once: 26.x draws the GUI after extracting it, so a texture
+     * closed during extraction may still be in a queued draw of the same frame. The tick runs between frames.
+     */
+    private static final List<Identifier> CLOSING = new ArrayList<>();
 
     /** Uploads on the render thread. */
     @Override
@@ -77,6 +85,7 @@ public final class GameTextures implements TextureBridge, ImageSource {
     public String bake(String key, Pixels image) {
         Minecraft mc = Minecraft.getInstance();
         Identifier id = Identifier.fromNamespaceAndPath("minuit", "baked/" + key);
+        CLOSING.remove(id);
         mc.getTextureManager().release(id);
         NativeImage img = new NativeImage(image.w(), image.h(), false);
         for (int y = 0; y < image.h(); y++) {
@@ -94,17 +103,26 @@ public final class GameTextures implements TextureBridge, ImageSource {
     public void drop(String texture) {
         Identifier id = GameIds.id(texture);
         if (id != null && this.baked.remove(id)) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            CLOSING.add(id);
         }
     }
 
     /** Runs in the reload listener, on the render thread, after the fresh families replaced the ones these served. */
     @Override
     public void reload() {
+        CLOSING.addAll(this.baked);
+        this.baked.clear();
+    }
+
+    /** End of a client tick, on the render thread: frees what {@link #drop} and {@link #reload} let go. */
+    public static void closeDropped() {
+        if (CLOSING.isEmpty()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
-        for (Identifier id : this.baked) {
+        for (Identifier id : CLOSING) {
             mc.getTextureManager().release(id);
         }
-        this.baked.clear();
+        CLOSING.clear();
     }
 }

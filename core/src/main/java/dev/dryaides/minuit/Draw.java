@@ -9,6 +9,7 @@ import dev.dryaides.minuit.internal.Masks;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Every drawing call of the kit. {@code client.GuiDraw} is the one implementation that names
@@ -275,15 +276,66 @@ public abstract class Draw {
     final void rich(RichText text, int x, int y, int defaultColor, int linkColor, int under, String hot, int hotColor) {
         int pen = x;
         for (RichText.Run run : text.runs()) {
-            int color = run.link() != null ? (run.link().equals(hot) ? hotColor : linkColor) : run.color() == 0 ? defaultColor
-                    : under == 0 ? run.color() : Ink.readable(run.color(), under, Ink.TEXT);
-            int style = run.link() != null ? run.style() | RichText.UNDERLINE : run.style();
-            int argb = faded(textColor(color));
-            if (readable(argb)) {
-                styledString(run.text(), pen, y, argb, style);
-            }
+            richRun(run, pen, y, defaultColor, linkColor, under, hot, hotColor, 0);
             pen += styledWidth(run.text(), run.style());
         }
+    }
+
+    /** One run as {@link #rich} draws it, underlined {@code stretch} pixels further when it is a stretched space. */
+    private void richRun(RichText.Run run, int x, int y, int defaultColor, int linkColor, int under, String hot,
+                         int hotColor, int stretch) {
+        int color = run.link() != null ? (run.link().equals(hot) ? hotColor : linkColor) : run.color() == 0 ? defaultColor
+                : under == 0 ? run.color() : Ink.readable(run.color(), under, Ink.TEXT);
+        int style = run.link() != null ? run.style() | RichText.UNDERLINE : run.style();
+        int argb = faded(textColor(color));
+        if (readable(argb)) {
+            styledString(run.text(), x, y, argb, style);
+            if (stretch > 0) {
+                int x0 = x + styledWidth(run.text(), run.style());
+                if ((style & RichText.UNDERLINE) != 0) {
+                    rect(x0, y + 9, x0 + stretch, y + 10, argb);
+                }
+                if ((style & RichText.STRIKE) != 0) {
+                    rect(x0, y + 4, x0 + stretch, y + 5, argb);
+                }
+            }
+        }
+    }
+
+    /**
+     * A {@link TextLayout} from {@code x, y}, each run as {@link #rich} draws it: colour 0 in {@code defaultColor},
+     * links in {@code linkColor} and underlined, the underline carried across a gap justify widened inside a link.
+     */
+    @Incubating
+    public final void laid(TextLayout layout, int x, int y, int defaultColor, int linkColor) {
+        laid(layout, x, y, defaultColor, linkColor, 0);
+    }
+
+    /** Same, on an opaque {@code under} (0 for unknown), as {@link #rich(RichText, int, int, int, int, int)}. */
+    @Incubating
+    public final void laid(TextLayout layout, int x, int y, int defaultColor, int linkColor, int under) {
+        for (TextLayout.Line line : layout.lines()) {
+            laidLine(line, x, y, defaultColor, linkColor, under, null, linkColor);
+        }
+    }
+
+    /** One laid line, its box at {@code x, y}; the runs of link {@code hot} in {@code hotColor}. */
+    final void laidLine(TextLayout.Line line, int x, int y, int defaultColor, int linkColor, int under, String hot,
+                        int hotColor) {
+        List<TextLayout.Placed> runs = line.runs();
+        for (int i = 0; i < runs.size(); i++) {
+            TextLayout.Placed p = runs.get(i);
+            RichText.Run run = p.run();
+            int stretch = 0;
+            if (i + 1 < runs.size() && run.text().isBlank() && (run.link() != null || (run.style() & RichText.UNDERLINE) != 0)) {
+                RichText.Run next = runs.get(i + 1).run();
+                if (Objects.equals(next.link(), run.link()) && (run.link() != null || (next.style() & RichText.UNDERLINE) != 0)) {
+                    stretch = runs.get(i + 1).x() - p.x() - styledWidth(run.text(), run.style());
+                }
+            }
+            richRun(run, x + p.x(), y + line.y(), defaultColor, linkColor, under, hot, hotColor, stretch);
+        }
+        laidCut(line, x, y);
     }
 
     /** The longest prefix of {@code text} that is at most {@code maxWidth} pixels wide, no ellipsis. */
@@ -349,6 +401,20 @@ public abstract class Draw {
     public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
                            int texW, int texH, int argb) {
         blitRegion(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, (argb >>> 24) / 255F);
+    }
+
+    /**
+     * {@code count} {@link #blitTinted} calls of one texture and colour that do not overlap, {@code boxes} holding
+     * x, y, w, h, u, v, regionW, regionH for each: the tiles of a repeated texture. The default draws them one by one;
+     * a renderer that places each draw over what it covers (26.x) sends them as one group, so a panel of hundreds
+     * of tiles costs one placement.
+     */
+    @Incubating
+    public void blitTintedTiles(String texture, int[] boxes, int count, int texW, int texH, int argb) {
+        for (int i = 0, at = 0; i < count; i++, at += 8) {
+            blitTinted(texture, boxes[at], boxes[at + 1], boxes[at + 2], boxes[at + 3], boxes[at + 4], boxes[at + 5],
+                    boxes[at + 6], boxes[at + 7], texW, texH, argb);
+        }
     }
 
     /**
@@ -594,6 +660,133 @@ public abstract class Draw {
     }
 
     /**
+     * {@link #fill} on each of {@code count} boxes that do not overlap, {@code rects} holding x0, y0, x1, y1, argb per
+     * box: the runs of one pixel-art picture. Same pixels as one fill each; a renderer that places each draw over what
+     * it covers (26.x) sends them as one group. Rewrites {@code rects} in place.
+     */
+    @Incubating
+    public final void fills(int[] rects, int count) {
+        int kept = 0;
+        for (int i = 0, at = 0; i < count; i++, at += 5) {
+            int argb = rects[at + 4];
+            if (rects[at + 2] > rects[at] && rects[at + 3] > rects[at + 1]) {
+                if (DrawStats.ENABLED && DrawStats.target == this) {
+                    DrawStats.fills++;
+                }
+                if (Inspector.ENABLED && Inspector.inks != null && Inspector.target == this) {
+                    Inspector.inks.add(argb);
+                }
+                int to = kept * 5;
+                rects[to] = rects[at];
+                rects[to + 1] = rects[at + 1];
+                rects[to + 2] = rects[at + 2];
+                rects[to + 3] = rects[at + 3];
+                rects[to + 4] = faded(argb);
+                kept++;
+            }
+        }
+        if (kept > 0) {
+            rects(rects, kept);
+        }
+    }
+
+    /** The boxes of {@link #fills}, colours already faded. The default sends each to {@link #rect}. */
+    @Incubating
+    protected void rects(int[] rects, int count) {
+        for (int i = 0, at = 0; i < count; i++, at += 5) {
+            rect(rects[at], rects[at + 1], rects[at + 2], rects[at + 3], rects[at + 4]);
+        }
+    }
+
+    /**
+     * A straight line of whole GUI pixels from one pixel to the other, both ends included, {@code width} pixels
+     * thick and centred on the path. Runs of pixels on one row (or one column, for a steep line) go out as one
+     * fill, so a long flat line costs a few fills, not one per pixel.
+     */
+    @Incubating
+    public void line(int x0, int y0, int x1, int y1, int width, int argb) {
+        stroke(x0, y0, x1, y1, width, 0, 0, 0F, argb);
+    }
+
+    /**
+     * A dashed {@link #line}: {@code on} pixels drawn, {@code off} pixels skipped, measured along the line.
+     * The pattern starts {@code phase} pixels in, so legs of a path can carry the dashes on from one to the next.
+     */
+    @Incubating
+    public void dashedLine(int x0, int y0, int x1, int y1, int width, int on, int off, float phase, int argb) {
+        stroke(x0, y0, x1, y1, width, Math.max(1, on), Math.max(0, off), phase, argb);
+    }
+
+    /**
+     * Connected {@link #line}s through the first {@code count} points of {@code xs} and {@code ys};
+     * {@code closed} also joins the last point back to the first.
+     */
+    @Incubating
+    public void polyline(int[] xs, int[] ys, int count, boolean closed, int width, int argb) {
+        int n = Math.min(count, Math.min(xs.length, ys.length));
+        for (int i = 0; i + 1 < n; i++) {
+            line(xs[i], ys[i], xs[i + 1], ys[i + 1], width, argb);
+        }
+        if (closed && n > 2) {
+            line(xs[n - 1], ys[n - 1], xs[0], ys[0], width, argb);
+        }
+    }
+
+    private void stroke(int x0, int y0, int x1, int y1, int width, int dashOn, int dashOff, float phase, int color) {
+        if (width <= 0) {
+            return;
+        }
+        boolean dashed = dashOn > 0 && dashOff > 0;
+        int period = dashOn + dashOff;
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        boolean xMajor = dx >= dy;
+        int steps = Math.max(dx, dy);
+        float per = steps == 0 ? 0F : (float) Math.hypot(dx, dy) / steps;
+        int off = width / 2;
+        int err = dx - dy;
+        int x = x0;
+        int y = y0;
+        boolean open = false;
+        int rx0 = 0;
+        int ry0 = 0;
+        int rx1 = 0;
+        int ry1 = 0;
+        for (int i = 0; i <= steps; i++) {
+            boolean on = !dashed || (phase + i * per) % period < dashOn;
+            if (open && (!on || (xMajor ? y != ry1 : x != rx1))) {
+                fill(Math.min(rx0, rx1) - off, Math.min(ry0, ry1) - off,
+                        Math.max(rx0, rx1) - off + width, Math.max(ry0, ry1) - off + width, color);
+                open = false;
+            }
+            if (on) {
+                if (!open) {
+                    rx0 = x;
+                    ry0 = y;
+                    open = true;
+                }
+                rx1 = x;
+                ry1 = y;
+            }
+            int e2 = 2 * err;
+            if (e2 > -dy) {
+                err -= dy;
+                x += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y += sy;
+            }
+        }
+        if (open) {
+            fill(Math.min(rx0, rx1) - off, Math.min(ry0, ry1) - off,
+                    Math.max(rx0, rx1) - off + width, Math.max(ry0, ry1) - off + width, color);
+        }
+    }
+
+    /**
      * A rectangle shaded between four corner colours, each channel blended linearly across and
      * down. A renderer with vertex colours sends it as one quad ({@link #shaded}) or one quad per
      * column ({@link #vertical}); the fallback is one fill per pixel, so keep it small.
@@ -662,18 +855,41 @@ public abstract class Draw {
         if (readable(argb)) {
             string(text, x, y, argb);
             if (this.cutsMuted == 0 && text.endsWith(ELLIPSIS)) {
-                String full = fullOf(text);
-                if (full != null) {
-                    if (this.cuts != null && !this.cutsOff) {
-                        this.cuts.add(this, x, y, width(text), text, full);
-                    } else if (LayoutFindings.enabled()) {
-                        if (this.cuts != null) {
-                            this.cuts.note(this, x, y, width(text), text, full);
-                        } else {
-                            CutTips.loose(this, x, y, width(text), text, full);
-                        }
-                    }
-                }
+                noteCut(text, x, y, width(text));
+            }
+        }
+    }
+
+    /** Offers the cut-text tip for {@code shown}, drawn {@code w} wide at {@code x, y}, when it is a known cut. */
+    private void noteCut(String shown, int x, int y, int w) {
+        String full = fullOf(shown);
+        if (full == null) {
+            return;
+        }
+        if (this.cuts != null && !this.cutsOff) {
+            this.cuts.add(this, x, y, w, shown, full);
+        } else if (LayoutFindings.enabled()) {
+            if (this.cuts != null) {
+                this.cuts.note(this, x, y, w, shown, full);
+            } else {
+                CutTips.loose(this, x, y, w, shown, full);
+            }
+        }
+    }
+
+    /** The cut-text tip of a laid line drawn in runs, at its box's {@code x, y}, when the line is a cut one. */
+    final void laidCut(TextLayout.Line line, int x, int y) {
+        List<TextLayout.Placed> runs = line.runs();
+        if (this.cutsMuted == 0 && !runs.isEmpty() && ELLIPSIS.equals(runs.get(runs.size() - 1).run().text())) {
+            noteCut(line.plain(), x + line.left(), y + line.y(), line.width());
+        }
+    }
+
+    /** Records {@code shown} as a cut of {@code full}, for a line a layout cut itself. */
+    static void cutOf(String shown, String full) {
+        if (!shown.isEmpty() && !shown.equals(full)) {
+            synchronized (CUTS) {
+                CUTS.put(shown, full);
             }
         }
     }
@@ -771,6 +987,29 @@ public abstract class Draw {
         push(snap(x, gs), snap(y + (height - 8 * scale) / 2F, gs), scale);
         text(shown, 0, 0, color);
         pop();
+    }
+
+    /**
+     * The width {@link #textShrink} draws {@code text} at in {@code maxWidth}: at a GUI scale over 2 the scale is
+     * rounded down to whole screen pixels, so a shrunk label is narrower than its room and a caller centres on this.
+     */
+    @Incubating
+    public final int shrunkWidth(String text, int maxWidth, float floor) {
+        float scale = Math.min(1F, maxWidth / (float) Math.max(1, width(text)));
+        String shown = text;
+        if (scale < floor) {
+            scale = floor;
+            shown = ellipsize(text, (int) (maxWidth / scale));
+        }
+        if (scale >= 1F) {
+            return width(shown);
+        }
+        int gs = pixelScale();
+        if (gs > 2) {
+            scale = Math.max(Math.round(floor * gs) / (float) gs, (float) Math.floor(scale * gs) / gs);
+            shown = ellipsize(text, (int) (maxWidth / scale));
+        }
+        return Math.min(maxWidth, (int) Math.ceil(width(shown) * scale));
     }
 
     /** Small text (three quarters) in {@code box}, cut when even that is too wide. */

@@ -418,6 +418,16 @@ public final class GlassFrame implements FrameStyle {
     }
 
     @Override
+    public boolean selectedKeepsRelief() {
+        return this.base.selectedKeepsRelief();
+    }
+
+    @Override
+    public void chosenSegment(Draw d, Palette p, int x, int y, int w, int h, int face) {
+        this.base.chosenSegment(d, p, x, y, w, h, face);
+    }
+
+    @Override
     public void checkbox(Draw d, Palette p, int x, int y, int side, boolean on, boolean lit, boolean active) {
         paint(d, p, x, y, new Key("checkbox", p, side, on, lit, active),
                 r -> this.base.checkbox(r, p, 0, 0, side, on, lit, active));

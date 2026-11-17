@@ -45,6 +45,17 @@ public class MultiStopToggleComponent extends BaseComponent {
         this.knob = this.value;
     }
 
+    @Incubating
+    public MultiStopToggleComponent label(String label) {
+        this.label = label;
+        return this;
+    }
+
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
     /** One icon per stop, drawn in the groove and on the knob over it; a null leaves that stop bare. */
     public MultiStopToggleComponent icons(IconArt... icons) {
         for (int i = 0; i < this.icons.length; i++) {

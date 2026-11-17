@@ -542,14 +542,9 @@ public class AccordionComponent extends BaseComponent {
             return null;
         }
         placeChildren();
-        for (int i = 0; i < items.size(); i++) {
-            Item item = items.get(i);
-            for (int k = 0; k < item.children.size(); k++) {
-                BaseComponent child = item.children.get(k).widget;
-                if (child.visible && inViewPointer(mx, my) && child.isOver(mx, my)) {
-                    return child.tooltipAt(mx, my);
-                }
-            }
+        BaseComponent child = childUnder(mx, my);
+        if (child != null) {
+            return child.tooltipAt(mx, my);
         }
         int row = rowAt(mx, my);
         if (row >= 0 && items.get(row).tooltip != null) {
@@ -560,6 +555,38 @@ public class AccordionComponent extends BaseComponent {
         }
         if (row >= 0 && TextMeasure.width(items.get(row).title) > viewW() - TEXT_LEFT - RIGHT) {
             return List.of(items.get(row).title);
+        }
+        return null;
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!visible || !isOver(mx, my)) {
+            return null;
+        }
+        placeChildren();
+        BaseComponent child = childUnder(mx, my);
+        return child != null ? child.tooltipBox(mx, my, room) : null;
+    }
+
+    private BaseComponent childUnder(double mx, double my) {
+        for (int i = 0; i < items.size(); i++) {
+            Item item = items.get(i);
+            for (int k = 0; k < item.children.size(); k++) {
+                BaseComponent child = item.children.get(k).widget;
+                if (child.visible && inViewPointer(mx, my) && child.isOver(mx, my)) {
+                    return child;
+                }
+            }
         }
         return null;
     }

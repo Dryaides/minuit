@@ -1,11 +1,14 @@
 package dev.dryaides.minuit.port.mc;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.advancements.AdvancementType;
+import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /** The game calls that moved between Minecraft versions: one copy per port variant. */
 public final class GameScreens {
@@ -49,5 +52,15 @@ public final class GameScreens {
     /** The camera the game renders this frame with; GameRenderer names it getMainCamera before 26.2, mainCamera after. */
     public static Camera camera() {
         return Minecraft.getInstance().gameRenderer.mainCamera();
+    }
+
+    /** An advancement's title: DisplayInfo is a record from 26.3 ({@code title()}), a class before. */
+    public static Component advancementTitle(DisplayInfo display) {
+        return display.getTitle();
+    }
+
+    /** An advancement's frame: {@code type()} from 26.3, {@code getType()} before. */
+    public static AdvancementType advancementType(DisplayInfo display) {
+        return display.getType();
     }
 }

@@ -84,8 +84,7 @@ public record Accent(String id, int light, int dark) {
         boolean dark = dark(p);
         int c = dark ? this.dark : this.light;
         int deep = Shapes.mix(c, 0xFF000000, 0.25F);
-        // WCAG 2 ratios favour black on mid greens and oranges where white reads better: white wins from 3:1.
-        int onFill = Shapes.contrast(0xFFFFFFFF, c) >= 3.0 ? 0xFFFFFFFF : 0xFF09090B;
+        int onFill = whiteOn(c) ? 0xFFFFFFFF : 0xFF09090B;
         int hover = Shapes.mix(c, onFill == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF, 0.15F);
         return OfficialPalettes.derive(p, new Palette(p.frame(), p.frameDark(), p.frameLight(), p.trim(),
                 p.surface(), p.surfaceEdge(), p.section(), p.well(), p.wellEdge(),
@@ -97,6 +96,19 @@ public record Accent(String id, int light, int dark) {
                 p.destructive(), p.destructiveHover(), p.destructiveText(),
                 p.track(), p.disabled(), p.disabledText(), p.shadow(), p.link(), p.backdrop(), p.line(), 0, p.slot()));
     }
+
+    /**
+     * Whether text on the accent {@code fill} is white rather than near-black. WCAG 2 ratios favour black on
+     * mid greens and oranges (green-500 #22C55E gives white 2.28:1, black 9.2:1) where white reads better, as
+     * shadcn and most kits put it there; so white wins from 2.2:1, and only pale fills (yellow, lime, 1.2 to
+     * 2.1:1) keep dark text. The primary button and every face {@link Shapes#textOn} takes for an accent fill
+     * share this test.
+     */
+    public static boolean whiteOn(int fill) {
+        return Shapes.contrast(0xFFFFFFFF, fill | 0xFF000000) >= WHITE_FLOOR;
+    }
+
+    private static final double WHITE_FLOOR = 2.2;
 
     /** {@code p} under the accent saved as {@code id}; {@code p} itself for none. */
     public static Palette apply(Palette p, String id) {

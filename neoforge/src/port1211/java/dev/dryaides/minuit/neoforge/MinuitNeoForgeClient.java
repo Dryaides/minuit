@@ -40,9 +40,13 @@ import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+import dev.dryaides.minuit.client.ThemeKey;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -75,6 +79,8 @@ public final class MinuitNeoForgeClient {
         WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLEnvironment.production);
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(ThemeKey.KEY));
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ThemeKey.tick());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
         modBus.addListener(RegisterClientTooltipComponentFactoriesEvent.class,
@@ -85,6 +91,11 @@ public final class MinuitNeoForgeClient {
                 GameIds.of("minuit", "bubbles"), BubbleLayer::render));
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerBelow(VanillaGuiLayers.CHAT,
                 GameIds.of("minuit", "hud"), (graphics, delta) -> HudFeed.render(graphics, delta.getGameTimeDeltaPartialTick(false))));
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, event -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+                BubbleLayer.surfaces(event.getCamera().getPosition());
+            }
+        });
         ClientForms.connect((channel, bytes) -> PacketDistributor.sendToServer(WirePayload.of(channel, bytes)), FormScreen.HOST);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RenderTooltipEvent.Color.class,
                 MinuitNeoForgeClient::themedTooltip);
@@ -108,7 +119,7 @@ public final class MinuitNeoForgeClient {
                 && event.getBorderStart() == event.getOriginalBorderStart()
                 && event.getBorderEnd() == event.getOriginalBorderEnd();
         if (GameTooltips.frame(event.getGraphics(), event.getX(), event.getY(),
-                GameTooltips.width(event.getComponents(), event.getFont()), GameTooltips.height(event.getComponents()),
+                event.getComponents(), event.getFont(),
                 GameTooltips.DEPTH, gameBox)) {
             event.setBackground(0);
             event.setBorderStart(0);

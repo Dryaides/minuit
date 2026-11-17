@@ -25,6 +25,8 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
     private long[] counts;
     private boolean[] marks;
     private boolean[] dragged;
+    private Rarity[] rarities;
+    private int[] rarityArgb;
     private int page;
     private boolean paged;
     private IntConsumer onPage;
@@ -35,6 +37,7 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
     private BiPredicate<Integer, Boolean> menuKey;
     private BiFunction<Integer, ItemView, List<String>> tipLines;
     private int cursor;
+    private String emptyText;
     private final int pitch;
     private final int inset;
     private final boolean wells;
@@ -62,6 +65,8 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         this.counts = new long[rows * cols];
         this.marks = new boolean[rows * cols];
         this.dragged = new boolean[rows * cols];
+        this.rarities = new Rarity[rows * cols];
+        this.rarityArgb = new int[rows * cols];
     }
 
     /**
@@ -76,6 +81,8 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         this.counts = new long[size];
         this.marks = new boolean[size];
         this.dragged = new boolean[size];
+        this.rarities = new Rarity[size];
+        this.rarityArgb = new int[size];
         this.paged = true;
         this.page = Math.min(this.page, pages() - 1);
         this.cursor = 0;
@@ -226,6 +233,45 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         return this;
     }
 
+    /** Frames slot {@code index} in {@code rarity}, as {@link SlotComponent#rarity(Rarity)}; null clears it. */
+    @Incubating
+    public SlotGridComponent rarity(int index, Rarity rarity) {
+        return rarity(index, rarity, 0);
+    }
+
+    /** As {@link #rarity(int, Rarity)} in {@code argb}; 0 takes the theme's colour. */
+    @Incubating
+    public SlotGridComponent rarity(int index, Rarity rarity, int argb) {
+        this.rarities[index] = rarity;
+        this.rarityArgb[index] = argb;
+        return this;
+    }
+
+    @Incubating
+    public Rarity rarity(int index) {
+        return this.rarities[index];
+    }
+
+    /**
+     * Text drawn centred over the grid, in the faint ink, while it holds no item on any page, as
+     * {@link TableComponent#emptyText} does for rows. Only a grid the mod fills (a click, press or drop callback
+     * set): one over menu slots has its items in the game's slots and shows none. Null, the default, draws nothing.
+     */
+    @Incubating
+    public SlotGridComponent emptyText(String text) {
+        this.emptyText = text;
+        return this;
+    }
+
+    private boolean hasItems() {
+        for (ItemView view : this.items) {
+            if (view != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** True over menu slots: nothing shown and nothing to call, so the container screen gives the click to the game. */
     public boolean holdsMenu() {
         if (this.onClick != null || this.onPress != null || this.onDrop != null) {
@@ -291,11 +337,16 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
             int s = slot(i);
             if (this.wells) {
                 SlotComponent.cell(d, theme, cell.x(), cell.y(), this.items[s], this.counts[s], null,
-                        i == over || this.dragged[s], this.marks[s]);
+                        i == over || this.dragged[s], this.marks[s], this.rarities[s], this.rarityArgb[s], this.active);
             } else {
+                SlotComponent.rarityFrame(d, theme, cell.x(), cell.y(), this.pitch, this.pitch, this.rarities[s],
+                        this.rarityArgb[s], this.active);
                 SlotComponent.items(d, theme, cell.x(), cell.y(), (this.pitch - 16) / 2, this.items[s],
                         this.counts[s], null, i == over || this.dragged[s]);
             }
+        }
+        if (this.emptyText != null && !this.emptyText.isEmpty() && !holdsMenu() && !hasItems()) {
+            RowLook.drawEmpty(d, theme.palette(), this.emptyText, this.active, this.x, this.y, this.w, this.h);
         }
         renderOver(d, theme);
     }

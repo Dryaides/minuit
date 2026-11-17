@@ -1,5 +1,7 @@
 package dev.dryaides.minuit.port.mc;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.WorldBubbles;
 import dev.dryaides.minuit.client.WorldTags;
@@ -10,14 +12,25 @@ import dev.dryaides.minuit.internal.port.WorldView;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** The HUD layer of {@link WorldBubbles}, under the chat: a {@link WorldView} over the 26.x client. Client only, render thread only. */
+/**
+ * The HUD layer of {@link WorldBubbles}, under the chat: a {@link WorldView} over the 26.x client; and the world pass
+ * of surface tags. Client only, render thread only.
+ */
 public final class BubbleLayer {
+    /** Below this the quad is hardly seen but its depth would still cut translucent things drawn behind it. */
+    private static final int MIN_ALPHA = 16;
+
+    private static final int FULL_BRIGHT = 0xF000F0;
 
     private BubbleLayer() {
     }
@@ -36,6 +49,44 @@ public final class BubbleLayer {
         if (!client.isPaused()) {
             WorldTags.tick(new Game(client));
         }
+    }
+
+    /**
+     * Surface tags as flat quads on their faces, from the loader's submit event after entities: {@code pose} is in
+     * camera space as the loaders hand it over, {@code camera} the render camera. The collector draws later in the
+     * frame, so each quad keeps its own copy of the corners. Map-in-a-frame render type: depth tested, polygon
+     * offset, full bright.
+     */
+    public static void surfaces(PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (WorldTags.surfacesIdle()) {
+            return;
+        }
+        Minecraft client = Minecraft.getInstance();
+        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 at = camera.pos;
+        WorldTags.surfaces(new Game(client), partial, (texture, argb, corners) -> {
+            Identifier id = GameIds.id(texture);
+            if (id == null || argb >>> 24 < MIN_ALPHA) {
+                return;
+            }
+            float[] xyz = new float[12];
+            for (int i = 0; i < 12; i += 3) {
+                xyz[i] = (float) (corners[i] - at.x);
+                xyz[i + 1] = (float) (corners[i + 1] - at.y);
+                xyz[i + 2] = (float) (corners[i + 2] - at.z);
+            }
+            collector.submitCustomGeometry(pose, RenderTypes.textPolygonOffset(id), (p, vc) -> {
+                vertex(vc, p, xyz, 0, argb, 0F, 1F);
+                vertex(vc, p, xyz, 3, argb, 1F, 1F);
+                vertex(vc, p, xyz, 6, argb, 1F, 0F);
+                vertex(vc, p, xyz, 9, argb, 0F, 0F);
+            });
+        });
+    }
+
+    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float[] xyz, int at, int argb, float u, float v) {
+        vc.addVertex(pose, xyz[at], xyz[at + 1], xyz[at + 2]).setColor(255, 255, 255, argb >>> 24).setUv(u, v)
+                .setLight(FULL_BRIGHT);
     }
 
     private record Game(Minecraft client) implements WorldView {
@@ -94,6 +145,11 @@ public final class BubbleLayer {
         public boolean clear(double x0, double y0, double z0, double x1, double y1, double z1) {
             return client.level.clip(new ClipContext(new Vec3(x0, y0, z0), new Vec3(x1, y1, z1),
                     ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, client.getCameraEntity())).getType() == HitResult.Type.MISS;
+        }
+
+        @Override
+        public boolean sneaking() {
+            return client.player != null && client.player.isShiftKeyDown();
         }
 
         @Override

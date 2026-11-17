@@ -32,12 +32,32 @@ final class ItemArt {
         return n / (float) gs;
     }
 
+    /**
+     * The design's place rule, the scale for {@code art} in {@code room} GUI pixels: each source texel lands on k whole
+     * screen pixels, k = floor(min(room, height) * gs / texels across), never enlarged past the art's own size; when
+     * k would be 0 the art is resampled to fit as {@link #scale(Draw, int, int)} does. Art with {@link IconArt#texels()} 1 gets exactly {@link #scale(Draw, int, int)}.
+     */
+    static float scale(Draw d, IconArt art, int room) {
+        int t = Math.max(1, art.texels());
+        if (t == 1 || art instanceof TextureIcon texture && texture.usesBase(d)) {
+            return scale(d, art.height(), room);
+        }
+        int gs = Math.max(1, d.pixelScale());
+        int source = art.height() * t;
+        int k = (int) Math.floor(Math.min(room, art.height()) * gs / (double) source);
+        if (k < 1) {
+            // fewer screen pixels than texels: whole texels would overflow the room, so resample as plain art
+            return scale(d, art.height(), room);
+        }
+        return k * t / (float) gs;
+    }
+
     /** The side the art takes once fitted to {@code room}. */
     static int side(Draw d, IconArt art, int room) {
         if (art == null) {
             return 0;
         }
-        return Math.round(Math.max(art.width(), art.height()) * scale(d, art.height(), room));
+        return Math.round(Math.max(art.width(), art.height()) * scale(d, art, room));
     }
 
     /** Fits for a {@link Draw} not yet known (layout): the size at scale 1 or shrunk to the room, never past it. */
@@ -65,7 +85,7 @@ final class ItemArt {
         if (art == null || room <= 0) {
             return 0;
         }
-        float s = scale(d, art.height(), room);
+        float s = scale(d, art, room);
         int w = Math.round(art.width() * s);
         int h = Math.round(art.height() * s);
         int left = x + (room - w) / 2;
@@ -92,7 +112,7 @@ final class ItemArt {
         if (art == null || room <= 0) {
             return 0;
         }
-        float s = scale(d, art.height(), room);
+        float s = scale(d, art, room);
         int w = Math.round(art.width() * s);
         int h = Math.round(art.height() * s);
         int y = top + (bandH - h) / 2;

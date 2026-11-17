@@ -24,6 +24,17 @@ public class MeterComponent extends BaseComponent {
         super(box);
     }
 
+    @Incubating
+    public MeterComponent live(boolean live) {
+        this.live = live;
+        return this;
+    }
+
+    @Incubating
+    public boolean live() {
+        return this.live;
+    }
+
     /** 0 to 1 on the meter's scale for an RMS on the 16 bit scale. */
     public static float position(double rms) {
         if (rms <= 0) {

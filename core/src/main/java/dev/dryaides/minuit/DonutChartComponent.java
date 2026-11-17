@@ -134,6 +134,8 @@ public class DonutChartComponent extends BaseComponent {
     private String backLabel;
     private Words words;
     private String moreLabel = "more";
+    private Tooltips tips = Tooltips.WHEN_CUT;
+    private java.util.function.Function<String, List<String>> sliceTips;
     private boolean openOther = true;
     private int depth;
     private double groupValue;
@@ -329,6 +331,42 @@ public class DonutChartComponent extends BaseComponent {
         }
         dirty = true;
         return this;
+    }
+
+    /** When a slice or legend row shows its name and value as a tooltip. */
+    @Incubating
+    public enum Tooltips {
+        /** On every slice and legend row. */
+        ALWAYS,
+        /**
+         * Only where the centre or the legend cuts the name, and on Other, whose slices nothing else lists. The
+         * default: the legend already names every slice.
+         */
+        WHEN_CUT,
+        /** Never; the component's own {@link #tooltip(String...)} still shows. */
+        NEVER
+    }
+
+    /** When slices and legend rows show a tooltip. {@link Tooltips#WHEN_CUT} by default. */
+    @Incubating
+    public DonutChartComponent tooltips(Tooltips tips) {
+        this.tips = tips == null ? Tooltips.WHEN_CUT : tips;
+        return this;
+    }
+
+    /**
+     * The mod's own tooltip for a slice, by the slice's name: what the legend does not say (where the items are,
+     * the trend, a hint). A null or empty answer leaves that slice to {@link #tooltips(Tooltips)}. Null removes it.
+     */
+    @Incubating
+    public DonutChartComponent sliceTooltips(java.util.function.Function<String, List<String>> byName) {
+        this.sliceTips = byName;
+        return this;
+    }
+
+    @Incubating
+    public Tooltips tooltips() {
+        return this.tips;
     }
 
     public DonutChartComponent active(boolean active) {
@@ -875,9 +913,9 @@ public class DonutChartComponent extends BaseComponent {
         for (int row = 0; row < side; row++) {
             double dy = row + 0.5D - mid;
             int k = PixelArt.fromMiddle(row, side);
-            int halo = PixelArt.span(reach, k);
-            int ring = PixelArt.span(reach, k, HALO);
-            int hole = PixelArt.span(inner, k);
+            int halo = centresIn(reach, k);
+            int ring = centresIn(outer, k);
+            int hole = centresIn(inner, k);
             for (int col = 0; col < side; col++) {
                 int i = PixelArt.fromMiddle(col, side);
                 int cell = -1;
@@ -901,6 +939,13 @@ public class DonutChartComponent extends BaseComponent {
                 cells[row * side + col] = cell;
             }
         }
+    }
+
+    /** Cells on each side of the middle in row {@code k} whose centre lies within {@code r}: a true disc, no corner trim. */
+    private static int centresIn(int r, int k) {
+        double h = k + 0.5D;
+        double room = (double) r * r - h * h;
+        return room < 0D ? 0 : (int) Math.floor(Math.sqrt(room) - 0.5D + 1e-9D) + 1;
     }
 
     private int rowOfTurn(double turn) {
@@ -1145,10 +1190,19 @@ public class DonutChartComponent extends BaseComponent {
         if (!visible) {
             return null;
         }
-        if (active) {
+        if (active && tips != Tooltips.NEVER) {
             refresh();
             int row = legendRowAt(mx, my);
             int at = row >= 0 ? row : rowAt(mx, my);
+            if (at >= 0 && sliceTips != null && rows.get(at) != back && rows.get(at) != other) {
+                List<String> own = sliceTips.apply(rows.get(at).name);
+                if (own != null && !own.isEmpty()) {
+                    return own;
+                }
+            }
+            if (at >= 0 && tips == Tooltips.ALWAYS && rows.get(at) != back) {
+                return tipOf(at);
+            }
             if (at >= 0 && rows.get(at) == other) {
                 return tipOf(at);
             }

@@ -18,15 +18,19 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The presets are named after their material, not after a mod: the kit never names a consumer.
  * A mod registers the preset it wears under its own id at client init,
- * {@code Themes.register(Themes.LEATHER.as("mymod"))}. That id is the mod's: every screen opened
+ * {@code Themes.register(Themes.SLATE.as("mymod"))}. That id is the mod's: every screen opened
  * with it wears the player's choice for that mod ({@link ThemeChoices}), and the mod's registered
  * theme until the player picks one. {@link #byId} gives the picked family's colours and shapes,
  * with the mod's own icons kept.
  */
 public final class Themes {
 
-    /** Leather cover, paper page, ink: leather's light half. */
-    public static final Theme LEATHER = preset("leather", "paper", ThemeChoice.Variant.LIGHT, FrameStyles.LEATHER);
+    /**
+     * Kept so mods built against minuit 2.0 and 2.1 keep loading: it wears Bubbly with the cream chroma, light.
+     * Its id stays "leather". Removed in 3.0.
+     */
+    @Deprecated
+    public static final Theme LEATHER = preset("leather", "cream", ThemeChoice.Variant.LIGHT, FrameStyles.BUBBLY);
 
     /** Dark slate and a teal signal line, slate's dark half. */
     public static final Theme SLATE = preset("slate", "teal", ThemeChoice.Variant.DARK, FrameStyles.SLATE);
@@ -37,9 +41,16 @@ public final class Themes {
     /** The game's own grey panel and bevel, its light half. The kit's own: used when nothing else is asked for. */
     public static final Theme VANILLA = preset("vanilla", "vanilla", ThemeChoice.Variant.LIGHT, FrameStyles.VANILLA);
 
+    /**
+     * A spacecraft display for screens and HUDs over the sky: the Orbit family in its Sunside chroma. Incubating
+     * in 2.2, as {@link OrbitFrame} is: its colours and shapes may still change in a minor release.
+     */
+    public static final Theme ORBIT = new Theme("orbit",
+            ThemeFiles.builtIn("orbit", "sunside", ThemeChoice.Variant.DARK), FrameStyles.ORBIT);
+
     private static final Map<String, Theme> BY_ID = new ConcurrentHashMap<>();
     /** The ids a mod registered, the kit's presets left out. */
-    private static final Set<String> BY_MOD = ConcurrentHashMap.newKeySet();
+    private static final Set<String> BY_MOD = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
     /** The name each mod gave its own palette, by mod id. */
     private static final Map<String, String> NAMES = new ConcurrentHashMap<>();
     /** Each registered palette as a chroma, by mod id, made on first use. */
@@ -47,6 +58,7 @@ public final class Themes {
 
     static {
         TipPalettes.install(Themes::tipPalette);
+        TipPalettes.installGameKeysBase(() -> SLATE.palette());
     }
     /** Each family's frame in the glass mode, kept so its flattened parts outlive a frame. */
     private static final Map<FrameStyle, GlassFrame> GLASS = new ConcurrentHashMap<>();
@@ -54,7 +66,7 @@ public final class Themes {
     private static volatile ThemeChoices choices = ThemeChoices.NONE;
 
     static {
-        for (Theme preset : List.of(LEATHER, SLATE, MINIMALIST, VANILLA)) {
+        for (Theme preset : List.of(LEATHER, SLATE, MINIMALIST, VANILLA, ORBIT)) {
             BY_ID.put(preset.id(), preset);
         }
     }

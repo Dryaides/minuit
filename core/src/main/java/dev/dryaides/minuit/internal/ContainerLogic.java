@@ -137,7 +137,7 @@ public final class ContainerLogic {
     /** True from a press that picked a stack until its release, which settles the drag. */
     private boolean dragging;
     /** Screen classes already given their dev notes, so a screen opened again stays quiet. */
-    private static final Set<String> NOTED = ConcurrentHashMap.newKeySet();
+    private static final Set<String> NOTED = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     public ContainerLogic(HostCore host, MenuView menu) {
         this.host = host;
@@ -625,7 +625,7 @@ public final class ContainerLogic {
             return false;
         }
         if (current != null) {
-            current.closing();
+            current.closingAll();
         }
         forget();
         return true;

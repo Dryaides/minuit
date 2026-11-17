@@ -25,8 +25,19 @@ public final class Tip {
     public sealed interface Part permits Text, Line, Row, Hint, Rule, Gap, Item, Custom {
     }
 
-    /** A line with section or {@code &} codes; wraps; each wrapped row centred in the card when {@code centred}. */
-    public record Text(String text, boolean centred) implements Part {
+    /**
+     * A line with section or {@code &} codes; wraps as {@code style} lays it; each wrapped row centred in the card when
+     * {@code centred}.
+     */
+    public record Text(String text, boolean centred, TextStyle style) implements Part {
+        @Incubating
+        public Text {
+            style = style == null ? TextStyle.DEFAULT : style;
+        }
+
+        public Text(String text, boolean centred) {
+            this(text, centred, TextStyle.DEFAULT);
+        }
     }
 
     /**
@@ -56,11 +67,12 @@ public final class Tip {
 
     /**
      * What a card's frame wears in its decor colour: a coloured border, a glow outside it, marks in its corners, a
-     * band behind the header. Each frame family draws them in its own shape.
+     * band behind the header, a solid bar behind the header ({@code BAR}, the title's ink then picked to read on
+     * it). Each frame family draws them in its own shape.
      */
     @Incubating
     public enum Decor {
-        BORDER, GLOW, CORNERS, BAND
+        BORDER, GLOW, CORNERS, BAND, BAR
     }
 
     public record Gap(int px) implements Part {
@@ -83,10 +95,43 @@ public final class Tip {
     private final Set<Decor> decor;
     private final Palette.Role decorRole;
     private final int decorRgb;
+    private final boolean iconFramed;
+    private final String subtitle;
+    private final Palette.Role titleInk;
+    private final int titleRgb;
+    private final Palette.Role badgeFill;
+    private final int badgeFillRgb;
+    /** Every part in order, held ones included; null when the tip has no held parts. */
+    private final List<Part> longParts;
+    private final Tip longForm;
+    private final Extra extra;
     private final int hash;
+
+    /** The frame's name and shine, the pill before the title and the mark over the frame's corner. */
+    private record Extra(String frameName, boolean shine, Span titleChip, String cornerLetter, IconArt cornerIcon) {
+        static final Extra NONE = new Extra(null, false, null, null, null);
+    }
 
     private Tip(IconArt icon, String title, String badge, Palette.Role badgeInk, int width, int titleLines,
                 List<Part> parts, Set<Decor> decor, Palette.Role decorRole, int decorRgb) {
+        this(icon, title, badge, badgeInk, width, titleLines, parts, decor, decorRole, decorRgb, false, null, null, NONE,
+            null, NONE, null, Extra.NONE);
+    }
+
+    private Tip(IconArt icon, String title, String badge, Palette.Role badgeInk, int width, int titleLines,
+                List<Part> parts, Set<Decor> decor, Palette.Role decorRole, int decorRgb, boolean iconFramed,
+                String subtitle, Palette.Role titleInk, int titleRgb, Palette.Role badgeFill, int badgeFillRgb,
+                List<Part> longParts, Extra extra) {
+        this.extra = extra;
+        this.iconFramed = iconFramed;
+        this.subtitle = subtitle;
+        this.titleInk = titleInk;
+        this.titleRgb = titleRgb;
+        this.badgeFill = badgeFill;
+        this.badgeFillRgb = badgeFillRgb;
+        this.longParts = longParts;
+        this.longForm = longParts == null ? null : new Tip(icon, title, badge, badgeInk, width, titleLines, longParts,
+            decor, decorRole, decorRgb, iconFramed, subtitle, titleInk, titleRgb, badgeFill, badgeFillRgb, null, extra);
         this.icon = icon;
         this.title = title;
         this.badge = badge;
@@ -97,8 +142,12 @@ public final class Tip {
         this.decor = decor;
         this.decorRole = decorRole;
         this.decorRgb = decorRgb;
-        this.hash = Objects.hash(icon, title, badge, badgeInk, width, titleLines, parts, decor, decorRole, decorRgb);
+        this.hash = Objects.hash(icon, title, badge, badgeInk, width, titleLines, parts, decor, decorRole, decorRgb)
+            * 31 + Objects.hash(iconFramed, subtitle, titleInk, titleRgb, badgeFill, badgeFillRgb, longParts, extra);
     }
+
+    /** The rgb fields' value when a role or the default gives the colour. */
+    private static final int NONE = -1;
 
     /** Lines with section or {@code &} codes, drawn as {@link BaseComponent#tooltip(String...)} draws them. */
     public static Tip of(String... lines) {
@@ -167,8 +216,69 @@ public final class Tip {
         return this.titleLines;
     }
 
+    /** The short form's parts, the ones shown while the expand key is up; see {@link #parts(boolean)}. */
     public List<Part> parts() {
         return this.parts;
+    }
+
+    /**
+     * The parts of either form: with {@code held}, every part in order, the ones added after {@link Builder#held()}
+     * among them; without, the parts shown in both forms and the expand hint where the first held run starts.
+     */
+    @Incubating
+    public List<Part> parts(boolean held) {
+        return held && this.longParts != null ? this.longParts : this.parts;
+    }
+
+    /** True when some parts show only while the expand key (Shift) is held. */
+    @Incubating
+    public boolean hasHeld() {
+        return this.longParts != null;
+    }
+
+    /**
+     * This tip in one form, as a tip with no held parts: itself for the short form, else the long form, built once
+     * with the tip. For a renderer that does not read keys.
+     */
+    @Incubating
+    public Tip form(boolean held) {
+        return held && this.longForm != null ? this.longForm : this;
+    }
+
+    /** True when the header's picture sits in a framed square. */
+    @Incubating
+    public boolean iconFramed() {
+        return this.iconFramed;
+    }
+
+    /** The line under the title, beside the picture; null for none. */
+    @Incubating
+    public String subtitle() {
+        return this.subtitle;
+    }
+
+    /** The title's ink role; null when {@link #titleRgb} gives it or for the default accent. */
+    @Incubating
+    public Palette.Role titleInk() {
+        return this.titleInk;
+    }
+
+    /** The title's ink as 0xRRGGBB, or -1 when {@link #titleInk} or the default gives it. */
+    @Incubating
+    public int titleRgb() {
+        return this.titleRgb;
+    }
+
+    /** The badge pill's fill role; null when {@link #badgeFillRgb} gives it or for the default. */
+    @Incubating
+    public Palette.Role badgeFill() {
+        return this.badgeFill;
+    }
+
+    /** The badge pill's fill as 0xRRGGBB, or -1 when {@link #badgeFill} or the default gives it. */
+    @Incubating
+    public int badgeFillRgb() {
+        return this.badgeFillRgb;
     }
 
     /** The frame's decorations; empty for a plain frame. */
@@ -186,6 +296,36 @@ public final class Tip {
         return this.decorRgb;
     }
 
+    /** The frame's name for pack art ({@link TipFrame#named}); null for none. */
+    @Incubating
+    public String frameName() {
+        return this.extra.frameName();
+    }
+
+    /** Whether a light sweeps the frame when the tip shows ({@link TipFrame#shine}). */
+    @Incubating
+    public boolean shine() {
+        return this.extra.shine();
+    }
+
+    /** The pill before the title; null for none. */
+    @Incubating
+    public Span titleChip() {
+        return this.extra.titleChip();
+    }
+
+    /** The letter in the mark over the frame's bottom right corner; null when an icon or nothing is there. */
+    @Incubating
+    public String cornerLetter() {
+        return this.extra.cornerLetter();
+    }
+
+    /** The picture in the mark over the frame's bottom right corner; null when a letter or nothing is there. */
+    @Incubating
+    public IconArt cornerIcon() {
+        return this.extra.cornerIcon();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -196,7 +336,10 @@ public final class Tip {
         }
         return this.width == t.width && this.titleLines == t.titleLines && Objects.equals(this.icon, t.icon) && Objects.equals(this.title, t.title)
             && Objects.equals(this.badge, t.badge) && this.badgeInk == t.badgeInk && this.parts.equals(t.parts)
-            && this.decor.equals(t.decor) && this.decorRole == t.decorRole && this.decorRgb == t.decorRgb;
+            && this.decor.equals(t.decor) && this.decorRole == t.decorRole && this.decorRgb == t.decorRgb
+            && this.iconFramed == t.iconFramed && Objects.equals(this.subtitle, t.subtitle) && this.titleInk == t.titleInk
+            && this.titleRgb == t.titleRgb && this.badgeFill == t.badgeFill && this.badgeFillRgb == t.badgeFillRgb
+            && Objects.equals(this.longParts, t.longParts) && this.extra.equals(t.extra);
     }
 
     @Override
@@ -214,12 +357,110 @@ public final class Tip {
         private int width = WIDTH;
         private int titleLines = TITLE_LINES;
         private boolean centred;
+        private TextStyle textStyle = TextStyle.DEFAULT;
         private final List<Part> parts = new ArrayList<>();
         private Set<Decor> decor = Set.of();
         private Palette.Role decorRole;
         private int decorRgb;
+        private boolean iconFramed;
+        private String subtitle;
+        private Palette.Role titleInk;
+        private int titleRgb = NONE;
+        private Palette.Role badgeFill;
+        private int badgeFillRgb = NONE;
+        /** Where each held run starts and ends in {@link #parts}, in pairs; a run still open ends at build. */
+        private final List<Integer> heldRuns = new ArrayList<>();
+        private boolean expandHintSet;
+        private String expandHint;
+        private String frameName;
+        private boolean shine;
+        private Span titleChip;
+        private String cornerLetter;
+        private IconArt cornerIcon;
 
         private Builder() {
+        }
+
+        /**
+         * The header's picture in a framed square 22 px high, the head's height: the family's icon frame, or a
+         * 1 px ring in the game's box. The picture is drawn at 16 px in its middle.
+         */
+        @Incubating
+        public Builder iconFramed(IconArt icon) {
+            this.icon = icon;
+            this.iconFramed = icon != null;
+            return this;
+        }
+
+        /** A line under the title, beside the picture, in the soft ink; null for none. */
+        @Incubating
+        public Builder subtitle(String text) {
+            this.subtitle = text;
+            return this;
+        }
+
+        /** The title's ink, kept readable on the face or the bar; {@link Palette.Role#ACCENT} by default. */
+        @Incubating
+        public Builder titleInk(Palette.Role role) {
+            this.titleInk = Objects.requireNonNull(role, "role");
+            this.titleRgb = NONE;
+            return this;
+        }
+
+        /** The title's ink as 0xRRGGBB, moved in lightness only if it does not read. */
+        @Incubating
+        public Builder titleInk(int rgb) {
+            this.titleInk = null;
+            this.titleRgb = rgb & 0xFFFFFF;
+            return this;
+        }
+
+        /** The badge pill's fill; its words take white or near-black, whichever reads, unless {@code badge(text, ink)}. */
+        @Incubating
+        public Builder badgeFill(Palette.Role role) {
+            this.badgeFill = Objects.requireNonNull(role, "role");
+            this.badgeFillRgb = NONE;
+            return this;
+        }
+
+        /** The badge pill's fill as 0xRRGGBB. */
+        @Incubating
+        public Builder badgeFill(int rgb) {
+            this.badgeFill = null;
+            this.badgeFillRgb = rgb & 0xFFFFFF;
+            return this;
+        }
+
+        /**
+         * Parts added after this show only while the expand key (Shift) is held, as {@link #center()} centres them;
+         * the short form shows the expand hint where the first held run starts.
+         */
+        @Incubating
+        public Builder held() {
+            if (this.heldRuns.size() % 2 == 0) {
+                this.heldRuns.add(this.parts.size());
+            }
+            return this;
+        }
+
+        /** Back to parts shown in both forms, the default. */
+        @Incubating
+        public Builder always() {
+            if (this.heldRuns.size() % 2 == 1) {
+                this.heldRuns.add(this.parts.size());
+            }
+            return this;
+        }
+
+        /**
+         * The hint the short form shows where the held parts start, an {@link InputLine} template in the soft ink;
+         * null for none. By default the lang entry {@code minuit.tip.more}, "{Shift} More".
+         */
+        @Incubating
+        public Builder expandHint(String template) {
+            this.expandHintSet = true;
+            this.expandHint = template;
+            return this;
         }
 
         /** The header's picture: an item, a sprite, a head, a {@link Picture}. */
@@ -259,7 +500,7 @@ public final class Tip {
 
         /** Section or {@code &} codes allowed. */
         public Builder line(String text) {
-            this.parts.add(new Text(text == null ? "" : text, this.centred));
+            this.parts.add(new Text(text == null ? "" : text, this.centred, this.textStyle));
             return this;
         }
 
@@ -277,6 +518,60 @@ public final class Tip {
             all[0] = Span.icon(icon);
             System.arraycopy(spans, 0, all, 1, spans.length);
             return line(all);
+        }
+
+        /** A stat line: label, value in an ink from its sign, icons and mark as {@code stat} holds them. */
+        @Incubating
+        public Builder stat(TipStat stat) {
+            return line(Objects.requireNonNull(stat, "stat").spans().toArray(new Span[0]));
+        }
+
+        /** Same as {@code stat(TipStat.of(label, value).icon(icon))}; a null icon adds none. */
+        @Incubating
+        public Builder stat(IconArt icon, String label, String value) {
+            TipStat s = TipStat.of(label, value);
+            return stat(icon == null ? s : s.icon(icon));
+        }
+
+        /** A value line: {@code label} in the soft ink, then one amount of {@code currency}. */
+        @Incubating
+        public Builder money(String label, Currency currency, long amount) {
+            return money(label, Span.amount(currency, amount));
+        }
+
+        /**
+         * A value line: {@code label} in the soft ink, then {@code amounts} ({@link Span#amount}) a space apart, as
+         * "Value: 3 gold 12 silver 40 copper" with each currency's icon.
+         */
+        @Incubating
+        public Builder money(String label, Span... amounts) {
+            List<Span> all = new ArrayList<>(2 * amounts.length + 1);
+            if (label != null && !label.isEmpty()) {
+                all.add(Span.of(label, Palette.Role.TEXT_SOFT));
+            }
+            for (Span a : amounts) {
+                if (!all.isEmpty()) {
+                    all.add(Span.of(" ", Palette.Role.TEXT));
+                }
+                all.add(a);
+            }
+            return line(all.toArray(new Span[0]));
+        }
+
+        /**
+         * Tags on one row, a space apart ({@link Span#chip}, {@link Span#level}): a tag that would pass the tip's
+         * width starts the next row, never cut.
+         */
+        @Incubating
+        public Builder tags(Span... tags) {
+            List<Span> all = new ArrayList<>(2 * tags.length);
+            for (Span t : tags) {
+                if (!all.isEmpty()) {
+                    all.add(Span.of(" ", Palette.Role.TEXT));
+                }
+                all.add(t);
+            }
+            return line(all.toArray(new Span[0]));
         }
 
         /** {@code left} wraps in the room the right side leaves; {@code right} reads left to right at the right edge. */
@@ -337,24 +632,81 @@ public final class Tip {
          * {@code decor(Palette.Role.GOOD, Decor.BORDER, Decor.BAND)} for an uncommon item.
          */
         public Builder decor(Palette.Role role, Decor... looks) {
-            this.decorRole = Objects.requireNonNull(role, "role");
-            this.decorRgb = 0;
-            return looks(looks);
+            return frame(TipFrame.of(role).looks(looks));
         }
 
         /** Decorates the frame in a colour of its own, 0xRRGGBB, such as an item rarity's. */
         public Builder decor(int rgb, Decor... looks) {
-            this.decorRole = null;
-            this.decorRgb = rgb & 0xFFFFFF;
-            return looks(looks);
+            return frame(TipFrame.of(rgb).looks(looks));
         }
 
-        private Builder looks(Decor... looks) {
-            EnumSet<Decor> set = EnumSet.noneOf(Decor.class);
-            for (Decor look : looks) {
-                set.add(Objects.requireNonNull(look, "look"));
-            }
-            this.decor = Set.copyOf(set);
+        /** The frame this tip wears, in place of any {@link #decor} or frame set before. */
+        @Incubating
+        public Builder frame(TipFrame frame) {
+            Objects.requireNonNull(frame, "frame");
+            this.decorRole = frame.role();
+            this.decorRgb = frame.rgb();
+            this.decor = frame.looks();
+            this.frameName = frame.name();
+            this.shine = frame.shines();
+            return this;
+        }
+
+        /** One pill before the title, such as a rarity or kind tag: {@code titleChip(Span.chip("RARE", Role.LINK))}. */
+        @Incubating
+        public Builder titleChip(Span chip) {
+            this.titleChip = chip;
+            return this;
+        }
+
+        /**
+         * A square in the decor colour over the frame's bottom right corner, straddling its edge, holding
+         * {@code letter} (its first character is shown) in an ink that reads on it. Drawn in a family frame; the
+         * game's own box has no room outside its edge and leaves it out.
+         */
+        @Incubating
+        public Builder cornerMark(String letter) {
+            this.cornerLetter = letter == null || letter.isEmpty() ? null : letter.substring(0, letter.offsetByCodePoints(0, 1));
+            this.cornerIcon = null;
+            return this;
+        }
+
+        /** As {@link #cornerMark(String)} with a picture, drawn at 8 px. */
+        @Incubating
+        public Builder cornerMark(IconArt icon) {
+            this.cornerIcon = icon;
+            this.cornerLetter = null;
+            return this;
+        }
+
+        /**
+         * {@code from}'s header and frame, in place of any set before: picture (framed or not), title, title lines,
+         * subtitle, title ink, title chip, badge with its ink and fill, corner mark, frame (colour, looks, name, shine)
+         * and wrap width. Parts are not copied.
+         */
+        @Incubating
+        public Builder header(Tip from) {
+            Objects.requireNonNull(from, "from");
+            this.icon = from.icon;
+            this.iconFramed = from.iconFramed;
+            this.title = from.title;
+            this.titleLines = from.titleLines;
+            this.subtitle = from.subtitle;
+            this.titleInk = from.titleInk;
+            this.titleRgb = from.titleRgb;
+            this.badge = from.badge;
+            this.badgeInk = from.badgeInk;
+            this.badgeFill = from.badgeFill;
+            this.badgeFillRgb = from.badgeFillRgb;
+            this.decor = from.decor;
+            this.decorRole = from.decorRole;
+            this.decorRgb = from.decorRgb;
+            this.width = from.width;
+            this.frameName = from.extra.frameName();
+            this.shine = from.extra.shine();
+            this.titleChip = from.extra.titleChip();
+            this.cornerLetter = from.extra.cornerLetter();
+            this.cornerIcon = from.extra.cornerIcon();
             return this;
         }
 
@@ -371,9 +723,60 @@ public final class Tip {
             return this;
         }
 
+        /** How text lines added after this wrap; {@link TextStyle#DEFAULT} by default. CENTER centres as {@link #center}. */
+        @Incubating
+        public Builder textStyle(TextStyle style) {
+            this.textStyle = style == null ? TextStyle.DEFAULT : style;
+            return this;
+        }
+
         public Tip build() {
-            return new Tip(this.icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines, List.copyOf(this.parts),
-                this.decor, this.decorRole, this.decorRgb);
+            List<Part> all = List.copyOf(this.parts);
+            boolean[] held = heldMask(all.size());
+            if (held == null) {
+                return new Tip(this.icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines, all,
+                    this.decor, this.decorRole, this.decorRgb, this.iconFramed, this.subtitle, this.titleInk,
+                    this.titleRgb, this.badgeFill, this.badgeFillRgb, null, extra());
+            }
+            String hint = this.expandHintSet ? this.expandHint : BaseComponent.text(null,
+                dev.dryaides.minuit.internal.port.Platform.words(), "minuit.tip.more", "{Shift} More");
+            List<Part> shown = new ArrayList<>(all.size());
+            boolean hinted = false;
+            for (int i = 0; i < all.size(); i++) {
+                if (!held[i]) {
+                    shown.add(all.get(i));
+                } else if (!hinted) {
+                    hinted = true;
+                    if (hint != null && !hint.isEmpty()) {
+                        shown.add(new Hint(hint, null, false));
+                    }
+                }
+            }
+            return new Tip(this.icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines,
+                List.copyOf(shown), this.decor, this.decorRole, this.decorRgb, this.iconFramed, this.subtitle,
+                this.titleInk, this.titleRgb, this.badgeFill, this.badgeFillRgb, all, extra());
+        }
+
+        private Extra extra() {
+            if (this.frameName == null && !this.shine && this.titleChip == null && this.cornerLetter == null
+                && this.cornerIcon == null) {
+                return Extra.NONE;
+            }
+            return new Extra(this.frameName, this.shine, this.titleChip, this.cornerLetter, this.cornerIcon);
+        }
+
+        /** Which parts are held; null when none is. */
+        private boolean[] heldMask(int n) {
+            boolean[] held = new boolean[n];
+            boolean any = false;
+            for (int r = 0; r < this.heldRuns.size(); r += 2) {
+                int end = r + 1 < this.heldRuns.size() ? this.heldRuns.get(r + 1) : n;
+                for (int i = this.heldRuns.get(r); i < end; i++) {
+                    held[i] = true;
+                    any = true;
+                }
+            }
+            return any ? held : null;
         }
     }
 }

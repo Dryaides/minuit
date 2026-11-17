@@ -100,6 +100,11 @@ public class ItemPickerComponent extends BaseComponent implements ItemSource, It
         place();
     }
 
+    @Incubating
+    public String selected() {
+        return this.selected;
+    }
+
     /** Over the items the game registered ({@link ItemLookup#game()}). */
     public ItemPickerComponent(Box box, Words words, Consumer<String> onPick) {
         this(box, words, ItemLookup.game(), onPick);

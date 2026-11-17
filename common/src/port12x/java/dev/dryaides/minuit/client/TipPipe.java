@@ -86,9 +86,11 @@ public final class TipPipe {
         if (!tip.equals(lastTip) || theme != lastTheme) {
             lastRuns = TipRuns.split(tip);
             lastOwn = new MinuitClientTooltip[lastRuns.size()];
+            Tip dress = tip;
             for (int i = 0; i < lastOwn.length; i++) {
                 Tip own = lastRuns.get(i).own();
-                lastOwn[i] = own == null ? null : new MinuitClientTooltip(own, theme);
+                lastOwn[i] = own == null ? null : new MinuitClientTooltip(own, theme, dress);
+                dress = own == null ? dress : null;
             }
             lastTip = tip;
             lastTheme = theme;

@@ -473,57 +473,11 @@ public class MapComponent extends BaseComponent {
         }
     }
 
-    /**
-     * A line of whole GUI pixels from one pixel to another (Bresenham), {@code width} thick, pixels on the same row
-     * (or column, for a steep line) merged into one fill. Dashed lines start {@code phase} pixels into the pattern,
-     * so dashes run on across legs and across the view's edge.
-     */
     private static void stroke(Draw d, int x0, int y0, int x1, int y1, float phase, boolean dashed, int width, int color) {
-        int dx = Math.abs(x1 - x0);
-        int dy = Math.abs(y1 - y0);
-        int sx = x0 < x1 ? 1 : -1;
-        int sy = y0 < y1 ? 1 : -1;
-        boolean xMajor = dx >= dy;
-        int steps = Math.max(dx, dy);
-        float per = steps == 0 ? 0F : (float) Math.hypot(dx, dy) / steps;
-        int off = width / 2;
-        int err = dx - dy;
-        int x = x0;
-        int y = y0;
-        boolean open = false;
-        int rx0 = 0;
-        int ry0 = 0;
-        int rx1 = 0;
-        int ry1 = 0;
-        for (int i = 0; i <= steps; i++) {
-            boolean on = !dashed || (phase + i * per) % DASH_PERIOD < DASH_ON;
-            if (open && (!on || (xMajor ? y != ry1 : x != rx1))) {
-                d.fill(Math.min(rx0, rx1) - off, Math.min(ry0, ry1) - off,
-                        Math.max(rx0, rx1) - off + width, Math.max(ry0, ry1) - off + width, color);
-                open = false;
-            }
-            if (on) {
-                if (!open) {
-                    rx0 = x;
-                    ry0 = y;
-                    open = true;
-                }
-                rx1 = x;
-                ry1 = y;
-            }
-            int e2 = 2 * err;
-            if (e2 > -dy) {
-                err -= dy;
-                x += sx;
-            }
-            if (e2 < dx) {
-                err += dx;
-                y += sy;
-            }
-        }
-        if (open) {
-            d.fill(Math.min(rx0, rx1) - off, Math.min(ry0, ry1) - off,
-                    Math.max(rx0, rx1) - off + width, Math.max(ry0, ry1) - off + width, color);
+        if (dashed) {
+            d.dashedLine(x0, y0, x1, y1, width, DASH_ON, DASH_PERIOD - DASH_ON, phase, color);
+        } else {
+            d.line(x0, y0, x1, y1, width, color);
         }
     }
 

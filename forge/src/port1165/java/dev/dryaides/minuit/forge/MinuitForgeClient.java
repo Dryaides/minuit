@@ -22,6 +22,9 @@ import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import dev.dryaides.minuit.client.ThemeKey;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -44,6 +47,12 @@ final class MinuitForgeClient {
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.CONFIGGUIFACTORY,
                 () -> (minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MinuitClient::themeChoices));
+        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> ClientRegistry.registerKeyBinding(ThemeKey.KEY)));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                ThemeKey.tick();
+            }
+        });
         // Forge 36 has no client reload listener event: the resource manager exists once mods are constructed.
         ((ReloadableResourceManager) Minecraft.getInstance().getResourceManager()).registerReloadListener(new ThemeReload());
         // Under the chat: drawn as the chat's turn begins.

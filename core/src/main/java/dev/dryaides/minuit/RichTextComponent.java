@@ -19,10 +19,10 @@ public class RichTextComponent extends BaseComponent {
 
     private final RichText text;
     private int color;
-    private int maxLines = Integer.MAX_VALUE;
-    private boolean centered;
+    private TextStyle style = TextStyle.DEFAULT;
     private final LinkAreas links = new LinkAreas();
-    private List<RichText> wrapped;
+    private TextLayout wrapped;
+    private TextStyle wrappedStyle;
     private int wrappedW = -1;
     private Class<?> wrappedBy;
     private int wrappedFont = -1;
@@ -38,15 +38,37 @@ public class RichTextComponent extends BaseComponent {
         return this;
     }
 
-    /** At most {@code max} lines; the rest is left out. */
+    /** At most {@code max} lines, the last one ending in "..." when text is left out: {@link TextStyle#withMaxLines}. */
     public RichTextComponent lines(int max) {
-        this.maxLines = Math.max(1, max);
+        this.style = this.style.withMaxLines(Math.max(1, max));
         return this;
     }
 
+    /** {@link TextStyle.Align#CENTER}. */
     public RichTextComponent centered() {
-        this.centered = true;
+        this.style = this.style.withAlign(TextStyle.Align.CENTER);
         return this;
+    }
+
+    /** Alignment, spacing, indents, the last-line rule and a line limit; {@link TextStyle#DEFAULT} until set. */
+    @Incubating
+    public RichTextComponent style(TextStyle style) {
+        this.style = style == null ? TextStyle.DEFAULT : style;
+        return this;
+    }
+
+    @Incubating
+    public TextStyle style() {
+        return this.style;
+    }
+
+    /**
+     * The height this text takes wrapped to {@code width}, {@link #lines} applied: what to give the box so nothing
+     * is cut and nothing is left empty under it.
+     */
+    @Incubating
+    public int naturalHeight(int width) {
+        return lay(TextMeasure.draw(), width).height() + LINE - 8;
     }
 
     public RichText text() {
@@ -58,20 +80,22 @@ public class RichTextComponent extends BaseComponent {
         Palette p = theme.palette();
         int base = this.color != 0 ? this.color : p.text();
         this.links.clear();
-        if (this.wrapped == null || this.wrappedW != this.w || this.wrappedBy != d.getClass() || this.wrappedFont != TextMeasure.fontGeneration()) {
-            this.wrapped = this.text.wrap(d, this.w);
+        if (this.wrapped == null || this.wrappedW != this.w || this.wrappedBy != d.getClass() || this.wrappedFont != TextMeasure.fontGeneration()
+                || this.wrappedStyle != this.style) {
+            this.wrapped = lay(d, this.w);
             this.wrappedW = this.w;
             this.wrappedBy = d.getClass();
             this.wrappedFont = TextMeasure.fontGeneration();
+            this.wrappedStyle = this.style;
         }
-        List<RichText> lines = this.wrapped;
-        int y = this.y;
-        for (int i = 0; i < lines.size() && i < this.maxLines; i++) {
-            RichText line = lines.get(i);
-            int x = this.centered ? this.x + (this.w - line.width(d)) / 2 : this.x;
-            this.links.line(d, line, x, y, base, p.linkInk(), Ink.seen(p, p.surface() | 0xFF000000), mx, my, hovered);
-            y += LINE;
+        int under = Ink.seen(p, p.surface() | 0xFF000000);
+        for (TextLayout.Line line : this.wrapped.lines()) {
+            this.links.line(d, line, this.x, this.y, base, p.linkInk(), under, mx, my, hovered);
         }
+    }
+
+    private TextLayout lay(Draw d, int width) {
+        return TextLayout.lay(d, this.text, width, LINE, this.style);
     }
 
     @Override

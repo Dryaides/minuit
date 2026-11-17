@@ -37,12 +37,17 @@ public final class GameWorldView implements WorldView {
 
     private static Object lastLevel;
 
-    /** Client tick end. A level reference that differs from the last tick (disconnect, join, dimension, respawn) drops the tags. */
+    /**
+     * Client tick end. A level that went away since the last tick (disconnect) drops the tags; entering a level is
+     * {@code WorldTagInputMixin}'s, at {@code setLevel}, so a tag added later in that tick stays.
+     */
     public static void tick() {
         Minecraft client = Minecraft.getInstance();
         if (client.level != lastLevel) {
+            if (client.level == null) {
+                WorldTags.levelChanged(false);
+            }
             lastLevel = client.level;
-            WorldTags.levelChanged();
         }
         if (client.level == null) {
             return;
@@ -99,6 +104,11 @@ public final class GameWorldView implements WorldView {
         }
         return client.level.clip(new ClipContext(new Vec3(x0, y0, z0), new Vec3(x1, y1, z1),
                 ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer)).getType() == HitResult.Type.MISS;
+    }
+
+    @Override
+    public boolean sneaking() {
+        return client.player != null && client.player.isShiftKeyDown();
     }
 
     @Override

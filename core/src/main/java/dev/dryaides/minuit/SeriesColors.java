@@ -160,6 +160,24 @@ final class SeriesColors {
      * puts it {@code gap} from it and holds {@code ratio}: darker on a light back, lighter on a dark one.
      */
     static int reach(int color, int back, double gap, double ratio) {
+        // HUD text asks this every frame (Shapes.readable) and each call walks up to ~95 OKLab steps: keep answers
+        int slot = (color * 31 + back) * 31 + Double.hashCode(gap) * 7 + Double.hashCode(ratio) & (REACHED.length - 1);
+        Reached known = REACHED[slot];
+        if (known != null && known.color == color && known.back == back && known.gap == gap && known.ratio == ratio) {
+            return known.result;
+        }
+        int result = reachNow(color, back, gap, ratio);
+        REACHED[slot] = new Reached(color, back, gap, ratio, result);
+        return result;
+    }
+
+    private record Reached(int color, int back, double gap, double ratio, int result) {
+    }
+
+    /** Answers of {@link #reach} by argument hash; an entry is replaced whole, so a reader never sees half of one. */
+    private static final Reached[] REACHED = new Reached[256];
+
+    private static int reachNow(int color, int back, double gap, double ratio) {
         double[] lab = oklab(opaque(color));
         double step = oklab(back)[0] > LIGHT_FACE ? -0.01D : 0.01D;
         double end = step < 0 ? 0.05D : 0.99D;

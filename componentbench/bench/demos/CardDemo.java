@@ -59,6 +59,9 @@ public final class CardDemo implements Demo {
             CardComponent c = s.add(new CardComponent(new Box("c", 8, 8, 184, 0)).title("Settings").subtitle("Saved a minute ago").icon(s.theme().icon(Icon.FOLDER)).fit());
         });
 
+        stage.state("supporter text no lone word", W, 80, s -> s.add(new CardComponent(new Box("c", 8, 8, 159, 0))
+                .title("Supporter").text("Supporters get 5 a day and 30 a month instead of 2 and 5.").fit()));
+
         stage.state("fit grows with the text", W, 76, s -> {
             CardComponent c = s.add(new CardComponent(new Box("c", 8, 8, 184, 0)).title("About").text(TEXT).fit());
         });

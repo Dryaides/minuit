@@ -32,6 +32,7 @@ public class SliderComponent extends BaseComponent {
     /** The family drew the game's slider at the last draw: the handle then runs over the whole box. */
     private boolean gameLook;
     private boolean keyLit;
+    private boolean labelAbove;
 
     public SliderComponent(Box box, int min, int max, int value, IntConsumer onChange) {
         super(box);
@@ -41,11 +42,55 @@ public class SliderComponent extends BaseComponent {
         this.onChange = onChange;
     }
 
+    /**
+     * True writes the {@link #label} on a line above the track, left-aligned, and lets the track run the full width
+     * under it: "Amount: 1" over a phone's slider. The box holds both, {@link #ABOVE} pixels for the line. False, the
+     * default, keeps the value at the right of the track.
+     */
+    @Incubating
+    public SliderComponent labelAbove(boolean on) {
+        this.labelAbove = on;
+        return this;
+    }
+
+    /** The height of the {@link #labelAbove} line, gap included. */
+    public static final int ABOVE = 11;
+
     /** Only multiples of {@code step} above {@code min} are taken, plus {@code max} itself. */
     public SliderComponent step(int step) {
         this.step = Math.max(1, step);
         this.value = snap(this.value, this.min, this.max, this.step);
         return this;
+    }
+
+    /**
+     * A decimal slider from {@code min} to {@code max} in steps of {@code step}: 0.0 to 1.0 by 0.05 for a volume.
+     * The knob runs over the step indices, so a value is always {@code min + k * step} (or {@code max}), and a
+     * starting value off the steps snaps to the nearest. {@link #value()} is then the step index, not the decimal.
+     * @param format the value as the slider shows it, or null for the number with two decimals at most
+     */
+    @Incubating
+    public static SliderComponent decimal(Box box, double min, double max, double step, double value,
+                                          java.util.function.DoubleConsumer onChange,
+                                          java.util.function.DoubleFunction<String> format) {
+        double top = Math.max(min, max);
+        double unit = step > 0 ? step : (top - min) / 100;
+        int last = unit > 0 ? Math.max(1, (int) Math.round((top - min) / unit)) : 1;
+        IntFunction<Double> at = i -> i >= last ? top : decimalAt(min, unit, i);
+        java.util.function.DoubleFunction<String> shown = format != null ? format
+                : v -> java.math.BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP)
+                        .stripTrailingZeros().toPlainString();
+        int index = unit > 0 ? (int) Math.max(0, Math.min(last, Math.round((value - min) / unit))) : 0;
+        return new SliderComponent(box, 0, last, index, i -> onChange.accept(at.apply(i)))
+                .label(i -> shown.apply(at.apply(i)));
+    }
+
+    /** {@code min + i * step} rounded to the step's decimals, so 0.1 * 3 lands on 0.3, not 0.30000000000000004. */
+    private static double decimalAt(double min, double step, int i) {
+        int places = Math.max(0, java.math.BigDecimal.valueOf(step).stripTrailingZeros().scale());
+        places = Math.max(places, Math.max(0, java.math.BigDecimal.valueOf(min).stripTrailingZeros().scale()));
+        return java.math.BigDecimal.valueOf(min + i * step).setScale(places, java.math.RoundingMode.HALF_UP)
+                .doubleValue();
     }
 
     /** The text written for a value, in place of the bare number. */
@@ -108,7 +153,7 @@ public class SliderComponent extends BaseComponent {
     }
 
     private int trackWidth() {
-        return Math.max(0, this.gameLook ? this.w - 8 : this.w - this.valueRoom - 8);
+        return Math.max(0, this.gameLook || this.labelAbove ? this.w - 8 : this.w - this.valueRoom - 8);
     }
 
     /**
@@ -175,22 +220,32 @@ public class SliderComponent extends BaseComponent {
         String number = this.label.apply(this.value);
         FrameStyle style = theme.frame();
         this.gameLook = style.gameWidgets();
+        int by = this.y;
+        int bh = this.h;
+        if (this.labelAbove) {
+            d.textFit(number, this.x, this.y, this.w, this.active ? p.text() : p.disabledText());
+            by += ABOVE;
+            bh = Math.max(0, bh - ABOVE);
+        }
         if (this.gameLook) {
             boolean lit = this.active && (this.dragging || this.keyLit || this.hoverAnim >= 0.5F);
-            style.sliderBar(d, p, this.x, this.y, this.w, this.h, lit, this.active);
-            style.sliderHandle(d, p, this.x + handleOffset(), this.y, this.h, lit);
+            style.sliderBar(d, p, this.x, by, this.w, bh, lit, this.active);
+            style.sliderHandle(d, p, this.x + handleOffset(), by, bh, lit);
+            if (this.labelAbove) {
+                return;
+            }
             int fit = Math.min(d.width(number), this.w - 4);
             d.textFit(number, this.x + (this.w - fit) / 2, this.y + (this.h - 8) / 2 + 1, this.w - 4,
                     this.active ? p.raisedText() : p.disabledText());
             return;
         }
-        int wanted = this.notches != null ? 0
+        int wanted = this.notches != null || this.labelAbove ? 0
                 : Math.max(d.width(this.label.apply(this.min)), d.width(this.label.apply(this.max))) + 4;
         this.valueRoom = labelRoom(wanted, VALUE_ROOM, this.w - 8 - TRACK_MIN_W, LABEL_FLOOR_W);
         int tx = this.x + 4;
         int tw = trackWidth();
-        int mid = this.notches == null ? this.h / 2 : Math.max(5, (this.h - 10) / 2);
-        int ty = this.y + mid - 2;
+        int mid = this.notches == null ? bh / 2 : Math.max(5, (bh - 10) / 2);
+        int ty = by + mid - 2;
         int filled = handleOffset();
         int steps = ticks();
         theme.frame().groove(d, p, tx - 2, ty, tw + 4, 4, filled + 2, steps, this.active);
@@ -198,7 +253,7 @@ public class SliderComponent extends BaseComponent {
             d.fill(tx + tw + 2, ty - 2, tx + tw + 4, ty + 6, p.frame());
         }
         if (this.active) {
-            theme.frame().knob(d, p, tx + filled - 3, this.y + mid - 4, this.dragging || this.hoverAnim >= 0.5F);
+            theme.frame().knob(d, p, tx + filled - 3, by + mid - 4, this.dragging || this.hoverAnim >= 0.5F);
         }
         if (this.notches != null) {
             drawNotches(d, p, tx, tw);

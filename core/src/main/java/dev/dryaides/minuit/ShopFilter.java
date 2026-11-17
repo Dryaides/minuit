@@ -22,6 +22,50 @@ public final class ShopFilter {
     public boolean inStockOnly;
     public boolean affordableOnly;
 
+    @Incubating
+    public ShopFilter query(String query) {
+        this.query = query;
+        return this;
+    }
+
+    @Incubating
+    public String query() {
+        return this.query;
+    }
+
+    @Incubating
+    public ShopFilter sort(Sort sort) {
+        this.sort = sort;
+        return this;
+    }
+
+    @Incubating
+    public Sort sort() {
+        return this.sort;
+    }
+
+    @Incubating
+    public ShopFilter inStockOnly(boolean inStockOnly) {
+        this.inStockOnly = inStockOnly;
+        return this;
+    }
+
+    @Incubating
+    public boolean inStockOnly() {
+        return this.inStockOnly;
+    }
+
+    @Incubating
+    public ShopFilter affordableOnly(boolean affordableOnly) {
+        this.affordableOnly = affordableOnly;
+        return this;
+    }
+
+    @Incubating
+    public boolean affordableOnly() {
+        return this.affordableOnly;
+    }
+
     /** True when any control narrows or reorders the grid. */
     public boolean active() {
         return !this.query.isBlank() || this.sort != Sort.FEATURED || this.inStockOnly || this.affordableOnly;

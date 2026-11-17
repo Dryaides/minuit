@@ -216,7 +216,7 @@ public class StackComponent extends BaseComponent {
             }
             if (this.boxH > 0) {
                 int own = this.ownH.get(child);
-                child.h = this.align == Align.STRETCH || own == 0 ? inner : Math.min(own, inner);
+                child.heightGiven(this.align == Align.STRETCH || own == 0 ? inner : Math.min(own, inner));
             }
             child.y = this.y + pad.top() + (this.align == Align.STRETCH ? 0 : offset(inner, child.h));
             left += child.w + this.gap;
@@ -237,14 +237,33 @@ public class StackComponent extends BaseComponent {
 
     @Override
     public List<String> tooltipAt(double mx, double my) {
+        BaseComponent child = tipChild(mx, my);
+        return child != null ? child.tooltipAt(mx, my) : this.tooltip;
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        BaseComponent child = tipChild(mx, my);
+        return child != null ? child.tooltipBox(mx, my, room) : null;
+    }
+
+    private BaseComponent tipChild(double mx, double my) {
         for (int i = this.children.size() - 1; i >= 0; i--) {
             BaseComponent child = this.children.get(i);
-            List<String> lines = child.visible ? child.tooltipAt(mx, my) : null;
-            if (lines != null) {
-                return lines;
+            if (child.visible && child.tooltipAt(mx, my) != null) {
+                return child;
             }
         }
-        return this.tooltip;
+        return null;
     }
 
     @Override
@@ -332,6 +351,13 @@ public class StackComponent extends BaseComponent {
     public void tick() {
         for (BaseComponent child : List.copyOf(this.children)) {
             child.tick();
+        }
+    }
+
+    @Override
+    protected void panelClosed() {
+        for (BaseComponent child : List.copyOf(this.children)) {
+            child.panelClosed();
         }
     }
 }

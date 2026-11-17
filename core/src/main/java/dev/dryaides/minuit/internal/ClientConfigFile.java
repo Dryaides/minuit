@@ -31,7 +31,7 @@ import java.util.Set;
  *  "ownLook": ["sesame"],
  *  "reducedMotion": false, "motion": "bouncy",
  *  "containerTab": {"shown": true, "offsetX": 0, "offsetY": 0},
- *  "itemTips": "game", "wholeGame": false, "hudMode": "minimal"}</pre>
+ *  "itemTips": "game", "wholeGame": false, "hudMode": "minimal", "gameToasts": "themed"}</pre>
  *
  * <p>{@code reducedMotion} sets {@link dev.dryaides.minuit.BaseComponent#reducedMotion} for every
  * animated widget. {@code motion} (none, subtle, bouncy) is the player's {@link MotionStyle} over every
@@ -40,7 +40,8 @@ import java.util.Set;
  * {@code itemTips} (game, vanilla, themed) is who draws tooltips ({@link ItemTips}); absent, the older
  * {@code themedItemTips} flag reads true as themed and false as game. {@code wholeGame} restyles
  * the game's own screens from textures drawn in the player's theme
- * ({@link WholeGame}); absent, off. {@code hudMode} (minimal, immersive) is the player's {@link HudMode};
+ * ({@link WholeGame}); absent, off. {@code gameToasts} (game, vanilla, themed) is who draws toasts
+ * ({@link GameToasts}); absent, game. {@code hudMode} (minimal, immersive) is the player's {@link HudMode};
  * absent, full.
  *
  * <p>The shape before per-mod choices, {@code {"theme": {...}}}, reads as the global choice; its
@@ -58,7 +59,8 @@ public final class ClientConfigFile {
      */
     private static final Map<String, Merged> MERGED = Map.of(
             "wiki", new Merged("bedrock", "wiki", null, Set.of()),
-            "glass", new Merged("vanilla", "", ThemeChoice.Variant.GLASS, Set.of("clear", "green")));
+            "glass", new Merged("vanilla", "", ThemeChoice.Variant.GLASS, Set.of("clear", "green")),
+            "leather", new Merged("bubbly", "cream", null, Set.of("paper")));
 
     private record Merged(String family, String chroma, ThemeChoice.Variant variant, Set<String> gone) {
     }
@@ -78,7 +80,8 @@ public final class ClientConfigFile {
      */
     public record Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
                            ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
-                           HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim) {
+                           HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                           GameToasts gameToasts) {
         public static final int FACE_OPACITY_DEFAULT = 80;
         public static final int FACE_OPACITY_MIN = 0;
         public static final int FACE_OPACITY_MAX = 100;
@@ -87,12 +90,21 @@ public final class ClientConfigFile {
         public static final int FULL_SCREEN_DIM_MAX = 100;
 
         public static final Settings NONE = new Settings(ThemeChoices.NONE, false, null, TabPlace.DEFAULT,
-                ItemTips.GAME, null, false, 0, HudMode.FULL, FACE_OPACITY_DEFAULT, true, FULL_SCREEN_DIM_DEFAULT);
+                ItemTips.GAME, null, false, 0, HudMode.FULL, FACE_OPACITY_DEFAULT, true, FULL_SCREEN_DIM_DEFAULT,
+                GameToasts.GAME);
 
         public Settings {
             itemTips = itemTips == null ? ItemTips.GAME : itemTips;
+            gameToasts = gameToasts == null ? GameToasts.GAME : gameToasts;
             faceOpacity = Math.max(FACE_OPACITY_MIN, Math.min(FACE_OPACITY_MAX, faceOpacity));
             fullScreenDim = Math.max(FULL_SCREEN_DIM_MIN, Math.min(FULL_SCREEN_DIM_MAX, fullScreenDim));
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, GameToasts.GAME);
         }
 
         public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
@@ -128,17 +140,17 @@ public final class ClientConfigFile {
 
         public Settings withChoices(ThemeChoices picked) {
             return new Settings(picked, this.reducedMotion, this.motion, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withReducedMotion(boolean value) {
             return new Settings(this.choices, value, this.motion, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withMotion(MotionStyle value) {
             return new Settings(this.choices, this.reducedMotion, value, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         /** True when the game's tooltips and minuit's tips wear the theme. */
@@ -148,43 +160,51 @@ public final class ClientConfigFile {
 
         public Settings withItemTips(ItemTips value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, value, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withWholeGame(boolean value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, value, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.background, value, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withHudMode(HudMode mode) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, this.uiScaleSteps, mode == null || mode == HudMode.HIDDEN ? HudMode.FULL : mode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.background, this.wholeGame, this.uiScaleSteps, mode == null || mode == HudMode.HIDDEN ? HudMode.FULL : mode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withUiScaleSteps(int steps) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, steps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    this.background, this.wholeGame, steps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withBackground(String id) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    id == null || id.equals(ScreenBackground.NONE) ? null : id, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+                    id == null || id.equals(ScreenBackground.NONE) ? null : id, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withFaceOpacity(int percent) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, percent, this.fullScreenBlur, this.fullScreenDim);
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, percent, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
         }
 
         public Settings withFullScreenBlur(boolean value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, value, this.fullScreenDim);
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, value, this.fullScreenDim,
+                    this.gameToasts);
         }
 
         public Settings withFullScreenDim(int percent) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
                     this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
-                    percent);
+                    percent, this.gameToasts);
+        }
+
+        /** Who draws toasts ({@link GameToasts}); the game's own by default. */
+        public Settings withGameToasts(GameToasts value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, value);
         }
     }
 
@@ -198,6 +218,7 @@ public final class ClientConfigFile {
                 itemTips = flag(root, "themedItemTips") ? ItemTips.THEMED : ItemTips.GAME;
             }
             boolean wholeGame = flag(root, "wholeGame");
+            GameToasts gameToasts = GameToasts.parse(string(root, "gameToasts"));
             MotionStyle motion = MotionStyle.parse(string(root, "motion"));
             TabPlace tab = tabPlace(root.get("containerTab"));
             String background = string(root, "background");
@@ -209,7 +230,8 @@ public final class ClientConfigFile {
             if (!root.has("global") && !root.has("mods")) {
                 ThemeChoice old = choice(root.get("theme"));
                 return new Settings(new ThemeChoices(old == null || old.family().equals(OLD_OWN) ? null : old, Map.of()),
-                        reduced, motion, tab, itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim);
+                        reduced, motion, tab, itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim,
+                        gameToasts);
             }
             Map<String, ThemeChoice> mods = new LinkedHashMap<>();
             if (root.get("mods") instanceof JsonObject byMod) {
@@ -224,7 +246,8 @@ public final class ClientConfigFile {
                 });
             }
             return new Settings(new ThemeChoices(choice(root.get("global")), mods, ownLook), reduced, motion, tab,
-                    itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim);
+                    itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim,
+                        gameToasts);
         } catch (JsonParseException | IllegalStateException e) {
             return Settings.NONE;
         }
@@ -255,6 +278,9 @@ public final class ClientConfigFile {
         root.add("containerTab", tab);
         root.addProperty("itemTips", settings.itemTips().name().toLowerCase(java.util.Locale.ROOT));
         root.addProperty("wholeGame", settings.wholeGame());
+        if (settings.gameToasts() != GameToasts.GAME) {
+            root.addProperty("gameToasts", settings.gameToasts().name().toLowerCase(java.util.Locale.ROOT));
+        }
         if (settings.uiScaleSteps() != 0) {
             root.addProperty("uiScale", settings.uiScaleSteps());
         }
@@ -290,9 +316,66 @@ public final class ClientConfigFile {
     }
 
     public static void save(Path file, Settings settings) throws IOException {
+        JsonObject root = JsonParser.parseString(write(settings)).getAsJsonObject();
+        com.google.gson.JsonArray seen = seenArray(file);
+        if (seen.size() > 0) {
+            root.add(HINTS_SEEN, seen);
+        }
+        writeRoot(file, root);
+    }
+
+    /** The key of the one-time hints the player has seen, kept beside the settings and carried by {@link #save}. */
+    private static final String HINTS_SEEN = "hintsSeen";
+
+    /** The one-time hint keys the file marks as seen; an unreadable file reads as none. */
+    public static Set<String> hintsSeen(Path file) {
+        Set<String> keys = new java.util.LinkedHashSet<>();
+        seenArray(file).forEach(e -> {
+            if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) {
+                keys.add(e.getAsString());
+            }
+        });
+        return keys;
+    }
+
+    /** Adds {@code key} to the seen hints, keeping everything else in the file as it is. */
+    public static void markHintSeen(Path file, String key) throws IOException {
+        JsonObject root = readRoot(file);
+        com.google.gson.JsonArray seen = root.get(HINTS_SEEN) instanceof com.google.gson.JsonArray old ? old
+                : new com.google.gson.JsonArray();
+        for (JsonElement e : seen) {
+            if (e.isJsonPrimitive() && key.equals(e.getAsString())) {
+                return;
+            }
+        }
+        seen.add(key);
+        root.add(HINTS_SEEN, seen);
+        writeRoot(file, root);
+    }
+
+    private static com.google.gson.JsonArray seenArray(Path file) {
+        return readRoot(file).get(HINTS_SEEN) instanceof com.google.gson.JsonArray seen ? seen
+                : new com.google.gson.JsonArray();
+    }
+
+    private static JsonObject readRoot(Path file) {
+        try {
+            if (Files.isRegularFile(file)) {
+                JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+                if (root instanceof JsonObject o) {
+                    return o;
+                }
+            }
+        } catch (IOException | JsonParseException | IllegalStateException ignored) {
+            // a broken file is rewritten whole by the next save
+        }
+        return new JsonObject();
+    }
+
+    private static void writeRoot(Path file, JsonObject root) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(tmp, write(settings), StandardCharsets.UTF_8);
+        Files.writeString(tmp, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
         try {
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
@@ -317,6 +400,10 @@ public final class ClientConfigFile {
             family = merged.family();
             chroma = chroma == null || chroma.isBlank() || merged.gone().contains(chroma) ? merged.chroma() : chroma;
             variant = merged.variant() == null ? variant : merged.variant();
+        }
+        // paper left in 2.2 and was offered under every family: a saved one reads as cream
+        if ("paper".equals(chroma)) {
+            chroma = "cream";
         }
         return new ThemeChoice(family, chroma, variant, accent(string(o, "accent")));
     }

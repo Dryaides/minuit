@@ -76,6 +76,8 @@ public final class DialogComponent extends BaseComponent {
     private String title = "";
     private String message = "";
     private BaseComponent content;
+    private InputField input;
+    private java.util.function.Function<String, String> onInput;
     private Runnable onCancel;
     private int preferredWidth = 220;
     private int maxWidth = Integer.MAX_VALUE;
@@ -155,7 +157,46 @@ public final class DialogComponent extends BaseComponent {
     /** A custom child under the message, scrolled with it. Null removes it. Its width counts towards the dialog's. */
     public DialogComponent content(BaseComponent content) {
         this.content = content;
+        if (content != this.input) {
+            this.input = null;
+            this.onInput = null;
+        }
         dirty = true;
+        return this;
+    }
+
+    /**
+     * A text field under the message, for a password or a name: it takes the keyboard when the dialog opens, and
+     * Enter in it presses the default action. Pressing the default action hands the text to {@code onSubmit},
+     * which returns null to accept it (the dialog closes and the action's own callback runs) or an error message,
+     * which shows in the bad colour on a line under the field while the dialog stays open; the next character
+     * typed takes the error away. The field is as wide as the dialog's text; {@link #inputField()} gives it for
+     * {@code masked(true)}, a {@code maxLength} or a starting text. Replaces any {@link #content}.
+     *
+     * @param onSubmit the text to an error message, or null when it is accepted
+     */
+    @Incubating
+    public DialogComponent input(String placeholder, java.util.function.Function<String, String> onSubmit) {
+        this.input = new InputField(placeholder);
+        this.onInput = onSubmit;
+        this.content = this.input;
+        dirty = true;
+        return this;
+    }
+
+    /** The field of {@link #input}, or null without one. */
+    @Incubating
+    public TextFieldComponent inputField() {
+        return this.content == this.input ? this.input : null;
+    }
+
+    /** Shows {@code message} under the {@link #input} field, as a refused submit does; null takes it away. */
+    @Incubating
+    public DialogComponent inputError(String message) {
+        if (this.input != null) {
+            this.input.error(message);
+            dirty = true;
+        }
         return this;
     }
 
@@ -221,6 +262,19 @@ public final class DialogComponent extends BaseComponent {
      */
     public DialogComponent keepOpen(int index, boolean on) {
         actions.get(checked(index)).keepOpen = on;
+        return this;
+    }
+
+    /**
+     * One action runs only once the player holds it for {@code ms} (a Reset, a Rebirth): a press by mouse, or Enter
+     * or Space on it, fills the button's face and the action runs when the fill is full; letting go earlier
+     * cancels it and the dialog stays. Enter on the default action holds the same way. 0, the default, runs it
+     * on the press. The hold is {@link ButtonComponent#holdToConfirm}.
+     */
+    @Incubating
+    public DialogComponent holdToConfirm(int actionIndex, int ms) {
+        actions.get(checked(actionIndex)).holdMs = Math.max(0, ms);
+        dirty = true;
         return this;
     }
 
@@ -402,6 +456,15 @@ public final class DialogComponent extends BaseComponent {
     }
 
     private void press(Action action) {
+        if (input != null && onInput != null && actions.indexOf(action) == startAction()) {
+            String error = onInput.apply(input.text());
+            if (error != null) {
+                inputError(error);
+                BaseComponent.sound().deny();
+                return;
+            }
+            input.error(null);
+        }
         if (!action.keepOpen) {
             close();
         }
@@ -434,6 +497,10 @@ public final class DialogComponent extends BaseComponent {
         int cardW = Math.max(preferredWidth, Math.max(buttonsW, contentW) + 2 * PAD);
         cardW = Math.min(cardW, Math.min(fitW, maxWidth));
         int inner = Math.max(1, cardW - 2 * PAD);
+        if (input != null && content == input) {
+            input.w = inner;
+            input.h = input.height();
+        }
 
         titleLines = fitTitle(inner);
         int titleH = titleLines.size() * LINE;
@@ -500,6 +567,9 @@ public final class DialogComponent extends BaseComponent {
             if (action.tooltip != null) {
                 button.tooltip(action.tooltip);
             }
+            if (action.holdMs > 0) {
+                button.holdToConfirm(action.holdMs);
+            }
             built.add(button);
             buttonX += width + GAP;
         }
@@ -508,6 +578,9 @@ public final class DialogComponent extends BaseComponent {
         syncActive();
         body.rebuild(cardX, cardY, cardW, cardH, flow, built);
         placeKeyboard(built);
+        if (input != null && content == input && input.active) {
+            body.focus(input);
+        }
     }
 
     /** A panel has no way to set its keyboard stop except Tab, so Tab walks it to the default action. */
@@ -669,6 +742,25 @@ public final class DialogComponent extends BaseComponent {
         }
         boolean overTitle = card.contains(mx, my) && my < card.y() + PAD + titleLines.size() * LINE;
         return overTitle && tooltip != null ? tooltip : List.of();
+    }
+
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!open || !active || slide.moving() || body == null) {
+            return null;
+        }
+        layout();
+        List<String> inner = body.tooltipAt(mx, my);
+        return inner != null && !inner.isEmpty() ? body.tooltipBox(mx, my, room) : null;
     }
 
     // ---- input ----
@@ -865,12 +957,77 @@ public final class DialogComponent extends BaseComponent {
 
     // ---- parts ----
 
+    /** The field of {@link #input}, with its error line under the field inside its own box. */
+    private static final class InputField extends TextFieldComponent {
+        static final int FIELD_H = 16;
+        static final int ERROR_GAP = 2;
+        private String error;
+
+        InputField(String placeholder) {
+            super(new Box("input", 0, 0, 0, FIELD_H), "", text -> { });
+            if (placeholder != null) {
+                placeholder(placeholder);
+            }
+        }
+
+        int height() {
+            return this.error == null ? FIELD_H : FIELD_H + ERROR_GAP + LINE;
+        }
+
+        void error(String message) {
+            this.error = message == null || message.isEmpty() ? null : message;
+            if (this.error == null) {
+                invalid();
+            } else {
+                invalid(this.error);
+            }
+        }
+
+        @Override
+        protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+            int full = this.h;
+            this.h = FIELD_H;
+            super.render(d, theme, mx, my, hovered);
+            this.h = full;
+            if (this.error != null) {
+                Palette p = theme.palette();
+                d.textFit(this.error, this.x, this.y + FIELD_H + ERROR_GAP + 1, this.w,
+                        Ink.readable(p, p.bad(), p.surface() | 0xFF000000, Ink.TEXT));
+            }
+        }
+
+        @Override
+        void drawInvalid(Draw d, Theme t) {
+            FormLook.invalidRing(d, t, this.x, this.y, this.w, FIELD_H);
+        }
+
+        @Override
+        public boolean charTyped(int codepoint) {
+            boolean used = super.charTyped(codepoint);
+            if (used && this.error != null) {
+                error(null);
+            }
+            return used;
+        }
+
+        @Override
+        public boolean keyPressed(InputKey key, boolean shift) {
+            String before = text();
+            boolean used = super.keyPressed(key, shift);
+            if (this.error != null && !before.equals(text())) {
+                error(null);
+            }
+            return used;
+        }
+    }
+
     private static final class Action {
         final String label;
         final ButtonComponent.Role role;
         final Runnable onPress;
         boolean active = true;
         boolean keepOpen;
+        int holdMs;
         String[] tooltip;
 
         Action(String label, ButtonComponent.Role role, Runnable onPress) {

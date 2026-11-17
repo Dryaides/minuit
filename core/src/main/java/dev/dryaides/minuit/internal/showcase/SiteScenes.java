@@ -217,16 +217,38 @@ public final class SiteScenes {
             }
             double x = mx - this.dx;
             double y = my - this.dy;
+            Object owner = tipOwner(x, y);
+            if (owner instanceof PanelComponent p) {
+                return p.tooltipAt(x, y);
+            }
+            return owner instanceof BaseComponent c ? c.tooltipAt(x, y) : null;
+        }
+
+        /** The box the tip at {@code mx, my} must stay off, or with {@code room} the room it may fill, in canvas pixels, or null. */
+        Box tooltipBox(double mx, double my, boolean room) {
+            if (this.layer.tooltipAt(mx, my) != null) {
+                return null;
+            }
+            double x = mx - this.dx;
+            double y = my - this.dy;
+            Object owner = tipOwner(x, y);
+            Box avoid = owner instanceof PanelComponent p ? p.tooltipBox(x, y, room)
+                    : owner instanceof BaseComponent c ? c.tooltipBox(x, y, room) : null;
+            return avoid == null ? null : avoid.offset(this.dx, this.dy);
+        }
+
+        /** The panel or part whose tip shows at {@code x, y} (stage pixels, past dx and dy), or null. */
+        private Object tipOwner(double x, double y) {
             for (PanelComponent p : this.panels) {
                 List<String> tip = p.tooltipAt(x, y);
                 if (tip != null && !tip.isEmpty()) {
-                    return tip;
+                    return p;
                 }
             }
             for (BaseComponent c : this.parts) {
                 List<String> tip = c.isOver(x, y) ? c.tooltipAt(x, y) : null;
                 if (tip != null && !tip.isEmpty()) {
-                    return tip;
+                    return c;
                 }
             }
             return null;
@@ -753,6 +775,9 @@ public final class SiteScenes {
             default: {
                 if (GALLERY.contains(id)) {
                     return gallery.apply(id, t);
+                }
+                if (KitScenes.IDS.contains(id)) {
+                    return KitScenes.stage(id, t);
                 }
                 Stage h = home(id, t);
                 return h != null ? h : McScenes.stage(id, t);

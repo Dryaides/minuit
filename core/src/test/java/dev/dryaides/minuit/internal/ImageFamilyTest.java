@@ -2,6 +2,7 @@ package dev.dryaides.minuit.internal;
 
 import com.google.gson.JsonParser;
 import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.FrameStyle;
 import dev.dryaides.minuit.FrameStyles;
 import dev.dryaides.minuit.internal.ImageSource;
 import dev.dryaides.minuit.Palette;
@@ -9,6 +10,8 @@ import dev.dryaides.minuit.Shapes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -177,6 +180,61 @@ class ImageFamilyTest {
     }
 
     /** Grey 64 and 192 on the stops black, red, white: halfway to red (#800000), then 129/255 of red to white (#FF8181). */
+    @Test
+    void everyFrameStyleMethodAnswersFromTheBase() throws Exception {
+        List<String> undeclared = new ArrayList<>();
+        for (Method m : FrameStyle.class.getMethods()) {
+            if (Modifier.isStatic(m.getModifiers())) {
+                continue;
+            }
+            if (ImageFamily.class.getMethod(m.getName(), m.getParameterTypes()).getDeclaringClass() == FrameStyle.class) {
+                undeclared.add(m.toString());
+            }
+        }
+        assertEquals(List.of(), undeclared, "FrameStyle methods ImageFamily neither draws nor forwards");
+
+        ImageFamily family = new ImageFamily(FrameStyles.BEDROCK,
+                ImageFamily.parse(JsonParser.parseString("{\"parts\": {}}")), ROOT);
+        // the bedrock family presses for 100 ms and overlaps its tabs by one pixel (FrameStyles.Bedrock)
+        assertEquals(100, family.pressMs());
+        assertEquals(-1, family.tabGap());
+    }
+
+    /**
+     * Bedrock's icon style is another FrameStyle, so the family hands icon buttons a twin with the same root. Both
+     * bake the same button under the same palette: a game source closes the texture of an id baked again, so two
+     * live images must never share an id (26.1.2 crash, "Texture view Sampler0 has been closed").
+     */
+    @Test
+    void iconTwinNeverBakesAnIdItsFamilyHolds() throws Exception {
+        Map<String, ImageSource.Pixels> files = new HashMap<>();
+        files.put(ROOT + "button.png", new ImageSource.Pixels(3, 3, fillOf(9, 0xFF808080)));
+        List<String> keys = new ArrayList<>();
+        ImageFamily.install(new ImageSource() {
+            @Override
+            public Pixels read(String id) {
+                return files.get(id);
+            }
+
+            @Override
+            public String bake(String key, Pixels image) {
+                keys.add(key);
+                return "baked:" + key;
+            }
+        });
+        ImageFamily family = new ImageFamily(FrameStyles.BEDROCK, ImageFamily.parse(JsonParser.parseString(
+                "{\"parts\": {\"button\": {\"inset\": 1, \"tint\": {\"multiply\": \"face\"}}}}")), ROOT);
+        FrameStyle twin = family.iconStyle();
+        assertTrue(twin != family);
+        Palette p = palette(0xFF4080C0, 0xFF999999);
+        Recorder d = new Recorder();
+
+        family.raised(d, p, 0, 0, 20, 10, p.primary(), Shapes.Relief.RAISED);
+        twin.raised(d, p, 0, 0, 20, 10, p.primary(), Shapes.Relief.RAISED);
+        assertEquals(2, keys.size());
+        assertTrue(!keys.get(0).equals(keys.get(1)), keys.toString());
+    }
+
     @Test
     void gradientMapRunsAlongTheStops() {
         int[] stops = {0xFF000000, 0xFFFF0000, 0xFFFFFFFF};

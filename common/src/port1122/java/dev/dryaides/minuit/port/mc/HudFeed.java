@@ -44,6 +44,10 @@ public final class HudFeed {
     }
 
     public static void render(float partial) {
+        if (HudLayer.main().idle()) {
+            effectsSeen = -1;
+            return;
+        }
         Minecraft client = Minecraft.getMinecraft();
         EntityPlayerSP player = client.player;
         if (player == null || client.gameSettings.hideGUI) {

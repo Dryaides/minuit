@@ -15,6 +15,7 @@ import dev.dryaides.minuit.StackComponent;
 import dev.dryaides.minuit.GridComponent;
 import dev.dryaides.minuit.Picture;
 import dev.dryaides.minuit.InputKey;
+import dev.dryaides.minuit.ScrollComponent;
 import dev.dryaides.minuit.SliderComponent;
 import dev.dryaides.minuit.SurfaceSide;
 import dev.dryaides.minuit.TextFieldComponent;
@@ -269,6 +270,27 @@ public final class DrawerDemo implements Demo {
             DrawerComponent d = s.add(new DrawerComponent(new Box("area", 0, 0, W, H), SurfaceSide.RIGHT, 90)
                     .title("World details").message(BODY).modal(false).push(grid));
             d.open(s.panel());
+            s.waitMs(OPENED);
+        });
+
+        stage.state("hiding cards while scrolled puts the pushed grid back at the top", W, H, s -> {
+            java.util.List<Picture> shots = new java.util.ArrayList<>();
+            while (shots.size() < 12) {
+                shots.addAll(Shots.gallery());
+            }
+            ScrollComponent box = s.add(new ScrollComponent(new Box("maps", 8, 8, W - 16, H - 16)));
+            box.fit = false;
+            GridComponent<Picture> grid = box.add(new GridComponent<>(new Box("grid", 8, 8, W - 16 - ScrollComponent.BAR - 4, 0),
+                    3, 34, 4, 4, shots.subList(0, 12), Picture.cells(p -> p, Picture::caption), p -> { }).minCellWidth(60));
+            box.setScroll(1000);
+            DrawerComponent d = s.add(new DrawerComponent(new Box("area", 0, 0, W, H), SurfaceSide.RIGHT, 90)
+                    .title("World details").message(BODY).modal(false).push(grid));
+            d.open(s.panel());
+            s.waitMs(OPENED);
+            box.setScroll(0);
+            grid.setItems(shots.subList(0, 3));
+            d.close();
+            d.push(null);
             s.waitMs(OPENED);
         });
     }

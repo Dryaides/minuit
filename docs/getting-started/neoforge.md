@@ -18,7 +18,7 @@ repositories {
 
 ```groovy
 dependencies {
-    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.0.0"
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.2.0"
 }
 ```
 
@@ -28,7 +28,7 @@ Declare it in `neoforge.mods.toml`:
 [[dependencies.mymod]]
 modId = "minuit"
 type = "required"
-versionRange = "[2.0,3.0)"
+versionRange = "[2.2,3.0)"
 ordering = "NONE"
 side = "BOTH"
 ```

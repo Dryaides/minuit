@@ -64,11 +64,27 @@ final class Renderer3D {
     private final double[] outX = new double[6];
     private final double[] outY = new double[6];
     private final double[] outD = new double[6];
+    private final double[] outU = new double[6];
+    private final double[] outV = new double[6];
+    private final float[] polyU = new float[6];
+    private final float[] polyV = new float[6];
     private final int[] tones = new int[Mesh3D.Tone.values().length + 1];
+    private final int[] series = new int[SeriesColors.COUNT];
     private final float[] axisOrder = new float[3];
 
     private final Vec3f light = new Vec3f(0.34F, 0.82F, 0.46F).normalize();
     private long lightRevision;
+    /** Negative for the soft half-Lambert light; else the share of light the side away from a sun keeps. */
+    private float night = -1F;
+    private static final int MAX_EXTRA_LIGHTS = 4;
+    private final float[] extraLights = new float[MAX_EXTRA_LIGHTS * 4];
+    private int extraLightCount;
+    /** Shade steps on textured faces: neighbouring faces then share colours, which keeps the rectangle count down. */
+    private static final float TEXTURE_SHADE_STEPS = 16F;
+    private Mesh3D texturing;
+    private float texShade;
+    private int lastTexel;
+    private int lastTexelInk;
 
     // What the kept picture was made from.
     private long madeCamera = -1L;
@@ -102,6 +118,46 @@ final class Renderer3D {
     /** Where the light comes from, in world units. Up and a little to the side by default. */
     public Renderer3D light(float x, float y, float z) {
         light.set(x, y, z).normalize();
+        lightRevision++;
+        return this;
+    }
+
+    /**
+     * A sun: plain Lambert light from this direction, so the far side goes dark down to {@code night}, a share of full
+     * light from 0 to 1. {@link #softLight()} goes back to the default.
+     */
+    public Renderer3D sun(float x, float y, float z, float night) {
+        light(x, y, z);
+        this.night = Math.max(0F, Math.min(1F, night));
+        return this;
+    }
+
+    /** The default light: half-Lambert, every face direction its own shade. */
+    public Renderer3D softLight() {
+        night = -1F;
+        lightRevision++;
+        return this;
+    }
+
+    /** Another light from this direction, adding {@code strength} times its Lambert share. Up to four. */
+    public Renderer3D addLight(float x, float y, float z, float strength) {
+        if (extraLightCount < MAX_EXTRA_LIGHTS) {
+            float length = (float) Math.sqrt(x * x + y * y + z * z);
+            if (length > 1e-12F) {
+                int at = extraLightCount * 4;
+                extraLights[at] = x / length;
+                extraLights[at + 1] = y / length;
+                extraLights[at + 2] = z / length;
+                extraLights[at + 3] = strength;
+                extraLightCount++;
+                lightRevision++;
+            }
+        }
+        return this;
+    }
+
+    public Renderer3D clearLights() {
+        extraLightCount = 0;
         lightRevision++;
         return this;
     }
@@ -191,6 +247,10 @@ final class Renderer3D {
     }
 
     private void resolveTheme(Palette p) {
+        for (int i = 0; i < series.length; i++) {
+            series[i] = p == null ? SeriesColors.color(null, SeriesPalette.CONTRAST, i) | 0xFF000000
+                    : over(p.surface() | 0xFF000000, SeriesColors.color(p, i));
+        }
         if (p == null) {
             ambient = LIGHT_AMBIENT;
             shadowR = 0;
@@ -237,6 +297,35 @@ final class Renderer3D {
         transform(mesh);
         drawPolygons(mesh);
         drawLines(mesh);
+        drawMarkers(mesh);
+    }
+
+    /** A colour as a mesh holds it, theme tone or series colour resolved. */
+    private int solid(int base) {
+        if (Mesh3D.isTone(base)) {
+            return tones[base];
+        }
+        return Mesh3D.isSeries(base) ? series[(base & 0xFF) % series.length] : base;
+    }
+
+    private void drawMarkers(Mesh3D mesh) {
+        for (int i = 0; i < mesh.markerCount; i++) {
+            int at = mesh.markerAt[i];
+            if (perspective && viewZ[at] <= near) {
+                continue;
+            }
+            int ink = solid(mesh.markerColors[i]) | 0xFF000000;
+            int wide = mesh.markerSizes[i] * lineWidth * samples;
+            float value = screenD[at];
+            value += value * LINE_BIAS;
+            int col0 = (int) Math.floor(screenX[at] - wide / 2F + 0.5F);
+            int row0 = (int) Math.floor(screenY[at] - wide / 2F + 0.5F);
+            for (int r = Math.max(0, row0); r < Math.min(cellsH, row0 + wide); r++) {
+                for (int c = Math.max(0, col0); c < Math.min(cellsW, col0 + wide); c++) {
+                    stamp(c, r, value, ink);
+                }
+            }
+        }
     }
 
     private void transform(Mesh3D mesh) {
@@ -291,6 +380,18 @@ final class Renderer3D {
                 culled += count - 2;
                 continue;
             }
+            if (mesh.textured != null && mesh.textured[i] && mesh.texture != null) {
+                int shown = gather(corners, at, count, mesh.uvs);
+                if (shown >= 3) {
+                    texturing = mesh;
+                    texShade = Math.round(lit(nx, ny, nz) * TEXTURE_SHADE_STEPS) / TEXTURE_SHADE_STEPS;
+                    lastTexel = 0;
+                    lastTexelInk = 0;
+                    fillPolygon(shown, 0);
+                    texturing = null;
+                }
+                continue;
+            }
             int shown = gather(corners, at, count);
             if (shown >= 3) {
                 fillPolygon(shown, shade(mesh.colors[i], nx, ny, nz));
@@ -300,6 +401,11 @@ final class Renderer3D {
 
     /** Copies a polygon's corners to the raster's arrays, cut by the near plane. Returns how many corners remain. */
     private int gather(int[] corners, int at, int count) {
+        return gather(corners, at, count, null);
+    }
+
+    /** As above, and with {@code uvs} the corners' texture places go to outU and outV. */
+    private int gather(int[] corners, int at, int count, float[] uvs) {
         boolean behind = false;
         if (perspective) {
             for (int c = 0; c < count; c++) {
@@ -312,6 +418,10 @@ final class Renderer3D {
                 outX[c] = screenX[index];
                 outY[c] = screenY[index];
                 outD[c] = screenD[index];
+                if (uvs != null) {
+                    outU[c] = uvs[index * 2];
+                    outV[c] = uvs[index * 2 + 1];
+                }
             }
             return count;
         }
@@ -325,6 +435,10 @@ final class Renderer3D {
                 polyX[out] = viewX[p];
                 polyY[out] = viewY[p];
                 polyZ[out] = zp;
+                if (uvs != null) {
+                    polyU[out] = uvs[p * 2];
+                    polyV[out] = uvs[p * 2 + 1];
+                }
                 out++;
             }
             if ((zp > near) != (zq > near)) {
@@ -332,6 +446,10 @@ final class Renderer3D {
                 polyX[out] = viewX[p] + (viewX[q] - viewX[p]) * t;
                 polyY[out] = viewY[p] + (viewY[q] - viewY[p]) * t;
                 polyZ[out] = near;
+                if (uvs != null) {
+                    polyU[out] = uvs[p * 2] + (uvs[q * 2] - uvs[p * 2]) * t;
+                    polyV[out] = uvs[p * 2 + 1] + (uvs[q * 2 + 1] - uvs[p * 2 + 1]) * t;
+                }
                 out++;
             }
         }
@@ -340,14 +458,36 @@ final class Renderer3D {
             outX[c] = cx + polyX[c] * over;
             outY[c] = cy - polyY[c] * over;
             outD[c] = distance / polyZ[c];
+            if (uvs != null) {
+                outU[c] = polyU[c];
+                outV[c] = polyV[c];
+            }
         }
         return out;
     }
 
+    /** How lit a face is, from the shadow colour (0) to its own (1). */
+    private float lit(float nx, float ny, float nz) {
+        float s;
+        if (night < 0F) {
+            float half = 0.5F + 0.5F * (nx * light.x + ny * light.y + nz * light.z);
+            s = ambient + (1F - ambient) * half;
+        } else {
+            s = night + (1F - night) * Math.max(0F, nx * light.x + ny * light.y + nz * light.z);
+        }
+        for (int i = 0; i < extraLightCount; i++) {
+            int at = i * 4;
+            float more = nx * extraLights[at] + ny * extraLights[at + 1] + nz * extraLights[at + 2];
+            if (more > 0F) {
+                s += extraLights[at + 3] * more;
+            }
+        }
+        return extraLightCount > 0 ? Math.min(1F, s) : s;
+    }
+
     private int shade(int base, float nx, float ny, float nz) {
-        int solid = Mesh3D.isTone(base) ? tones[base] : base;
-        float half = 0.5F + 0.5F * (nx * light.x + ny * light.y + nz * light.z);
-        float s = ambient + (1F - ambient) * half;
+        int solid = solid(base);
+        float s = lit(nx, ny, nz);
         float t = 1F - s;
         int r = (int) (((solid >> 16) & 0xFF) * s + shadowR * t);
         int g = (int) (((solid >> 8) & 0xFF) * s + shadowG * t);
@@ -383,6 +523,27 @@ final class Renderer3D {
         double slopeX = (da * by - db * ay) / area2;
         double slopeY = (db * ax - da * bx) / area2;
         double base = d0 - slopeX * x0 - slopeY * y0;
+        // In perspective, depth here is 1/z, and u/z, v/z are what is linear on screen, so those are fitted.
+        double uSlopeX = 0D;
+        double uSlopeY = 0D;
+        double uBase = 0D;
+        double vSlopeX = 0D;
+        double vSlopeY = 0D;
+        double vBase = 0D;
+        if (texturing != null) {
+            double u0 = perspective ? outU[0] * d0 : outU[0];
+            double ua = (perspective ? outU[second] * outD[second] : outU[second]) - u0;
+            double ub = (perspective ? outU[third] * outD[third] : outU[third]) - u0;
+            uSlopeX = (ua * by - ub * ay) / area2;
+            uSlopeY = (ub * ax - ua * bx) / area2;
+            uBase = u0 - uSlopeX * x0 - uSlopeY * y0;
+            double v0 = perspective ? outV[0] * d0 : outV[0];
+            double va = (perspective ? outV[second] * outD[second] : outV[second]) - v0;
+            double vb = (perspective ? outV[third] * outD[third] : outV[third]) - v0;
+            vSlopeX = (va * by - vb * ay) / area2;
+            vSlopeY = (vb * ax - va * bx) / area2;
+            vBase = v0 - vSlopeX * x0 - vSlopeY * y0;
+        }
 
         double minY = y0;
         double maxY = y0;
@@ -431,12 +592,50 @@ final class Renderer3D {
                 double value = rowDepth + slopeX * (col + 0.5D);
                 value = value < minD ? minD : value > maxD ? maxD : value;
                 if (value > depth[cell] + DEPTH_EPS) {
+                    int paint = ink;
+                    if (texturing != null) {
+                        double px = col + 0.5D;
+                        double u = uBase + uSlopeY * ry + uSlopeX * px;
+                        double v = vBase + vSlopeY * ry + vSlopeX * px;
+                        if (perspective) {
+                            u /= value;
+                            v /= value;
+                        }
+                        paint = texel(u, v);
+                        if (paint == 0) {
+                            continue;
+                        }
+                    }
                     depth[cell] = (float) value;
-                    color[cell] = ink;
+                    color[cell] = paint;
                     cellsWritten++;
                 }
             }
         }
+    }
+
+    /** The shaded texture pixel at u and v of the face being filled; 0 for a hole. */
+    private int texel(double u, double v) {
+        Mesh3D m = texturing;
+        int tx = (int) (u * m.textureW);
+        int ty = (int) (v * m.textureH);
+        tx = tx < 0 ? 0 : tx >= m.textureW ? m.textureW - 1 : tx;
+        ty = ty < 0 ? 0 : ty >= m.textureH ? m.textureH - 1 : ty;
+        int argb = m.texture[ty * m.textureW + tx];
+        if (argb >>> 24 < 128) {
+            return 0;
+        }
+        if (argb == lastTexel && lastTexelInk != 0) {
+            return lastTexelInk;
+        }
+        float s = texShade;
+        float t = 1F - s;
+        int r = (int) (((argb >> 16) & 0xFF) * s + shadowR * t);
+        int g = (int) (((argb >> 8) & 0xFF) * s + shadowG * t);
+        int b = (int) ((argb & 0xFF) * s + shadowB * t);
+        lastTexel = argb;
+        lastTexelInk = 0xFF000000 | r << 16 | g << 8 | b;
+        return lastTexelInk;
     }
 
     private void drawLines(Mesh3D mesh) {
@@ -444,7 +643,7 @@ final class Renderer3D {
             int a = mesh.lineEnds[i * 2];
             int b = mesh.lineEnds[i * 2 + 1];
             int base = mesh.lineColors[i];
-            int ink = (Mesh3D.isTone(base) ? tones[base] : base) | 0xFF000000;
+            int ink = solid(base) | 0xFF000000;
             if (perspective) {
                 float za = viewZ[a];
                 float zb = viewZ[b];
@@ -655,6 +854,17 @@ final class Renderer3D {
         }
         prevRow = prev;
         curRow = cur;
+        lastNanos = System.nanoTime() - startedAt;
+        rasterCount++;
+    }
+
+    /**
+     * Ends a picture made for a texture instead of rectangles: copies the grid, 0 where nothing was drawn, into
+     * {@code into}, row by row. One sample per cell only; {@link #emit} then draws nothing.
+     */
+    public void endInto(int[] into) {
+        System.arraycopy(color, 0, into, 0, cellsW * cellsH);
+        runCount = 0;
         lastNanos = System.nanoTime() - startedAt;
         rasterCount++;
     }

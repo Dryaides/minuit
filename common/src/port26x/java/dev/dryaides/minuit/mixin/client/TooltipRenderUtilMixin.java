@@ -28,6 +28,7 @@ public abstract class TooltipRenderUtilMixin {
         Theme panel = TipStyles.theme(style);
         ItemTipLook look = panel != null ? ItemTipLook.begin(panel)
                 : ItemTipLook.begin(style == null && MinuitClient.themedItemTips());
+        ItemTipLook.box(x, y, w, h);
         if (look != null) {
             look.frame(new GuiDraw(g), x, y, w, h);
             ci.cancel();

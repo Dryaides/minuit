@@ -178,7 +178,18 @@ public class SidebarComponent extends BaseComponent {
     /** Rows here are taller than a menu's: this is the screen's main way around, pressed often. */
     private static final int ROW = 14;
     /** Art taller than an item is shrunk to 16 (by n/gs, crisp). */
-    private static final int ART_MAX = 16;
+    private int iconSize = 16;
+
+    /**
+     * The icon column's cap in GUI px (default 16): rows grow to fit art up to this size plus a pixel above and
+     * below, taller art shrinks to it on whole screen pixels. Set 9 for the old compact rows, 24 or 32 for large art.
+     */
+    @Incubating
+    public SidebarComponent iconSize(int size) {
+        this.iconSize = Math.max(1, size);
+        layout();
+        return this;
+    }
     /** The narrowest rail that holds a 16 px item with a pixel or two on each side. */
     private static final int ITEM_RAIL = 20;
     private static final int TITLE_H = 13;
@@ -195,7 +206,7 @@ public class SidebarComponent extends BaseComponent {
     private static final int OFF_BADGE_ALPHA = 0x20;
 
     private final PanelComponent host;
-    private final int fullW;
+    private int fullW;
     private final Glide fold = new Glide(Slide.LEFT, FOLD_MS);
     private final RowLook.HoverFade hover = new RowLook.HoverFade();
     private final List<Group> groups = new ArrayList<>();
@@ -495,6 +506,45 @@ public class SidebarComponent extends BaseComponent {
         return collapsed && !moving();
     }
 
+    /** The open width at which no group title and no top-level label is cut, its badge and the scroll bar counted. */
+    int wholeWidth() {
+        layout();
+        boolean icons = false;
+        for (Group group : groups) {
+            for (Item item : group.items) {
+                icons |= item != null && (item.icon != null || item.iconArt != null);
+            }
+        }
+        int left = icons ? railSpan() : INSET + 2;
+        int need = 0;
+        for (Group group : groups) {
+            if (group.items.isEmpty()) {
+                continue;
+            }
+            if (group.title != null && !group.title.isEmpty()) {
+                need = Math.max(need, TextMeasure.width(group.title) + 2 * INSET + 4);
+            }
+            for (Item item : group.items) {
+                if (item == null) {
+                    continue;
+                }
+                int wide = left + TextMeasure.width(item.label) + RIGHT + INSET;
+                if (!item.badge.isEmpty()) {
+                    wide += NavLook.badgeWidth(item.badge) + GAP;
+                }
+                need = Math.max(need, wide);
+            }
+        }
+        return need + (overflows() ? BAR + 1 : 0);
+    }
+
+    /** Sets the open width the rail unfolds to, and takes it at once when open. */
+    void openWidth(int width) {
+        fullW = width;
+        applyWidth();
+        stale = true;
+    }
+
     private void applyWidth() {
         float shown;
         if (moving()) {
@@ -515,7 +565,7 @@ public class SidebarComponent extends BaseComponent {
         laidRail = railNow;
         rows.clear();
         anyIcon = false;
-        itemRowH = Math.max(ROW, Math.min(ART_MAX, artHeight()) + 2);
+        itemRowH = Math.max(ROW, Math.min(this.iconSize, artHeight()) + 2);
         boolean first = true;
         for (Group group : groups) {
             if (group.items.isEmpty()) {
@@ -855,7 +905,7 @@ public class SidebarComponent extends BaseComponent {
      * (crisp n/gs shrink), veiled when off: an item ignores the grey ink. Decorative: no item tooltip. Returns its width.
      */
     private int drawArt(Draw d, Palette p, Item item, IconArt art, int center, int left, int ry, int rh, int ink) {
-        int room = Math.min(ART_MAX, rh - 2);
+        int room = Math.min(this.iconSize, rh - 2);
         int width = ItemArt.rowWidth(art, room);
         int ax = center >= 0 ? center - width / 2 : left;
         ItemArt.inRow(d, p, art, ax, ry, rh, room, ink, active && item.enabled);

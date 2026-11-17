@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
+import com.mojang.math.Vector3f;
 import com.mojang.math.Vector4f;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
@@ -223,6 +224,22 @@ public final class GuiDraw extends Draw {
     @Override
     protected void rect(int x0, int y0, int x1, int y1, int argb) {
         GuiComponent.fill(this.pose, x0, y0, x1, y1, argb);
+    }
+
+    @Override
+    protected void shaded(int x0, int y0, int x1, int y1, int topLeft, int topRight, int bottomLeft,
+                          int bottomRight) {
+        if (topLeft != bottomLeft || topRight != bottomRight) {
+            // a two-triangle quad is not bilinear across four corners: keep core's column bands
+            super.shaded(x0, y0, x1, y1, topLeft, topRight, bottomLeft, bottomRight);
+            return;
+        }
+        // fillGradient only blends top to bottom; a quarter turn lays its top along the left edge
+        this.pose.pushPose();
+        this.pose.translate(x0, y1, 0F);
+        this.pose.mulPose(Vector3f.ZP.rotation((float) (-Math.PI / 2)));
+        Gradients.INSTANCE.fill(this.pose, 0, 0, y1 - y0, x1 - x0, topLeft, topRight);
+        this.pose.popPose();
     }
 
     /** One vertex-coloured quad instead of the base's fill per pixel row. */

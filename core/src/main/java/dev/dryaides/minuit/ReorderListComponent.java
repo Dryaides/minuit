@@ -190,6 +190,30 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
         setItems(items);
     }
 
+    /** Sets {@link #fit}. */
+    @Incubating
+    public ReorderListComponent<T> fit(boolean fit) {
+        this.fit = fit;
+        return this;
+    }
+
+    @Incubating
+    public boolean fit() {
+        return this.fit;
+    }
+
+    /** Sets {@link #max}. */
+    @Incubating
+    public ReorderListComponent<T> max(int max) {
+        this.max = max;
+        return this;
+    }
+
+    @Incubating
+    public int max() {
+        return this.max;
+    }
+
     /** A theme icon before the label; null for an item shows none. */
     public ReorderListComponent<T> icon(Function<T, Icon> icon) {
         this.icon = icon;
@@ -517,6 +541,12 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
     private int viewY() { return y + 1; }
     private int viewH() { return Math.max(0, h - 2); }
     /** Sizes the box by the scroll rule ({@link ScrollComponent#fitted}), never under one row plus the well's edges. */
+    @Override
+    void heightGiven(int h) {
+        max = h;
+        fitHeight();
+    }
+
     private void fitHeight() { h = ScrollComponent.fitted(Math.max(rowHeight, contentH()) + 2, max, fit); }
     private int contentH() { return (int) Math.min(Integer.MAX_VALUE, (long) rows.size() * rowHeight); }
     private boolean overflows() { return contentH() > viewH(); }

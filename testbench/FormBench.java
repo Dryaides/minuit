@@ -46,7 +46,7 @@ public class FormBench {
         File out = new File(args.length > 0 ? args[0] : "out");
         BenchMock.McFont font = new BenchMock.McFont();
         HostState.clock(() -> now);
-        for (String family : List.of("slate", "leather")) {
+        for (String family : List.of("slate", "bubbly")) {
             for (ThemeChoice.Variant v : List.of(ThemeChoice.Variant.LIGHT, ThemeChoice.Variant.DARK)) {
                 Theme theme = Themes.resolve(Themes.SLATE, new ThemeChoice(family, "default", v));
                 String tag = family + "-" + v.id();

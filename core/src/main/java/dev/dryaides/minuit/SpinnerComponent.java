@@ -20,6 +20,18 @@ public class SpinnerComponent extends BaseComponent {
         super(box);
     }
 
+    /** Sets {@link #color}; 0 keeps the theme's accent. */
+    @Incubating
+    public SpinnerComponent color(int color) {
+        this.color = color;
+        return this;
+    }
+
+    @Incubating
+    public int color() {
+        return this.color;
+    }
+
     /** The lit dot at {@code ms}: 0 at the top, then clockwise, back to 0 after {@code DOTS} steps. */
     public static int head(long ms) {
         return (int) (Math.floorMod(ms, DOTS * STEP_MS) / STEP_MS);

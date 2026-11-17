@@ -33,9 +33,64 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     private IntConsumer onPress;
     private Predicate<ItemView> onDrop;
     private boolean large;
+    private Rarity rarity;
+    private int rarityArgb;
 
     public SlotComponent(Box box) {
         super(box.x(), box.y(), SlotLayout.PITCH, SlotLayout.PITCH);
+    }
+
+    @Incubating
+    public ItemView item() {
+        return this.item;
+    }
+
+    /** Sets {@link #count}. */
+    @Incubating
+    public SlotComponent count(long count) {
+        this.count = count;
+        return this;
+    }
+
+    @Incubating
+    public long count() {
+        return this.count;
+    }
+
+    /** Sets {@link #marked}. */
+    @Incubating
+    public SlotComponent marked(boolean marked) {
+        this.marked = marked;
+        return this;
+    }
+
+    @Incubating
+    public boolean marked() {
+        return this.marked;
+    }
+
+    /** Sets {@link #dragged}. */
+    @Incubating
+    public SlotComponent dragged(boolean dragged) {
+        this.dragged = dragged;
+        return this;
+    }
+
+    @Incubating
+    public boolean dragged() {
+        return this.dragged;
+    }
+
+    /** Sets {@link #empty}. */
+    @Incubating
+    public SlotComponent empty(IconArt empty) {
+        this.empty = empty;
+        return this;
+    }
+
+    @Incubating
+    public IconArt empty() {
+        return this.empty;
     }
 
     /** Shows {@code shown}, its count from the view; null empties the slot. */
@@ -60,6 +115,28 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
         this.w = LARGE;
         this.h = LARGE;
         return this;
+    }
+
+    /**
+     * Frames the slot in {@code rarity}'s tint with its corner pips, in the theme's colour for it; null or
+     * {@link Rarity#COMMON} draws the plain slot.
+     */
+    @Incubating
+    public SlotComponent rarity(Rarity rarity) {
+        return rarity(rarity, 0);
+    }
+
+    /** As {@link #rarity(Rarity)} in {@code argb}; 0 takes the theme's colour. */
+    @Incubating
+    public SlotComponent rarity(Rarity rarity, int argb) {
+        this.rarity = rarity;
+        this.rarityArgb = argb;
+        return this;
+    }
+
+    @Incubating
+    public Rarity rarity() {
+        return this.rarity;
     }
 
     /** Whether {@link #large()} was called. */
@@ -103,11 +180,13 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         if (!this.large) {
-            cell(d, theme, this.x, this.y, this.item, this.count, this.empty, hovered || this.dragged, this.marked);
+            cell(d, theme, this.x, this.y, this.item, this.count, this.empty, hovered || this.dragged, this.marked,
+                    this.rarity, this.rarityArgb, this.active);
             return;
         }
         boolean lit = hovered || this.dragged;
         theme.frame().well(d, theme.palette(), this.x, this.y, LARGE, LARGE, false);
+        rarityFrame(d, theme, this.x, this.y, LARGE, LARGE, this.rarity, this.rarityArgb, this.active);
         if (this.marked) {
             Shapes.ring(d, this.x, this.y, LARGE, LARGE, 0, theme.palette().accent());
         }
@@ -121,6 +200,37 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
                      boolean lit, boolean marked) {
         theme.frame().slot(d, theme.palette(), x, y, lit, marked);
         items(d, theme, x, y, 1, item, count, empty, lit);
+    }
+
+    /** {@link #cell} framed in {@code rarity}; null or common draws the plain cell. */
+    static void cell(Draw d, Theme theme, int x, int y, ItemView item, long count, IconArt empty,
+                     boolean lit, boolean marked, Rarity rarity, int rarityArgb, boolean active) {
+        if (rarity == null || rarity.color(theme.palette(), rarityArgb) == 0) {
+            cell(d, theme, x, y, item, count, empty, lit, marked);
+            return;
+        }
+        theme.frame().slot(d, theme.palette(), x, y, lit, false);
+        rarityFrame(d, theme, x, y, SlotLayout.PITCH, SlotLayout.PITCH, rarity, rarityArgb, active);
+        if (marked) {
+            Shapes.ring(d, x, y, 18, 18, 0, theme.palette().accent());
+        }
+        items(d, theme, x, y, 1, item, count, empty, lit);
+    }
+
+    /** The theme's rarity frame over a well {@code w} by {@code h}, at half strength on an inactive slot. */
+    static void rarityFrame(Draw d, Theme theme, int x, int y, int w, int h, Rarity rarity, int rarityArgb,
+                            boolean active) {
+        if (rarity == null) {
+            return;
+        }
+        int color = rarity.color(theme.palette(), rarityArgb);
+        if (color == 0) {
+            return;
+        }
+        if (!active) {
+            color = Shapes.alpha(color, (color >>> 24) / 2);
+        }
+        theme.frame().rarity(d, theme.palette(), x, y, w, h, rarity.pips(), color);
     }
 
     /** An empty slot's outline, centred on the 16 px item area at {@code ix, iy}: a part's own or a menu slot's. */
@@ -199,6 +309,10 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
         if (!isOver(mx, my)) {
             return null;
         }
+        // a card set with tooltip(Tip) replaces the item's own lines; its item parts bring them back where it wants
+        if (this.tipCard != null) {
+            return super.tooltipAt(mx, my);
+        }
         List<String> name = nameTip(this.item);
         return name != null ? name : super.tooltipAt(mx, my);
     }
@@ -239,5 +353,11 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     @Override
     protected int focusCorner() {
         return 0;
+    }
+
+    /** The marked slot is the chosen one; a slot keeps no held press, so {@link On#PRESS} never holds. */
+    @Override
+    protected boolean effectSelected() {
+        return this.marked;
     }
 }

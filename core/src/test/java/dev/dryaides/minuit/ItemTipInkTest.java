@@ -13,7 +13,7 @@ class ItemTipInkTest {
 
     @Test
     void lightThemeTooltipIsDarkAndKeepsVanillaColours() {
-        ItemTipLook look = new ItemTipLook(Themes.LEATHER);
+        ItemTipLook look = new ItemTipLook(new Theme("light", dev.dryaides.minuit.internal.ThemeFiles.builtIn("cream", ThemeChoice.Variant.LIGHT), FrameStyles.BUBBLY));
         assertTrue(SeriesColors.oklab(look.face())[0] < 0.4D, "a light theme's tooltip face is dark");
         assertEquals(0xFF55FFFF, look.inkOf(0x55FFFF), "enchanted name aqua");
         assertEquals(0xFF55FF55, look.inkOf(0x55FF55), "attribute green");

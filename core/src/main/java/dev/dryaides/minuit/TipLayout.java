@@ -1,5 +1,6 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.Redraw;
 import dev.dryaides.minuit.internal.ThemeGeneration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,10 +15,16 @@ import java.util.List;
 public final class TipLayout {
 
     static final int PITCH = 10;
+    /** How far a card's decor, mark and shine sit inside its frame when the padding allows: as at padding 5. */
+    private static final int DECOR_INSET = 1;
     static final int ICON_ADVANCE = 20;
     static final int HALF_ADVANCE = 10;
     static final int HEAD_WITH_ICON = 18;
     static final int HEAD_TEXT = 9;
+    /** A header whose picture sits in a framed square: the square's side and the head's least height. */
+    static final int HEAD_FRAMED = 22;
+    /** The picture's inset in its framed square: 16 px art in the middle of 22. */
+    static final int FRAMED_INSET = 3;
     static final int ROW_GAP = 6;
     static final int BADGE_PAD = 3;
     static final int INLINE_ICON = 8;
@@ -31,6 +38,7 @@ public final class TipLayout {
     static final int PART = 4;
     static final int HINT = 5;
     static final int RULE = 6;
+    static final int ICON_FRAME = 7;
     /** A fading rule's ends reach full ink over this many pixels. */
     private static final int FADE = 20;
     private static final float DIM_ALPHA = 0.55F;
@@ -44,6 +52,13 @@ public final class TipLayout {
     private final ItemTipLook look;
     /** Where the header band ends below the content's top; 0 without one. */
     private final int band;
+    /** When the shine started, on the clock; {@link #UNSHOWN} before the first draw. */
+    private long shineFrom = UNSHOWN;
+    private static final long UNSHOWN = Long.MIN_VALUE;
+    /** Longer than this between two draws in the game's box, the tooltip was gone: its shine plays again. */
+    private static final long SHOWN_GAP = 250L;
+    /** When {@link #drawInGameBox} last drew in the game's box, on the clock. */
+    private long boxDrawn;
     /** The size inside the frame's padding. */
     final int w;
     final int h;
@@ -90,6 +105,11 @@ public final class TipLayout {
                 && this.tip.equals(tip);
     }
 
+    /** As {@link #matches(Tip, Theme, int)} for {@code tip}'s long form when {@code held}. */
+    boolean matches(Tip tip, Theme theme, int scale, boolean held) {
+        return matches(tip.form(held), theme, scale);
+    }
+
     boolean isEmpty() {
         return this.kind.length == 0;
     }
@@ -108,23 +128,125 @@ public final class TipLayout {
 
     /** Frame and contents with the frame's outer corner at ({@code x}, {@code y}). */
     void draw(Draw d, int x, int y) {
-        int pad = ItemTipLook.PAD;
-        d.nextLayer();
-        this.look.frame(d, x + pad, y + pad, this.w, this.h);
-        this.look.decor(d, this.tip, x + pad, y + pad, this.w, this.h, this.band);
-        drawParts(d, x + pad, y + pad);
+        draw(d, x, y, 0);
     }
 
-    /** The parts alone, top left at ({@code ox}, {@code oy}), in the inks of this layout's theme; no frame. */
+    /** As {@link #draw(Draw, int, int)} with the frame {@code extra} px further from the parts on every side. */
+    void draw(Draw d, int x, int y, int extra) {
+        int pad = ItemTipLook.PAD;
+        int in = Math.min(extra, DECOR_INSET);
+        int out = extra - in;
+        int dx = x + in;
+        int dy = y + in;
+        int fw = this.w + 2 * out;
+        int fh = this.h + 2 * out;
+        d.nextLayer();
+        this.look.frame(d, x + pad, y + pad, this.w + 2 * extra, this.h + 2 * extra);
+        this.look.decor(d, this.tip, dx + pad, dy + pad, fw, fh, this.band > 0 ? this.band + out : 0);
+        if (this.tip.shine() && TipShine.allowed()) {
+            long now = Redraw.quietClock();
+            if (this.shineFrom == UNSHOWN) {
+                this.shineFrom = now;
+            }
+            Theme t = this.look.theme();
+            int inset = t == null ? 1 : Math.max(1, t.frame().corner());
+            TipShine.draw(d, dx, dy, fw + 2 * pad, fh + 2 * pad, inset, now - this.shineFrom);
+        }
+        drawParts(d, x + pad + extra, y + pad + extra, false);
+        this.look.cornerMark(d, this.tip, dx + pad, dy + pad, fw, fh);
+    }
+
+    /**
+     * The parts at ({@code ox}, {@code oy}) inside one of the game's tooltip boxes, as {@link #drawParts(Draw, int,
+     * int)}, with {@code dress}'s frame dressing round the box {@link ItemTipLook#box} recorded: decor, shine and
+     * corner mark as {@link #draw} puts them round a minuit card. The header band and bar reach from the box's top
+     * when these parts open the box, else from just above them. Null {@code dress}, or no box round the parts: the
+     * parts alone.
+     */
+    @Internal
+    public void drawInGameBox(Draw d, Tip dress, int ox, int oy) {
+        int[] box = dress == null ? null : ItemTipLook.boxAround(ox, oy);
+        if (box == null) {
+            drawParts(d, ox, oy);
+            return;
+        }
+        int bx = box[0];
+        int by = box[1];
+        int bw = box[2];
+        int bh = box[3];
+        int top = oy - by;
+        int bandTop = top <= 0 ? 2 - ItemTipLook.PAD : top - 1;
+        this.look.decor(d, dress, bx, by, bw, bh, bandTop, this.band > 0 ? top + this.band : 0);
+        if (dress.shine() && TipShine.allowed()) {
+            long now = Redraw.quietClock();
+            // the game's box has no show event: a gap in the draws means the tooltip shows anew
+            if (this.shineFrom == UNSHOWN || now - this.boxDrawn > SHOWN_GAP) {
+                this.shineFrom = now;
+            }
+            this.boxDrawn = now;
+            Theme t = this.look.theme();
+            int inset = t == null ? 1 : Math.max(1, t.frame().corner());
+            int pad = ItemTipLook.PAD;
+            TipShine.draw(d, bx - pad, by - pad, bw + 2 * pad, bh + 2 * pad, inset, now - this.shineFrom);
+        }
+        drawParts(d, ox, oy);
+        this.look.cornerMark(d, dress, bx, by, bw, bh);
+    }
+
+    /** True when {@code tip} dresses its frame: decor, shine or a corner mark. */
+    @Internal
+    public static boolean dresses(Tip tip) {
+        return tip != null && (!tip.decor().isEmpty() || tip.shine() || tip.cornerLetter() != null
+                || tip.cornerIcon() != null);
+    }
+
+    /** How far the corner mark reaches past the frame's right and bottom outer edges; 0 without one. */
+    int markReach() {
+        return this.look.markReach(this.tip);
+    }
+
+    /**
+     * Carries the shine's start over from {@code old}, a layout of the caller's same tip rebuilt for another form
+     * (Shift), theme or item lines; a caller whose tip changed calls {@link #replayShine} on {@code old} first.
+     */
+    void keepShine(TipLayout old) {
+        if (old != null && old != this) {
+            this.shineFrom = old.shineFrom;
+        }
+    }
+
+    /** The shine plays again from the next draw: the tip has just shown again. */
+    void replayShine() {
+        this.shineFrom = UNSHOWN;
+    }
+
+    /**
+     * The parts alone, top left at ({@code ox}, {@code oy}), in the inks of this layout's theme; no frame. This is
+     * what the game's tooltip pipeline draws: in the game's own box (no theme) the text takes the game's drop shadow,
+     * as the game's lines around it do.
+     */
     @Internal
     public void drawParts(Draw d, int ox, int oy) {
+        drawParts(d, ox, oy, this.theme == null);
+    }
+
+    private void drawParts(Draw d, int ox, int oy, boolean shadow) {
         for (int i = 0; i < this.kind.length; i++) {
             int px = ox + this.xs[i];
             int py = oy + this.ys[i];
             switch (this.kind[i]) {
-                case TEXT -> d.styled((String) this.objs[i], px, py, this.colors[i], this.bs[i]);
+                case TEXT -> {
+                    if (shadow) {
+                        d.styled((String) this.objs[i], px + 1, py + 1, shadowOf(this.colors[i]), this.bs[i]);
+                    }
+                    d.styled((String) this.objs[i], px, py, this.colors[i], this.bs[i]);
+                }
                 case ICON -> d.icon((IconArt) this.objs[i], px, py, this.colors[i]);
                 case HALF_ICON -> {
+                    if (this.objs[i] instanceof PlacedIcon placed) {
+                        placed.draw(d, px, py, this.colors[i], this.bs[i] == 1 ? DIM_ALPHA : 1F);
+                        continue;
+                    }
                     d.push(px, py, 0.5F);
                     ((IconArt) this.objs[i]).draw(d, 0, 0, this.colors[i], this.bs[i] == 1 ? DIM_ALPHA : 1F);
                     d.pop();
@@ -133,9 +255,25 @@ public final class TipLayout {
                         this.colors[i]);
                 case FILL -> d.fill(px, py, ox + this.as[i], oy + this.bs[i], this.colors[i]);
                 case RULE -> rule(d, px, py, ox + this.as[i], this.bs[i], this.colors[i], (Integer) this.objs[i]);
+                case ICON_FRAME -> this.look.iconFrame(d, px, py, this.as[i], this.colors[i]);
                 default -> ((TipPart) this.objs[i]).draw(d, px, py, this.w, this.look);
             }
         }
+    }
+
+    /** The game's text shadow under {@code color}: the ink at a quarter brightness, as {@link Draw#shadowText}. */
+    private static int shadowOf(int color) {
+        int ink = (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
+        return (ink & 0xFF000000) | (ink & 0xFCFCFC) >> 2;
+    }
+
+    /**
+     * Lays out {@code tip}'s long form when {@code held}, else its short form, in {@code theme}'s inks or the game
+     * box's for null.
+     */
+    @Internal
+    public static TipLayout of(Draw d, Tip tip, Theme theme, boolean held) {
+        return of(d, tip.form(held), theme);
     }
 
     /** Lays out {@code tip} in {@code theme}'s inks, or the game box's for null. */
@@ -147,7 +285,9 @@ public final class TipLayout {
         int cw = 0;
         int y = 0;
         int bottom = 0;
-        boolean header = tip.icon() != null || tip.title() != null || tip.badge() != null;
+        boolean header = tip.icon() != null || tip.title() != null || tip.badge() != null || tip.subtitle() != null;
+        boolean framed = tip.iconFramed() && tip.icon() != null;
+        boolean bar = header && tip.decor().contains(Tip.Decor.BAR);
         int headH = 0;
         int tx = 0;
         int titleW = 0;
@@ -155,28 +295,47 @@ public final class TipLayout {
         int headNatural = 0;
         List<String> titleRows = List.of();
         int titleY = 0;
+        String subtitle = null;
+        int subY = 0;
+        Atom titleChip = null;
+        int chipW = 0;
         if (header) {
-            headH = tip.icon() != null ? HEAD_WITH_ICON : HEAD_TEXT;
+            if (tip.titleChip() != null && tip.title() != null) {
+                titleChip = chip(d, look, tip.titleChip());
+                chipW = titleChip.w() + 4;
+            }
+            headH = framed ? HEAD_FRAMED : tip.icon() != null || tip.subtitle() != null ? HEAD_WITH_ICON : HEAD_TEXT;
             if (tip.icon() != null) {
-                o.add(ICON, 0, 1, 0, 0, look.get(Palette.Role.TEXT), tip.icon(), false);
-                tx = ICON_ADVANCE;
+                tx = framed ? HEAD_FRAMED + 4 : ICON_ADVANCE;
             }
             titleW = tip.title() == null ? 0 : d.styledWidth(tip.title(), RichText.BOLD);
             badgeW = tip.badge() == null ? 0 : d.width(tip.badge()) + 2 * BADGE_PAD;
-            headNatural = tx + titleW + (badgeW > 0 ? badgeW + ROW_GAP : 0);
+            int subW = 0;
+            if (tip.subtitle() != null) {
+                subtitle = d.ellipsize(tip.subtitle(), Math.max(1, max - tx));
+                subW = d.width(subtitle);
+            }
+            headNatural = tx + Math.max(chipW + titleW + (badgeW > 0 ? badgeW + ROW_GAP : 0), subW);
             if (tip.title() != null) {
-                int room = max - tx - (badgeW > 0 ? badgeW + 4 : 0);
+                int room = max - tx - chipW - (badgeW > 0 ? badgeW + 4 : 0);
                 titleRows = titleRows(d, tip.title(), Math.max(1, room), tip.titleLines());
                 if (titleRows.size() > 1) {
                     titleW = 0;
                     for (String row : titleRows) {
                         titleW = Math.max(titleW, d.styledWidth(row, RichText.BOLD));
                     }
-                    headNatural = tx + titleW + (badgeW > 0 ? badgeW + ROW_GAP : 0);
+                    headNatural = tx + Math.max(chipW + titleW + (badgeW > 0 ? badgeW + ROW_GAP : 0), subW);
                     int textH = titleRows.size() * PITCH - 2;
                     headH = Math.max(headH, textH + 2);
                     titleY = (headH - textH) / 2;
                 }
+            }
+            if (subtitle != null) {
+                int rows = (tip.title() == null ? 0 : Math.max(1, titleRows.size())) + 1;
+                int textH = rows * PITCH - 2;
+                headH = Math.max(headH, textH);
+                titleY = (headH - textH) / 2;
+                subY = titleY + (rows - 1) * PITCH;
             }
             bottom = headH;
             y = headH + 2;
@@ -189,17 +348,26 @@ public final class TipLayout {
                     continue;
                 }
                 int base = first ? look.get(Palette.Role.TEXT) : look.get(Palette.Role.TEXT_SOFT);
-                for (RichText row : RichText.parse(t.text()).wrap(d, max)) {
-                    int start = o.size();
-                    int rw = o.runs(d, look, row, 0, y, base);
-                    o.centre(t.centred(), start, rw);
-                    cw = Math.max(cw, rw);
-                    bottom = y + 8;
-                    y += PITCH;
+                boolean centred = t.centred() || t.style().align() == TextStyle.Align.CENTER;
+                TextStyle style = centred ? t.style().withAlign(TextStyle.Align.LEFT) : t.style();
+                TextLayout laid = TextLayout.lay(d, RichText.parse(t.text()), max, PITCH, style);
+                if (style.align() != TextStyle.Align.LEFT) {
+                    laid = TextLayout.lay(d, RichText.parse(t.text()), laid.widest(), PITCH, style);
                 }
+                for (TextLayout.Line row : laid.lines()) {
+                    int start = o.size();
+                    int rw = 0;
+                    for (TextLayout.Placed p : row.runs()) {
+                        rw = p.x() + o.runs(d, look, RichText.ofRuns(List.of(p.run())), p.x(), y + row.y(), base);
+                    }
+                    o.centre(centred, start, rw);
+                    cw = Math.max(cw, rw);
+                    bottom = y + row.y() + 8;
+                }
+                y += laid.height() + PITCH - 8;
             } else if (part instanceof Tip.Line l) {
                 int base = look.get(Palette.Role.TEXT);
-                List<Atom> atoms = atoms(d, look, l.spans(), base);
+                List<Atom> atoms = atoms(d, look, theme, l.spans(), base);
                 int indent = indent(atoms, max);
                 List<List<Atom>> rows = wrap(d, atoms, max, indent);
                 for (int i = 0; i < rows.size(); i++) {
@@ -215,13 +383,13 @@ public final class TipLayout {
                 }
             } else if (part instanceof Tip.Row r) {
                 int base = look.get(Palette.Role.TEXT);
-                List<Atom> right = rightAtoms(d, look, r.right(), base, Math.max(16, max - 16 - ROW_GAP));
+                List<Atom> right = rightAtoms(d, look, theme, r.right(), base, Math.max(16, max - 16 - ROW_GAP));
                 int rightW = 0;
                 for (Atom a : right) {
                     rightW += a.w();
                 }
                 int room = Math.max(16, max - (rightW > 0 ? rightW + ROW_GAP : 0));
-                List<Atom> left = atoms(d, look, List.of(r.left()), base);
+                List<Atom> left = atoms(d, look, theme, List.of(r.left()), base);
                 int indent = indent(left, room);
                 List<List<Atom>> rows = wrap(d, left, room, indent);
                 for (int i = 0; i < rows.size(); i++) {
@@ -292,31 +460,65 @@ public final class TipLayout {
         }
         if (header) {
             cw = Math.max(cw, Math.min(headNatural, max));
-            int ty = (headH - 8) / 2;
+            int ty = subtitle != null ? titleY : (headH - 8) / 2;
+            int barFace = bar ? look.decorColor(tip) : 0;
+            if (bar && theme == null) {
+                // the game's box has no frame hook here: the bar is a fill inside its border, edge to edge
+                o.add(FILL, -2, -2, FULL, headH + 1, barFace, null, false);
+                o.add(FILL, 0, -2, -2, headH + 1, barFace, null, true);
+            }
+            if (tip.icon() != null) {
+                if (framed) {
+                    int sy = (headH - HEAD_FRAMED) / 2;
+                    int ring = look.decorColor(tip) != 0 ? look.decorColor(tip) : look.fill(Palette.Role.LINE);
+                    o.add(ICON_FRAME, 0, sy, HEAD_FRAMED, 0, ring, null, false);
+                    int ix = (HEAD_FRAMED - tip.icon().width()) / 2;
+                    int iy = (HEAD_FRAMED - tip.icon().height()) / 2;
+                    o.add(ICON, ix, sy + iy, 0, 0, look.get(Palette.Role.TEXT), tip.icon(), false);
+                } else {
+                    o.add(ICON, 0, 1, 0, 0, look.get(Palette.Role.TEXT), tip.icon(), false);
+                }
+            }
+            int ink = tip.titleInk() != null ? look.get(tip.titleInk())
+                : tip.titleRgb() >= 0 ? look.inkOf(tip.titleRgb()) : look.get(Palette.Role.ACCENT);
+            if (bar) {
+                ink = look.readOn(tip.titleInk() == null && tip.titleRgb() < 0 ? look.chipInk(barFace) : ink, barFace);
+            }
+            if (titleChip != null) {
+                o.atoms(List.of(titleChip), tx, titleRows.size() > 1 ? titleY : ty);
+            }
             if (titleRows.size() > 1) {
                 for (int i = 0; i < titleRows.size(); i++) {
-                    o.add(TEXT, tx, titleY + i * PITCH, 0, RichText.BOLD, look.get(Palette.Role.ACCENT),
-                        titleRows.get(i), false);
+                    o.add(TEXT, tx + chipW, titleY + i * PITCH, 0, RichText.BOLD, ink, titleRows.get(i), false);
                 }
             } else if (tip.title() != null) {
-                int room = cw - tx - (badgeW > 0 ? badgeW + 4 : 0);
+                int room = cw - tx - chipW - (badgeW > 0 ? badgeW + 4 : 0);
                 String title = titleW <= room ? tip.title() : fitBold(d, tip.title(), room);
-                o.add(TEXT, tx, ty, 0, RichText.BOLD, look.get(Palette.Role.ACCENT), title, false);
+                o.add(TEXT, tx + chipW, ty, 0, RichText.BOLD, ink, title, false);
+            }
+            if (subtitle != null) {
+                int soft = look.get(Palette.Role.TEXT_SOFT);
+                o.add(TEXT, tx, subY, 0, 0, bar ? look.readOn(soft, barFace) : soft, subtitle, false);
             }
             if (badgeW > 0) {
-                int pill = look.fill(Palette.Role.SECTION);
+                boolean filled = tip.badgeFill() != null || tip.badgeFillRgb() >= 0;
+                int pill = tip.badgeFill() != null ? look.chipFill(tip.badgeFill())
+                    : tip.badgeFillRgb() >= 0 ? tip.badgeFillRgb() | 0xFF000000 : look.fill(Palette.Role.SECTION);
                 o.add(FILL, badgeW, ty - 2, 0, ty + 9, pill, null, true);
-                Palette.Role role = tip.badgeInk() != null ? tip.badgeInk() : Palette.Role.TEXT_SOFT;
-                o.add(TEXT, badgeW - BADGE_PAD, ty, 0, 0, look.role(role, pill), tip.badge(), true);
+                int badgeInk = tip.badgeInk() != null ? look.role(tip.badgeInk(), pill)
+                    : filled ? look.chipInk(pill) : look.role(Palette.Role.TEXT_SOFT, pill);
+                o.add(TEXT, badgeW - BADGE_PAD, ty, 0, 0, badgeInk, tip.badge(), true);
             }
         }
         o.applyCentring(cw);
-        if (header && tip.decor().contains(Tip.Decor.BAND)) {
+        if (header && (tip.decor().contains(Tip.Decor.BAND) || bar)) {
             bandEnd = headH + 2;
         }
-        if (bandEnd > 0) {
+        if (bandEnd > 0 && !bar) {
             o.onBand(bandEnd, look, look.bandFace(look.decorColor(tip)));
         }
+        // the corner mark straddles the frame's bottom right corner: the last line keeps clear of its inner half
+        bottom += look.markRoom(tip);
         return new TipLayout(tip, theme, d.pixelScale(), look, cw, bottom, Math.max(0, bandEnd), o);
     }
 
@@ -379,11 +581,14 @@ public final class TipLayout {
     /** How far key caps in a text row reach above and below its 8 px of text. */
     private static final int CAPS_ABOVE = 3, CAPS_BELOW = 2;
 
-    private static List<Atom> atoms(Draw d, ItemTipLook look, List<Span> spans, int base) {
+    private static List<Atom> atoms(Draw d, ItemTipLook look, Theme theme, List<Span> spans, int base) {
         List<Atom> out = new ArrayList<>();
         for (Span s : spans) {
             if (s.isIcon()) {
-                out.add(icon(s, base));
+                out.add(icon(s, look, theme, base));
+                if (!s.text().isEmpty()) {
+                    out.add(new Atom(WORD, s.text(), s.style(), base, null, d.styledWidth(s.text(), s.style())));
+                }
             } else if (s.isChip()) {
                 out.add(chip(d, look, s));
             } else {
@@ -413,11 +618,13 @@ public final class TipLayout {
         return out;
     }
 
-    private static Atom icon(Span s, int base) {
+    private static Atom icon(Span s, ItemTipLook look, Theme theme, int base) {
         if (s.icon() instanceof InlineKeys k) {
             return new Atom(A_KEYS, "", 0, base, k.line, k.width() + 1);
         }
-        return new Atom(A_ICON, "", s.dimmed() ? 1 : 0, base, s.icon(), INLINE_ICON + 1);
+        IconArt art = s.icon() instanceof ThemedIcon t ? t.in(theme) : s.icon();
+        int ink = s.ownColour() ? look.inkOf(s.rgb()) : s.role() != null && !s.dimmed() ? look.get(s.role()) : base;
+        return new Atom(A_ICON, "", s.dimmed() ? 1 : 0, ink, art, INLINE_ICON + 1);
     }
 
     private static boolean hasCaps(List<Atom> row) {
@@ -430,7 +637,7 @@ public final class TipLayout {
     }
 
     private static Atom chip(Draw d, ItemTipLook look, Span s) {
-        int fill = look.chipFill(s.dimmed() ? null : s.chip());
+        int fill = s.ownColour() ? s.rgb() | 0xFF000000 : look.chipFill(s.dimmed() ? null : s.chip());
         int ink = s.dimmed() ? look.role(Palette.Role.TEXT_FAINT, fill) : look.chipInk(fill);
         return new Atom(A_CHIP, s.text(), s.style(), ink, fill, d.styledWidth(s.text(), s.style()) + 2 * CHIP_PAD - 1);
     }
@@ -519,13 +726,18 @@ public final class TipLayout {
     }
 
     /** A row's right side, one piece per span; text cut with dots so the whole fits {@code budget}. */
-    private static List<Atom> rightAtoms(Draw d, ItemTipLook look, List<Span> spans, int base, int budget) {
+    private static List<Atom> rightAtoms(Draw d, ItemTipLook look, Theme theme, List<Span> spans, int base, int budget) {
         List<Atom> out = new ArrayList<>(spans.size());
         int used = 0;
         for (Span s : spans) {
             Atom a;
             if (s.isIcon()) {
-                a = icon(s, base);
+                a = icon(s, look, theme, base);
+                if (!s.text().isEmpty()) {
+                    out.add(a);
+                    used += a.w();
+                    a = new Atom(WORD, s.text(), s.style(), base, null, d.styledWidth(s.text(), s.style()));
+                }
             } else if (s.isChip()) {
                 a = chip(d, look, s);
             } else {

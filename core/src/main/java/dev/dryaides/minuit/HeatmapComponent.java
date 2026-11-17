@@ -119,6 +119,8 @@ public class HeatmapComponent extends BaseComponent {
     private Palette rampFor;
     private boolean rampActive;
     private int[] ramp = new int[0];
+    /** The grid's boxes, x0, y0, x1, y1, argb each, kept between frames. */
+    private int[] cellRects = new int[0];
     private int noDataInk;
 
     private int cursorCol = -1;
@@ -646,6 +648,8 @@ public class HeatmapComponent extends BaseComponent {
         drawLabels(d, p);
         int endCol = firstCol + visCols;
         int endRow = firstRow + visRows;
+        int n = 0;
+        int[] r = cellRects;
         for (int row = firstRow; row < endRow; row++) {
             int top = gridY + (row - firstRow) * pitch;
             for (int col = firstCol; col < endCol; col++) {
@@ -655,13 +659,23 @@ public class HeatmapComponent extends BaseComponent {
                 }
                 int level = shade[index];
                 int left = gridX + (col - firstCol) * pitch;
+                if (r.length < (n + 4) * 5) {
+                    r = java.util.Arrays.copyOf(r, Math.max(r.length * 2, 5 * 64));
+                    cellRects = r;
+                }
                 if (level >= 0) {
-                    d.fill(left, top, left + cell, top + cell, ramp[level]);
+                    n = rect(r, n, left, top, left + cell, top + cell, ramp[level]);
                 } else if (cell >= 3) {
-                    // Hollow: no data must not pass for a low value.
-                    DataLook.outline(d, left, top, cell, cell, noDataInk);
+                    // Hollow: no data must not pass for a low value. Same four boxes as DataLook.outline.
+                    n = rect(r, n, left, top, left + cell, top + 1, noDataInk);
+                    n = rect(r, n, left, top + cell - 1, left + cell, top + cell, noDataInk);
+                    n = rect(r, n, left, top + 1, left + 1, top + cell - 1, noDataInk);
+                    n = rect(r, n, left + cell - 1, top + 1, left + cell, top + cell - 1, noDataInk);
                 }
             }
+        }
+        if (n > 0) {
+            d.fills(r, n);
         }
         int ink = active ? Ink.on(p, DataLook.back(p)) : p.disabledText();
         if (focused && active && cursorCol >= 0) {
@@ -673,6 +687,16 @@ public class HeatmapComponent extends BaseComponent {
         if (showFoot) {
             drawFooter(d, p);
         }
+    }
+
+    private static int rect(int[] r, int n, int x0, int y0, int x1, int y1, int argb) {
+        int at = n * 5;
+        r[at] = x0;
+        r[at + 1] = y0;
+        r[at + 2] = x1;
+        r[at + 3] = y1;
+        r[at + 4] = argb;
+        return n + 1;
     }
 
     /** An outline round a cell, in the gap between cells. */

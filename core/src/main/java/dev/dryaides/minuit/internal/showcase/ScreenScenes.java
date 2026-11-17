@@ -6,6 +6,7 @@ import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.FullScreen;
 import dev.dryaides.minuit.FullScreenPanel;
 import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.IconArt;
 import dev.dryaides.minuit.Palette;
 import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.Setting;
@@ -43,7 +44,8 @@ public final class ScreenScenes {
     public static final int TZ = 3;
 
     private static final String MOD = "minuit";
-    private static final List<String> TAG_IDS = List.of("demo/price", "demo/label", "demo/behind");
+    private static final List<String> TAG_IDS = List.of("demo/price", "demo/label", "demo/behind",
+            "demo/plate0", "demo/plate1", "demo/plate2");
     private static final System.Logger LOG = System.getLogger("minuit");
     private static SettingsModel model;
     private static boolean tagsPlaced;
@@ -190,7 +192,7 @@ public final class ScreenScenes {
     }
 
     static Stage tagsCard(String id, Theme t) {
-        Card c = new SiteScenes.Titled(t, 70, "Tags in the world", "Three tags south of spawn.",
+        Card c = new SiteScenes.Titled(t, 70, "Tags in the world", "Three tags and three plates south of spawn.",
                 "Close to see them.", "Any other scene clears them.");
         return new Stage(id, t, c.cw + 2 * SiteScenes.PAD, c.ch + 2 * SiteScenes.PAD, 0, 0, -100, -100, 6).panel(c);
     }
@@ -219,8 +221,30 @@ public final class ScreenScenes {
         WorldTags.add(new WorldTag(MOD, "demo/behind", WorldAnchor.point(TX + 2.5, TY + 0.5, TZ + 3.5), 84, 16,
                 (d, theme, box, aimed) -> plate(d, theme, box, "Seen through", aimed)))
                 .seeThrough(true);
+        // three plates flat on the north faces of the blocks east of the price tag, one per column
+        for (int i = 0; i < 3; i++) {
+            int column = i;
+            WorldTags.add(new WorldTag(MOD, "demo/plate" + i,
+                    WorldAnchor.face(TX + 2 + i, TY, TZ, WorldAnchor.Face.NORTH).lift(0.01), 16, 16,
+                    (d, theme, box, aimed) -> lock(d, theme, box, aimed)))
+                    .mode(WorldTag.Mode.SURFACE)
+                    .worldWidth(0.32)
+                    .hint("Unlock\n" + (12 + 4 * i) + " emeralds")
+                    .hideWhileSneaking(true)
+                    .onClick(click -> {
+                        log("plate clicked " + column + " " + (click.use() ? "use" : "attack"));
+                        return true;
+                    });
+        }
         tagsPlaced = true;
-        log("world tags placed 3");
+        log("world tags placed 6");
+    }
+
+    private static void lock(Draw d, Theme theme, Box box, boolean aimed) {
+        IconArt art = theme.icon(Icon.LOCK);
+        Palette p = theme.palette();
+        art.draw(d, box.x() + (box.w() - art.width()) / 2, box.y() + (box.h() - art.height()) / 2,
+                aimed ? p.primary() : p.raisedText(), 1F);
     }
 
     private static void plate(Draw d, Theme theme, Box box, String text, boolean aimed) {

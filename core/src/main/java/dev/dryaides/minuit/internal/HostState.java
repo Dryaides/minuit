@@ -6,7 +6,9 @@ import dev.dryaides.minuit.HeldKeys;
 import dev.dryaides.minuit.ItemPickerComponent;
 import dev.dryaides.minuit.MotionStyle;
 import dev.dryaides.minuit.RichTextComponent;
+import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.UiSound;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
@@ -27,6 +29,8 @@ public final class HostState {
     private static volatile HeldKeys keys = HeldKeys.NONE;
     private static volatile ItemPickerComponent.SortStore sorts = ItemPickerComponent.SortStore.memory();
     private static volatile RichTextComponent.LinkOpener links = url -> { };
+    private static volatile FullScreenLook fullScreen = FullScreenLook.DEFAULT;
+    private static volatile Function<String, Theme> hudThemes;
 
     private HostState() {
     }
@@ -127,5 +131,31 @@ public final class HostState {
 
     public static void links(RichTextComponent.LinkOpener now) {
         links = now;
+    }
+
+    /**
+     * The player's full-screen face opacity and dim (percent), blur and background id (null for none). {@link #DEFAULT}
+     * holds what the client config gives with no file.
+     */
+    public record FullScreenLook(int faceOpacity, int dim, boolean blur, String background) {
+        public static final FullScreenLook DEFAULT = new FullScreenLook(ClientConfigFile.Settings.FACE_OPACITY_DEFAULT,
+                ClientConfigFile.Settings.FULL_SCREEN_DIM_DEFAULT, true, null);
+    }
+
+    public static FullScreenLook fullScreen() {
+        return fullScreen;
+    }
+
+    public static void fullScreen(FullScreenLook now) {
+        fullScreen = now == null ? FullScreenLook.DEFAULT : now;
+    }
+
+    /** The theme a HUD part wears by mod id when its layer has no lookup of its own; null until the game host sets it. */
+    public static Function<String, Theme> hudThemes() {
+        return hudThemes;
+    }
+
+    public static void hudThemes(Function<String, Theme> now) {
+        hudThemes = now;
     }
 }

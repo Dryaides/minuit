@@ -92,4 +92,21 @@ class SettingsModelTest {
         assertEquals("A", binding.keyName());
         assertEquals(0, m.changesSinceBegin());
     }
+    /** The player turns volume to 80 and subtitles off, then resets volume: one row left changed, by either count. */
+    @Test
+    void twoEditsAndOneResetLeaveOneChange() {
+        Setting<Integer> vol = volumeSetting();
+        Setting<Boolean> sub = subtitleSetting();
+        SettingsModel m = new SettingsModel();
+        m.add(vol);
+        m.add(sub);
+        m.begin();
+        vol.set(80);
+        sub.set(false);
+        assertEquals(2, m.changedFromDefault());
+        m.reset(vol);
+        assertEquals(1, m.changedFromDefault());
+        assertEquals(1, m.changesSinceBegin());
+        assertEquals(50, volume);
+    }
 }

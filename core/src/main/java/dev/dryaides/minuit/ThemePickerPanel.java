@@ -1,6 +1,7 @@
 package dev.dryaides.minuit;
 
 import dev.dryaides.minuit.internal.Accent;
+import dev.dryaides.minuit.internal.GameToasts;
 import dev.dryaides.minuit.internal.ItemTips;
 import dev.dryaides.minuit.internal.MinuitVersion;
 import java.util.ArrayList;
@@ -190,6 +191,25 @@ public final class ThemePickerPanel extends SettingsPanel {
                     + tips.name().toLowerCase(java.util.Locale.ROOT)), this.words.get("minuit.picker.item_tips_tip")));
         }
         into(DISPLAY, () -> cycler(setting("item tips", ItemTips.GAME.ordinal(), slot), "", options));
+        return this;
+    }
+
+    /**
+     * Adds the toasts row to Display, under the tooltips row: who draws toasts ({@link GameToasts}), from
+     * {@code mode}, {@code set} saving each step. The setting is the player's for the whole game, whichever mod's
+     * page shows it.
+     */
+    @Incubating
+    public ThemePickerPanel gameToasts(GameToasts mode, Consumer<GameToasts> set) {
+        GameToasts[] all = GameToasts.values();
+        Slot<Integer> slot = slot("game toasts", (mode == null ? GameToasts.GAME : mode).ordinal(),
+                i -> set.accept(all[i]));
+        List<CyclerRowComponent.Option> options = new ArrayList<>(all.length);
+        for (GameToasts toasts : all) {
+            options.add(new CyclerRowComponent.Option(this.words.get("minuit.picker.game_toasts."
+                    + toasts.name().toLowerCase(java.util.Locale.ROOT)), this.words.get("minuit.picker.game_toasts_tip")));
+        }
+        into(DISPLAY, () -> cycler(setting("game toasts", GameToasts.GAME.ordinal(), slot), "", options));
         return this;
     }
 
@@ -411,7 +431,7 @@ public final class ThemePickerPanel extends SettingsPanel {
         Card ownCard = chosen;
         for (ThemeFamily f : Themes.families(this.own.id())) {
             ThemeFamily.Chroma first = f.first();
-            Card card = new Card(look(f, first), this.words.get(f.nameKey()),
+            Card card = new Card(look(f, first), named(f.nameKey(), f.id()),
                     new ThemeChoice(f.id(), first.id(), variant(), accent()));
             cards.add(card);
             if (ownCard == null && f == chosenFamily()) {
@@ -440,7 +460,7 @@ public final class ThemePickerPanel extends SettingsPanel {
         chromas.addAll(family.chromas());
         for (ThemeFamily.Chroma chroma : chromas) {
             String name = ThemeChoice.OWN_CHROMA.equals(chroma.id()) ? Themes.ownName(this.own.id())
-                    : this.words.get(chroma.nameKey());
+                    : named(chroma.nameKey(), chroma.id());
             Card card = new Card(look(family, chroma), name,
                     new ThemeChoice(family.id(), chroma.id(), variant(), accent()));
             cards.add(card);
@@ -582,5 +602,15 @@ public final class ThemePickerPanel extends SettingsPanel {
     /** A chroma as its card shows it: in the variant the player chose. */
     private Theme look(ThemeFamily family, ThemeFamily.Chroma chroma) {
         return new Theme(family.id(), chroma.palette(variant()), family.frame());
+    }
+
+    /** The translated name, or for a pack that ships no language file its id as words: "bedrock_img" reads "Bedrock img". */
+    private String named(String key, String id) {
+        String name = this.words.get(key);
+        if (!name.equals(key) || id == null || id.isEmpty()) {
+            return name;
+        }
+        String plain = id.replace('_', ' ').replace('-', ' ');
+        return Character.toUpperCase(plain.charAt(0)) + plain.substring(1);
     }
 }

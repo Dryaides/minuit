@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * A settings page: a rail of tabs on the left, the rows of the shown tab on the right, and a header with the
@@ -43,6 +45,8 @@ public class SettingsPanel extends PanelComponent {
     public static final int HEIGHT = 240;
     /** The width of the rail of tabs: a 48 px label (Advanced, Affichage) beside its icon and a one-digit badge; longer labels end in "..." with the full one as tooltip. */
     public static final int RAIL = 86;
+    /** The rail grows past {@link #RAIL} for a name that would be cut, up to this. */
+    private static final int RAIL_MAX = 128;
 
     private static final int EDGE = 6;
     private static final int HEADER_Y = 6;
@@ -51,6 +55,8 @@ public class SettingsPanel extends PanelComponent {
     private static final int ROW_MIN = 280;
     private static final int ROW_MAX = 340;
     private static final float INLINE_SHARE = 0.55F;
+    /** What a row kept on one line by oneLine() leaves its title and description at least. */
+    private static final int ONE_LINE_TEXT = 80;
     private static final int ROW_GAP = 2;
     private static final int GROUP_GAP = 6;
     private static final int CHIP_H = 14;
@@ -80,6 +86,29 @@ public class SettingsPanel extends PanelComponent {
         /** The settings the row edits: what its reset, its "changed" mark and the counts read. */
         final List<Setting<?>> tracked = new ArrayList<>();
         final List<String> keywords = new ArrayList<>();
+        String details = "";
+        Supplier<String> detailsFrom;
+        /** A group heading that is also an anchor: its id, and its rail entry in section mode. */
+        String section;
+        SidebarComponent.Item sectionItem;
+        /** Choice and dropdown rows: which option gets the marker, -1 for none. */
+        boolean choice;
+        /** Choice and dropdown rows: the labels, the index now and what a pick does, for asDropdown and asSegments. */
+        List<String> choiceNames;
+        IntSupplier choiceNow;
+        java.util.function.IntConsumer choicePick;
+        IntSupplier mark;
+        /** An enum choice whose segments or dropdown follow the width, until asDropdown or asSegments fixes it. */
+        boolean choiceAuto;
+        /** The shape a row keeps whatever its control's width; null for the 55 % rule. */
+        SettingRowComponent.Shape shapeWanted;
+        /** A titled row that takes a line of its own across every column. */
+        boolean spans;
+        ToggleGroupComponent.MarkStyle markStyle = ToggleGroupComponent.MarkStyle.UNDERLINE;
+        /** A control that keeps the reset column inside its own box (a status line): the row reserves none for it. */
+        boolean ownsResetColumn;
+        Supplier<String> titleFrom;
+        Supplier<String> descriptionFrom;
         BooleanSupplier enabledWhen;
         /** A changed mark that does not come from the tracked settings (a key binding); null reads them. */
         BooleanSupplier changedWhen;
@@ -90,12 +119,24 @@ public class SettingsPanel extends PanelComponent {
         String autoLabel;
         String autoTip;
         SettingRowComponent built;
+        /** The description {@link #built} was measured for. */
+        String builtDescription;
 
         Row(Kind kind, Tab tab, String title, String description) {
             this.kind = kind;
             this.tab = tab;
             this.title = title == null ? "" : title;
             this.description = description == null ? "" : description;
+        }
+
+        String titleNow() {
+            String t = this.titleFrom == null ? null : this.titleFrom.get();
+            return t == null ? this.title : t;
+        }
+
+        String descriptionNow() {
+            String t = this.descriptionFrom == null ? null : this.descriptionFrom.get();
+            return t == null ? this.description : t;
         }
 
         boolean changed() {
@@ -172,14 +213,30 @@ public class SettingsPanel extends PanelComponent {
     private Theme baseTheme;
     private final int width;
     private final int height;
-    private final int railX;
+    private final Layouts layoutFor;
+    private int mostCols = 2;
+    private int rowMax = ROW_MAX;
+    /** The control above the rows, its maker and height; null for none. */
+    private BaseComponent above;
+    private Function<Box, BaseComponent> aboveMaker;
+    private int aboveH;
+    /** The setting row built into the slot above the rows, or null when the slot holds a widget of the caller's. */
+    private Row aboveRow;
+    private int railW = RAIL;
+    private int railX;
     private final int bodyY;
     private final int bodyBottom;
-    private final int contentX;
-    private final int contentW;
+    private int contentX;
+    private int contentW;
     /** One cell's width; a spanning row takes {@link #lineWidth()}. */
-    private final int rowW;
-    private final int cols;
+    private int rowW;
+    private int cols;
+    /** Section mode: the rail lists the sections and every row shows in one list. */
+    private boolean railSections;
+    /** The section the rail lights, and the one scrollTo reached with the scroll it left, kept while the scroll stays. */
+    private Row litSection;
+    private Row pinned;
+    private int pinnedScroll;
     private final int headerTop;
     private final int headerH;
     private final int headerRight;
@@ -191,7 +248,7 @@ public class SettingsPanel extends PanelComponent {
      */
     public SettingsPanel(Theme theme, Words words, int left, int top, SettingsModel model, String title,
                          Runnable close, Runnable back) {
-        this(Layout.centred(theme, left, top), words, model, title, close, back);
+        this((rail, most, rowMax) -> Layout.centred(theme, left, top, rail), words, model, title, close, back);
     }
 
     /**
@@ -232,12 +289,20 @@ public class SettingsPanel extends PanelComponent {
     /** {@link #fullScreen} with {@code theme} taken as it is, without the player's opacity. */
     static SettingsPanel fullScreenThemed(FullScreen.Mode mode, Theme theme, Words words, int screenW, int screenH,
                                           SettingsModel model, String title, Runnable close, Runnable back) {
-        return new SettingsPanel(Layout.fullScreen(Objects.requireNonNull(mode, "mode"), theme, screenW, screenH),
+        Objects.requireNonNull(mode, "mode");
+        return new SettingsPanel((rail, most, rowMax) -> Layout.fullScreen(mode, theme, screenW, screenH, rail, most, rowMax),
                 words, model, title, close, back);
     }
 
-    private SettingsPanel(Layout l, Words words, SettingsModel model, String title, Runnable close, Runnable back) {
+    private SettingsPanel(Layouts layoutFor, Words words, SettingsModel model, String title,
+                          Runnable close, Runnable back) {
+        this(layoutFor, layoutFor.at(RAIL, 2, ROW_MAX), words, model, title, close, back);
+    }
+
+    private SettingsPanel(Layouts layoutFor, Layout l, Words words, SettingsModel model, String title,
+                          Runnable close, Runnable back) {
         super(l.theme, words, l.left, l.top);
+        this.layoutFor = layoutFor;
         this.mode = l.mode;
         this.frame = l.frame;
         this.width = l.width;
@@ -263,9 +328,9 @@ public class SettingsPanel extends PanelComponent {
         this.undo.tooltip(word("minuit.settings.undo_tip", "Puts back every setting as it was when the page opened"));
         this.changedChip = add(ButtonComponent.small(at(new Box("changed", 0, headerButtonY(), 10, HEADER_BUTTON_H)), "", this::toggleChanged));
         this.changedChip.tooltip(word("minuit.settings.changed_tip", "Shows only the settings changed from their default"));
-        this.search = add(new TextFieldComponent(at(new Box("search", this.railX, this.bodyY, RAIL, FIELD_H)), model.query,
+        this.search = add(new TextFieldComponent(at(new Box("search", this.railX, this.bodyY, this.railW, FIELD_H)), model.query,
                 this::searched).onSubmit(text -> jumpFirst()).leadingIcon(Icon.SEARCH).placeholder(word("minuit.settings.search", "Search")));
-        this.rail = add(new SidebarComponent(at(new Box("rail", this.railX, this.bodyY, RAIL, this.bodyBottom - this.bodyY)), this)
+        this.rail = add(new SidebarComponent(at(new Box("rail", this.railX, this.bodyY, this.railW, this.bodyBottom - this.bodyY)), this)
                 .foldable(false).onSelect(this::railPicked));
         this.content = add(new ScrollComponent(at(new Box("rows", this.contentX, this.bodyY, this.contentW,
                 this.bodyBottom - this.bodyY))));
@@ -294,6 +359,11 @@ public class SettingsPanel extends PanelComponent {
         return (screenHeight - HEIGHT) / 2;
     }
 
+    /** The layout for a rail width, a most of columns and a widest cell. */
+    private interface Layouts {
+        Layout at(int rail, int most, int rowMax);
+    }
+
     /** Where every box of the panel sits, in panel coordinates except {@code frame}. */
     private static final class Layout {
         Theme theme;
@@ -314,7 +384,7 @@ public class SettingsPanel extends PanelComponent {
         int headerH = HEADER_H;
         int headerRight;
 
-        static Layout centred(Theme theme, int left, int top) {
+        static Layout centred(Theme theme, int left, int top, int rail) {
             Layout l = new Layout();
             l.theme = theme;
             l.left = left;
@@ -325,13 +395,14 @@ public class SettingsPanel extends PanelComponent {
             l.railX = EDGE;
             l.bodyY = BODY_Y;
             l.bodyBottom = HEIGHT - EDGE;
-            l.contentX = EDGE + RAIL + 4;
+            l.contentX = EDGE + rail + 4;
             l.contentW = WIDTH - EDGE - l.contentX;
             l.rowW = l.contentW - ScrollComponent.BAR - 2;
             return l;
         }
 
-        static Layout fullScreen(FullScreen.Mode mode, Theme theme, int screenW, int screenH) {
+        static Layout fullScreen(FullScreen.Mode mode, Theme theme, int screenW, int screenH, int rail, int most,
+                                 int rowMax) {
             Layout l = new Layout();
             Box frame = FullScreen.frame(mode, screenW, screenH);
             Box body = FullScreen.body(frame, true);
@@ -348,7 +419,7 @@ public class SettingsPanel extends PanelComponent {
             l.headerRight = header.right() - frame.x();
             l.bodyY = body.y() - frame.y() + 4;
             l.bodyBottom = body.bottom() - frame.y() - 2;
-            int railBlock = EDGE + RAIL + 4;
+            int railBlock = EDGE + rail + 4;
             int barBlock = ScrollComponent.BAR + 2;
             int groupX;
             int cells;
@@ -359,7 +430,7 @@ public class SettingsPanel extends PanelComponent {
                 l.rowW = cells;
             } else {
                 int space = Math.max(0, body.w() - railBlock - barBlock - EDGE);
-                Box[] columns = FullScreen.columns(new Box("space", 0, 0, space, body.h()), ROW_MIN, ROW_MAX, 2);
+                Box[] columns = FullScreen.columns(new Box("space", 0, 0, space, body.h()), ROW_MIN, rowMax, most);
                 l.cols = columns.length;
                 l.rowW = columns[0].w();
                 cells = l.cols * l.rowW + (l.cols - 1) * FullScreen.GAP;
@@ -433,7 +504,7 @@ public class SettingsPanel extends PanelComponent {
         if (this.masterSwitch != null) {
             this.widgets.remove(this.masterSwitch);
         }
-        this.masterSwitch = add(new ToggleComponent(at(new Box("master", this.railX, this.bodyY, RAIL, 12)),
+        this.masterSwitch = add(new ToggleComponent(at(new Box("master", this.railX, this.bodyY, this.railW, 12)),
                 label == null ? "" : label, Boolean.TRUE.equals(enabled.get()), on -> {
                     quietly(() -> enabled.set(on));
                     afterChange();
@@ -525,6 +596,122 @@ public class SettingsPanel extends PanelComponent {
         return row(new Row(Kind.GROUP, currentTab("group"), title, null));
     }
 
+    /**
+     * A header row, as {@link #group}, that {@link #scrollTo} can reach by {@code id}; with {@link #railSections} on,
+     * it is also an entry of the rail.
+     */
+    @Incubating
+    public SettingsPanel section(String id, String title) {
+        Objects.requireNonNull(id, "id");
+        if (findSection(id) != null) {
+            throw new IllegalArgumentException("duplicate section id " + id);
+        }
+        Row row = new Row(Kind.GROUP, currentTab("section"), title, null);
+        row.section = id;
+        row.sectionItem = SidebarComponent.Item.of(row.title);
+        this.railStale = true;
+        return row(row);
+    }
+
+    /**
+     * On: the rail lists the {@link #section sections} instead of the tabs, every row of every tab shows in one
+     * list, a rail entry scrolls that list to its section and the rail lights the section at the top of the list.
+     * Off (the default): the rail lists the tabs and each one replaces the rows.
+     */
+    @Incubating
+    public SettingsPanel railSections(boolean on) {
+        this.railSections = on;
+        this.railStale = true;
+        this.litSection = null;
+        this.pinned = null;
+        this.content.setScroll(0);
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Scrolls the rows so section {@code id} heads the list, as far as the list goes; in tab mode its tab opens
+     * first. A typed search or the "Changed" filter is cleared.
+     */
+    @Incubating
+    public SettingsPanel scrollTo(String id) {
+        Row target = findSection(Objects.requireNonNull(id, "id"));
+        if (target == null) {
+            throw new IllegalArgumentException("no section " + id);
+        }
+        boolean rebuild = !this.model.query.isEmpty() || this.model.changedOnly;
+        if (rebuild) {
+            this.model.query = "";
+            this.search.setText("");
+            this.model.changedOnly = false;
+        }
+        if (!this.railSections && !target.tab.id.equals(this.model.tab())) {
+            this.model.tab(target.tab.id);
+            this.railStale = true;
+            rebuild = true;
+        }
+        if (rebuild || target.built == null) {
+            this.content.setScroll(0);
+            rebuildContent();
+        }
+        SettingRowComponent built = target.built;
+        if (built != null) {
+            this.content.setScroll(built.y + this.content.scroll() - this.content.y - 2);
+            this.pinned = target;
+            this.pinnedScroll = this.content.scroll();
+            this.model.scroll = this.pinnedScroll;
+        }
+        followScroll();
+        return this;
+    }
+
+    /** The id of the section the rail lights in section mode, or null. */
+    @Incubating
+    public String shownSection() {
+        return this.litSection == null ? null : this.litSection.section;
+    }
+
+    private Row findSection(String id) {
+        for (Tab tab : this.tabs) {
+            for (Row row : tab.rows) {
+                if (id.equals(row.section)) {
+                    return row;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Lights the last section whose heading has reached the top of the list; the one {@link #scrollTo} reached stays
+     * lit while the scroll stays where it left it, even when the list ends before that heading gets to the top.
+     */
+    private void followScroll() {
+        if (!this.railSections) {
+            return;
+        }
+        int scroll = this.content.scroll();
+        Row lit = null;
+        if (this.pinned != null && this.pinned.built != null && scroll == this.pinnedScroll) {
+            lit = this.pinned;
+        } else {
+            this.pinned = null;
+            for (Tab tab : this.tabs) {
+                for (Row row : tab.rows) {
+                    // a heading's offset in the list, unscrolled: the list starts 2 px down
+                    if (row.section != null && row.built != null
+                            && (lit == null || row.built.y + scroll - this.content.y - 2 <= scroll)) {
+                        lit = row;
+                    }
+                }
+            }
+        }
+        if (lit != this.litSection) {
+            this.litSection = lit;
+            this.rail.select(lit == null ? null : lit.sectionItem);
+        }
+    }
+
     // ---- rows ----
 
     public SettingsPanel toggle(Setting<Boolean> s, String title, String desc) {
@@ -566,6 +753,21 @@ public class SettingsPanel extends PanelComponent {
         return row(row);
     }
 
+    /**
+     * The {@code Setting<Double>} twin of the float slider row, on {@link SliderComponent#decimal}.
+     * @param format the value as the slider shows it, or null for the number with two decimals at most
+     */
+    @Incubating
+    public SettingsPanel slider(Setting<Double> s, String title, String desc, double min, double max, double step,
+                                java.util.function.DoubleFunction<String> format) {
+        Row row = setting(s, title, desc, 120, 12);
+        row.control = box -> {
+            Double now = s.get();
+            return SliderComponent.decimal(box, min, max, step, now == null ? min : now, v -> write(s, v), format);
+        };
+        return row(row);
+    }
+
     /** A slider with a label under each notch ("Low", "Mid", "High"). */
     public SettingsPanel steps(Setting<Integer> s, String title, String desc, int min, int max, int step,
                                IntFunction<String> notch) {
@@ -579,6 +781,7 @@ public class SettingsPanel extends PanelComponent {
     public SettingsPanel choice(Setting<Integer> s, String title, String desc, String... labels) {
         List<String> names = List.of(labels);
         Row row = setting(s, title, desc, segmentsWidth(names), CHIP_H);
+        choiceOf(row, names, () -> intOf(s, 0), i -> write(s, i));
         row.control = box -> segments(box, names, intOf(s, 0), i -> write(s, i));
         return row(row);
     }
@@ -588,27 +791,47 @@ public class SettingsPanel extends PanelComponent {
      * become a {@link DropdownComponent#of dropdown} instead.
      */
     public <E extends Enum<E>> SettingsPanel choice(Setting<E> s, String title, String desc, Function<E, String> label) {
+        return row(choiceRow(setting(s, title, desc, 0, CHIP_H), s, label, this.rowW));
+    }
+
+    /**
+     * Gives {@code row} the segments of {@code s}, or a dropdown when they would not fit beside the title of a row
+     * {@code width} wide.
+     */
+    private <E extends Enum<E>> Row choiceRow(Row row, Setting<E> s, Function<E, String> label, int width) {
         E[] values = s.defaultValue().getDeclaringClass().getEnumConstants();
         List<String> names = new ArrayList<>(values.length);
         for (E value : values) {
             names.add(label.apply(value));
         }
-        int segmentsW = segmentsWidth(names);
-        if (this.rowW > 0 && segmentsW > (int) (this.rowW * INLINE_SHARE)) {
-            Row row = setting(s, title, desc, dropdownWidth(names), CHIP_H);
-            row.control = box -> {
-                E now = s.get();
-                return DropdownComponent.of(box, names, now == null ? 0 : now.ordinal(), i -> write(s, values[i]))
-                        .hostedBy(open -> this.overlay = open);
-            };
-            return row(row);
+        choiceOf(row, names, () -> ordinal(s.get()), i -> write(s, values[i]));
+        row.choiceAuto = true;
+        fitChoice(row, width > 0 && segmentsWidth(names) > (int) (width * INLINE_SHARE));
+        return row;
+    }
+
+    private void fitChoice(Row row, boolean dropdown) {
+        List<String> names = row.choiceNames;
+        IntSupplier now = row.choiceNow;
+        java.util.function.IntConsumer pick = row.choicePick;
+        if (dropdown) {
+            row.controlW = dropdownWidth(names);
+            row.control = box -> DropdownComponent.of(box, names, now.getAsInt(), pick).hostedBy(open -> this.overlay = open);
+        } else {
+            row.controlW = segmentsWidth(names);
+            row.control = box -> segments(box, names, now.getAsInt(), pick);
         }
-        Row row = setting(s, title, desc, segmentsW, CHIP_H);
-        row.control = box -> {
-            E now = s.get();
-            return segments(box, names, now == null ? 0 : now.ordinal(), i -> write(s, values[i]));
-        };
-        return row(row);
+    }
+
+    private static void choiceOf(Row row, List<String> names, IntSupplier now, java.util.function.IntConsumer pick) {
+        row.choice = true;
+        row.choiceNames = names;
+        row.choiceNow = now;
+        row.choicePick = pick;
+    }
+
+    private static int ordinal(Enum<?> value) {
+        return value == null ? 0 : value.ordinal();
     }
 
     /** A full-width "Title: option" line with arrows; each option's description shows under it. */
@@ -631,6 +854,7 @@ public class SettingsPanel extends PanelComponent {
     public SettingsPanel dropdown(Setting<Integer> s, String title, String desc, List<String> labels) {
         List<String> names = List.copyOf(labels);
         Row row = setting(s, title, desc, dropdownWidth(names), CHIP_H);
+        choiceOf(row, names, () -> intOf(s, 0), i -> write(s, i));
         row.control = box -> DropdownComponent.of(box, names, intOf(s, 0), i -> write(s, i))
                 .hostedBy(open -> this.overlay = open);
         return row(row);
@@ -703,7 +927,228 @@ public class SettingsPanel extends PanelComponent {
         return row(row);
     }
 
+    /**
+     * A read-only line: the title and, where a control would sit, {@code value}'s text, read again on every frame so
+     * the mod changes it by changing what the supplier returns. No setting, no reset.
+     */
+    @Incubating
+    public SettingsPanel status(String title, String desc, Supplier<String> value) {
+        Objects.requireNonNull(value, "value");
+        Row row = new Row(Kind.ROW, currentTab("status"), title, desc);
+        row.controlW = -1;
+        row.controlH = 10;
+        row.ownsResetColumn = true;
+        row.control = box -> new StatusText(box, value);
+        return row(row);
+    }
+
+    /**
+     * One control, or a strip of them, above the rows of every tab and of the search results, which scroll under it:
+     * a switch for the whole mod, a profile picker. {@code content} gets the box across the rows' width,
+     * {@code height} tall; calling it again replaces the control.
+     */
+    @Incubating
+    public SettingsPanel aboveRows(int height, Function<Box, BaseComponent> content) {
+        this.aboveMaker = Objects.requireNonNull(content, "content");
+        if (this.last == this.aboveRow) {
+            this.last = null;
+        }
+        this.aboveRow = null;
+        this.aboveH = Math.max(1, height);
+        placeAbove();
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * A choice row in the slot above the rows, as {@link #choice(Setting, String, String, Function)} lays one out:
+     * the title on the left, the segments on the right, a dropdown when they would not fit. It stays above every tab
+     * and the search results, and replaces any earlier {@link #aboveRows} content. The segments are measured against
+     * the slot's whole width. It becomes the row the per-row methods ({@link #details}, {@link #asSegments}...) act on.
+     */
+    @Incubating
+    public <E extends Enum<E>> SettingsPanel aboveRowsChoice(Setting<E> s, String title, Function<E, String> label) {
+        return aboveRow(choiceRow(detached(s, title, 0, CHIP_H), s, label, lineWidth()));
+    }
+
+    /** A toggle row in the slot above the rows, as {@link #toggle} lays one out; see {@link #aboveRowsChoice}. */
+    @Incubating
+    public SettingsPanel aboveRowsToggle(Setting<Boolean> s, String title) {
+        Row row = detached(s, title, ToggleComponent.SWITCH, 12);
+        row.control = box -> new ToggleComponent(box, "", Boolean.TRUE.equals(s.get()), on -> write(s, on));
+        return aboveRow(row);
+    }
+
+    /** A setting row that belongs to no tab: the one above the rows. */
+    private Row detached(Setting<?> s, String title, int controlW, int controlH) {
+        Objects.requireNonNull(s, "setting");
+        Row row = new Row(Kind.ROW, null, title, "");
+        row.tracked.add(s);
+        row.controlW = controlW;
+        row.controlH = controlH;
+        return row;
+    }
+
+    private SettingsPanel aboveRow(Row row) {
+        int inlineH = SettingRowComponent.heightFor(SettingRowComponent.Shape.INLINE, false, row.controlH);
+        this.aboveMaker = box -> {
+            SettingRowComponent built = buildRow(row, box.x(), box.y(), box.w());
+            // a description or a stacked control makes the row taller than the slot it was given
+            this.aboveH = Math.max(inlineH, built.h);
+            return built;
+        };
+        this.aboveRow = row;
+        this.last = row;
+        this.aboveH = inlineH;
+        placeAbove();
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Full-screen edge-to-edge pages: up to {@code most} columns of rows, each at most {@code rowMax} px wide, for
+     * windows wider than two 340 px columns; 2 and 340 by default. Call it before the rows: an enum choice picks
+     * segments or a dropdown from the width a row has when it is declared. The centred and framed pages keep one
+     * column.
+     */
+    @Incubating
+    public SettingsPanel columns(int most, int rowMax) {
+        this.mostCols = Math.max(1, most);
+        this.rowMax = Math.max(ROW_MIN, rowMax);
+        relayout(this.railW);
+        return this;
+    }
+
     // ---- modifiers on the row added last ----
+
+    /**
+     * The last row's title, read on every frame: the mod changes it by changing what {@code title} returns, with no
+     * rebuild, so the scroll, the focus and an open popup stay. Null from the supplier shows the declared title. The
+     * search keeps matching the declared one.
+     */
+    @Incubating
+    public SettingsPanel titleFrom(Supplier<String> title) {
+        last("titleFrom").titleFrom = Objects.requireNonNull(title, "title");
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * The last row's description, read on every frame as {@link #titleFrom} reads the title. A text that wraps to
+     * another line count rebuilds the rows on the next tick, so the row grows or shrinks to it; past
+     * {@link SettingRowComponent#DESCRIPTION_LINES} lines it is cut with "..." and shows whole in the tooltip.
+     */
+    @Incubating
+    public SettingsPanel descriptionFrom(Supplier<String> description) {
+        last("descriptionFrom").descriptionFrom = Objects.requireNonNull(description, "description");
+        rebuildContent();
+        return this;
+    }
+
+    /** Choice and dropdown rows: always a dropdown, whatever the width of its labels. */
+    @Incubating
+    public SettingsPanel asDropdown() {
+        Row row = last("asDropdown");
+        if (row.choiceNames == null) {
+            throw new IllegalStateException("asDropdown follows a choice or dropdown row");
+        }
+        row.choiceAuto = false;
+        fitChoice(row, true);
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Choice and dropdown rows: always segments, under the title when they are wider than the room beside it. A
+     * label too long for its segment is cut and shows whole in its tooltip.
+     */
+    @Incubating
+    public SettingsPanel asSegments() {
+        Row row = last("asSegments");
+        if (row.choiceNames == null) {
+            throw new IllegalStateException("asSegments follows a choice or dropdown row");
+        }
+        row.choiceAuto = false;
+        fitChoice(row, false);
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Choice and dropdown rows: a small mark in the theme's accent on the option {@code index} names, read on every
+     * frame; -1 for none. For the option an automatic choice resolves to ("Auto" chosen, "Dark" marked).
+     */
+    @Incubating
+    public SettingsPanel marked(IntSupplier index) {
+        Row row = last("marked");
+        if (!row.choice) {
+            throw new IllegalStateException("marked follows a choice or dropdown row");
+        }
+        row.mark = Objects.requireNonNull(index, "index");
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * As {@link #marked(IntSupplier)}, the mark shown as {@code style} on segments; a dropdown keeps its
+     * underline.
+     */
+    @Incubating
+    public SettingsPanel marked(IntSupplier index, ToggleGroupComponent.MarkStyle style) {
+        Row row = last("marked");
+        if (!row.choice) {
+            throw new IllegalStateException("marked follows a choice or dropdown row");
+        }
+        row.mark = Objects.requireNonNull(index, "index");
+        row.markStyle = style == null ? ToggleGroupComponent.MarkStyle.UNDERLINE : style;
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * The last row keeps its control beside the title on one line, even when the control is wider than the 55 % of
+     * the row that decides it otherwise. The text gets what the control leaves, at least 80 px: segments wider are
+     * cut and show their whole label in a tooltip.
+     */
+    @Incubating
+    public SettingsPanel oneLine() {
+        return shaped("oneLine", SettingRowComponent.Shape.INLINE);
+    }
+
+    /** The last row puts its control under the title, however narrow the control is. */
+    @Incubating
+    public SettingsPanel stacked() {
+        return shaped("stacked", SettingRowComponent.Shape.STACKED);
+    }
+
+    private SettingsPanel shaped(String what, SettingRowComponent.Shape shape) {
+        Row row = last(what);
+        if (row.kind != Kind.ROW || row.bare) {
+            throw new IllegalStateException(what + " follows a setting row");
+        }
+        row.shapeWanted = shape;
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * The last row takes a line of its own across every column, its title, search match and live texts kept. A
+     * choice not fixed by {@link #asSegments} or {@link #asDropdown} measures its segments against that line. One
+     * column: no change.
+     */
+    @Incubating
+    public SettingsPanel spanColumns() {
+        Row row = last("spanColumns");
+        if (row.kind != Kind.ROW || row == this.aboveRow) {
+            throw new IllegalStateException("spanColumns follows a row of the list");
+        }
+        row.spans = true;
+        if (row.choiceAuto && this.rowW > 0) {
+            fitChoice(row, segmentsWidth(row.choiceNames) > (int) (lineWidth() * INLINE_SHARE));
+        }
+        rebuildContent();
+        return this;
+    }
 
     /** Extra words the search finds the last row by. */
     public SettingsPanel keywords(String... words) {
@@ -711,7 +1156,26 @@ public class SettingsPanel extends PanelComponent {
         return this;
     }
 
-    /** Greys the last row until {@code on} is true; checked after every change. */
+    /** A longer text for the last row, shown whole in its hover tooltip; the search matches it below the description. Incubating. */
+    @Incubating
+    public SettingsPanel details(String text) {
+        last("details").details = text == null ? "" : text;
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * As {@link #details(String)} for a text that changes: read each time the tooltip shows, with no rebuild. The
+     * search matches the text {@link #details(String)} gave, if any.
+     */
+    @Incubating
+    public SettingsPanel detailsFrom(Supplier<String> text) {
+        last("detailsFrom").detailsFrom = Objects.requireNonNull(text, "text");
+        rebuildContent();
+        return this;
+    }
+
+    /** Greys the last row until {@code on} is true; checked after every change and on every tick. */
     public SettingsPanel enabledWhen(BooleanSupplier on) {
         last("enabledWhen").enabledWhen = on;
         refresh();
@@ -744,6 +1208,34 @@ public class SettingsPanel extends PanelComponent {
     }
 
     // ---- search and filter (lot D) ----
+
+    /**
+     * The cells of the segments that edit {@code s}, in the slot above the rows or among the rows built now, where
+     * they are drawn (a scrolled row's cells move with it), as {@link ToggleGroupComponent#stops()} gives them: empty
+     * for a dropdown, a greyed row or a row not built. For scripted tests that click a cell.
+     */
+    @Incubating
+    public List<BaseComponent> choiceStops(Setting<?> s) {
+        List<Row> rows = new ArrayList<>();
+        if (this.aboveRow != null) {
+            rows.add(this.aboveRow);
+        }
+        if (!this.shownResults.isEmpty()) {
+            rows.addAll(this.shownResults);
+        } else {
+            for (Tab tab : this.tabs) {
+                if (this.railSections || tab == shownTab()) {
+                    rows.addAll(tab.rows);
+                }
+            }
+        }
+        for (Row row : rows) {
+            if (row.built != null && row.tracked.contains(s) && row.built.control() instanceof ToggleGroupComponent group) {
+                return group.stops();
+            }
+        }
+        return List.of();
+    }
 
     /** Rows shown by the last {@link #results()}, in order; empty when a tab shows. */
     private final List<Row> shownResults = new ArrayList<>();
@@ -830,8 +1322,9 @@ public class SettingsPanel extends PanelComponent {
         int cell = 0;
         int lineH = 0;
         for (Row row : rows) {
-            boolean span = row.kind != Kind.ROW || row.bare;
+            boolean span = row.kind != Kind.ROW || row.bare || row.spans;
             if (cell > 0 && (span || cell == this.cols)) {
+                giveRoom(built.get(built.size() - 1), cell, lineH);
                 y += lineH + ROW_GAP;
                 cell = 0;
                 lineH = 0;
@@ -845,7 +1338,20 @@ public class SettingsPanel extends PanelComponent {
             lineH = Math.max(lineH, widget.h);
             cell = span ? this.cols : cell + 1;
         }
+        if (!built.isEmpty()) {
+            // nothing lies under the last line: its free cells reach down to the end of the list box
+            giveRoom(built.get(built.size() - 1), cell, Math.max(lineH, this.content.y + this.content.h - y));
+        }
         return built;
+    }
+
+    /** Gives the last row of a line with {@code cell} cells taken the empty cells after it, as tall as the line. */
+    private void giveRoom(BaseComponent last, int cell, int lineH) {
+        if (cell < this.cols && last instanceof SettingRowComponent row) {
+            row.roomGap = FullScreen.GAP;
+            row.roomW = (this.cols - cell) * (this.rowW + FullScreen.GAP) - FullScreen.GAP;
+            row.roomH = lineH;
+        }
     }
 
     private static long rankRow(Row row, String wanted) {
@@ -863,8 +1369,12 @@ public class SettingsPanel extends PanelComponent {
         if (at >= 0) {
             return TextMatch.rankOf(TextMatch.KEYWORD + 1, at);
         }
+        at = TextMatch.fold(row.details).text.indexOf(wanted);
+        if (at >= 0) {
+            return TextMatch.rankOf(TextMatch.KEYWORD + 2, at);
+        }
         at = TextMatch.fold(row.tab.title).text.indexOf(wanted);
-        return at >= 0 ? TextMatch.rankOf(TextMatch.KEYWORD + 2, at) : TextMatch.NONE;
+        return at >= 0 ? TextMatch.rankOf(TextMatch.KEYWORD + 3, at) : TextMatch.NONE;
     }
 
     private void searched(String text) {
@@ -992,7 +1502,7 @@ public class SettingsPanel extends PanelComponent {
     private SettingsPanel row(Row row) {
         row.tab.rows.add(row);
         this.last = row;
-        if (row.tab == shownTab()) {
+        if (this.railSections || row.tab == shownTab()) {
             rebuildContent();
         }
         refresh();
@@ -1057,6 +1567,21 @@ public class SettingsPanel extends PanelComponent {
         afterChange();
     }
 
+    private void regrey() {
+        boolean on = this.master == null || Boolean.TRUE.equals(this.master.get());
+        for (Tab tab : this.tabs) {
+            for (Row row : tab.rows) {
+                if (row.built != null) {
+                    row.built.active = on && (row.enabledWhen == null || row.enabledWhen.getAsBoolean());
+                }
+            }
+        }
+        if (this.aboveRow != null && this.aboveRow.built != null) {
+            this.aboveRow.built.active = (on || this.aboveRow.tracked.contains(this.master))
+                    && (this.aboveRow.enabledWhen == null || this.aboveRow.enabledWhen.getAsBoolean());
+        }
+    }
+
     /** After any change: what greys, the counts, the badges. */
     private void afterChange() {
         if (this.masterSwitch != null && this.master != null) {
@@ -1070,17 +1595,19 @@ public class SettingsPanel extends PanelComponent {
     }
 
     private void refresh() {
-        boolean on = this.master == null || Boolean.TRUE.equals(this.master.get());
+        regrey();
+        if (this.aboveRow != null && this.aboveRow.built != null) {
+            this.aboveRow.built.changed(this.aboveRow.changed());
+        }
         for (Tab tab : this.tabs) {
             for (Row row : tab.rows) {
                 if (row.built != null) {
-                    row.built.active = on && (row.enabledWhen == null || row.enabledWhen.getAsBoolean());
                     row.built.changed(row.changed());
                 }
             }
         }
         int undoCount = this.model.changesSinceBegin();
-        this.undo.label = word("minuit.settings.undo", "Undo changes (%s)", undoCount);
+        this.undo.label = word("minuit.settings.undo", "Undo (%s)", undoCount);
         this.undo.visible = undoCount > 0;
         int changed = this.model.changedFromDefault();
         this.changedChip.label = word("minuit.settings.changed", "Changed (%s)", changed);
@@ -1109,17 +1636,104 @@ public class SettingsPanel extends PanelComponent {
         }
         if (moved) {
             List<SidebarComponent.Group> groups = new ArrayList<>(this.railItems.size());
-            for (int i = 0; i < this.railItems.size(); i++) {
-                groups.add(SidebarComponent.Group.of(this.railTitles.get(i), this.railItems.get(i)));
+            if (this.railSections) {
+                for (Tab tab : this.tabs) {
+                    List<SidebarComponent.Item> items = new ArrayList<>();
+                    for (Row row : tab.rows) {
+                        if (row.section != null) {
+                            items.add(row.sectionItem);
+                        }
+                    }
+                    groups.add(SidebarComponent.Group.of(this.tabs.size() > 1 ? tab.title : "", items));
+                }
+                this.rail.groups(groups);
+                this.rail.select(this.litSection == null ? null : this.litSection.sectionItem);
+            } else {
+                for (int i = 0; i < this.railItems.size(); i++) {
+                    groups.add(SidebarComponent.Group.of(this.railTitles.get(i), this.railItems.get(i)));
+                }
+                this.rail.groups(groups);
+                Tab shown = shownTab();
+                this.rail.select(shown == null ? null : shown.item);
             }
-            this.rail.groups(groups);
-            Tab shown = shownTab();
-            this.rail.select(shown == null ? null : shown.item);
             this.railStale = false;
+            fitRail();
         }
     }
 
+    /** Widens the rail, from {@link #RAIL} up to {@link #RAIL_MAX}, until no entry or group title is cut. */
+    private void fitRail() {
+        int wanted = Math.max(RAIL, Math.min(RAIL_MAX, this.rail.wholeWidth()));
+        if (wanted == this.railW) {
+            return;
+        }
+        relayout(wanted);
+    }
+
+    /** Moves the rail, the rows and the control above them to the layout for a rail {@code rail} wide. */
+    private void relayout(int rail) {
+        Layout l = this.layoutFor.at(rail, this.mostCols, this.rowMax);
+        this.railW = rail;
+        this.railX = l.railX;
+        this.contentX = l.contentX;
+        this.contentW = l.contentW;
+        this.rowW = l.rowW;
+        this.cols = l.cols;
+        for (BaseComponent widget : new BaseComponent[]{this.search, this.masterSwitch}) {
+            if (widget != null) {
+                widget.x = this.left + this.railX;
+                widget.w = this.railW;
+            }
+        }
+        this.rail.x = this.left + this.railX;
+        this.rail.openWidth(this.railW);
+        this.content.x = this.left + this.contentX;
+        this.content.w = this.contentW;
+        placeAbove();
+        rebuildContent();
+    }
+
+    /** Builds the control above the rows across the line's width and starts the scroll under it. */
+    private void placeAbove() {
+        if (this.above != null) {
+            this.widgets.remove(this.above);
+            this.above = null;
+        }
+        int gap = 0;
+        if (this.aboveMaker != null) {
+            this.above = this.aboveMaker.apply(new Box("above", this.left + this.contentX + 2, this.top + this.bodyY,
+                    lineWidth(), this.aboveH));
+            if (this.above != null) {
+                add(this.above);
+                gap = this.aboveH + 4;
+            }
+        }
+        this.content.y = this.top + this.bodyY + gap;
+        this.content.heightGiven(this.bodyBottom - this.bodyY - gap);
+    }
+
+    /** The list the rows scroll in. */
+    ScrollComponent list() {
+        return this.content;
+    }
+
+    /** The rail as the panel built it. */
+    SidebarComponent rail() {
+        return this.rail;
+    }
+
     private void railPicked(SidebarComponent.Item item) {
+        if (this.railSections) {
+            for (Tab tab : this.tabs) {
+                for (Row row : tab.rows) {
+                    if (row.sectionItem == item) {
+                        scrollTo(row.section);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
         for (Tab tab : this.tabs) {
             if (tab.item == item && !tab.id.equals(this.model.tab())) {
                 this.model.tab(tab.id);
@@ -1136,6 +1750,9 @@ public class SettingsPanel extends PanelComponent {
 
     /** Turns the shown tab's rows, or the search results, into the scroll's children. */
     void rebuildContent() {
+        if (this.aboveRow != null) {
+            placeAbove();
+        }
         for (Tab tab : this.tabs) {
             for (Row row : tab.rows) {
                 row.built = null;
@@ -1147,12 +1764,19 @@ public class SettingsPanel extends PanelComponent {
             this.overlay = null;
         }
         List<BaseComponent> shown = results();
-        if (shown == null) {
+        if (shown == null && this.railSections) {
+            List<Row> all = new ArrayList<>();
+            for (Tab tab : this.tabs) {
+                all.addAll(tab.rows);
+            }
+            shown = place(all);
+        } else if (shown == null) {
             Tab tab = shownTab();
             shown = tab == null ? new ArrayList<>() : place(tab.rows);
         }
         this.content.replaceChildren(shown);
         refresh();
+        followScroll();
     }
 
     /** Builds the widget of one row with its top left at {@code x, y}, unscrolled screen coordinates. */
@@ -1161,42 +1785,68 @@ public class SettingsPanel extends PanelComponent {
     }
 
     private SettingRowComponent buildRow(Row row, int x, int y, int width) {
+        row.builtDescription = row.descriptionNow();
         SettingRowComponent built;
         if (row.kind == Kind.GROUP) {
             built = new SettingRowComponent(new Box("group", x, y, width,
-                    SettingRowComponent.heightFor(SettingRowComponent.Shape.HEADER, !row.description.isEmpty(), 0)),
-                    row.title, row.description, null).shape(SettingRowComponent.Shape.HEADER);
+                    SettingRowComponent.heightFor(SettingRowComponent.Shape.HEADER, row.descriptionNow(),
+                            SettingRowComponent.textWidth(SettingRowComponent.Shape.HEADER, width, 0, false), 0)),
+                    row.titleNow(), row.descriptionNow(), null).shape(SettingRowComponent.Shape.HEADER).details(row.details);
         } else {
             boolean resettable = !row.tracked.isEmpty() || row.resetWith != null;
-            int slot = resettable ? SettingRowComponent.RESET + 6 : 0;
+            // a row with no reset keeps its column too, so every control of a column ends on one edge
+            boolean reserved = resettable || !row.bare && !row.ownsResetColumn && row.control != null;
+            int slot = reserved ? SettingRowComponent.RESET + 6 : 0;
             int cap = (int) (width * INLINE_SHARE);
             int wanted = row.controlW < 0 ? cap : row.controlW;
             SettingRowComponent.Shape shape = row.bare || wanted > cap
                     ? SettingRowComponent.Shape.STACKED : SettingRowComponent.Shape.INLINE;
+            if (!row.bare && row.shapeWanted != null) {
+                shape = row.shapeWanted;
+                if (shape == SettingRowComponent.Shape.INLINE) {
+                    wanted = Math.min(wanted, Math.max(0, width - slot - ONE_LINE_TEXT));
+                }
+            }
             int h;
             Box box;
             if (row.bare) {
                 h = SettingRowComponent.heightBare(row.controlH);
                 box = new Box("control", x, y + 4, width - slot, row.controlH);
             } else if (shape == SettingRowComponent.Shape.INLINE) {
-                h = SettingRowComponent.heightFor(shape, !row.description.isEmpty(), row.controlH);
+                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                        SettingRowComponent.textWidth(shape, width, wanted, reserved), row.controlH);
                 box = new Box("control", x + width - slot - wanted, y + (h - row.controlH) / 2, wanted, row.controlH);
             } else {
-                h = SettingRowComponent.heightFor(shape, !row.description.isEmpty(), row.controlH);
-                int textH = row.description.isEmpty() ? 8 : SettingRowComponent.TEXT_BLOCK;
-                box = new Box("control", x, y + 4 + textH + 6, width, row.controlH);
+                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                        SettingRowComponent.textWidth(shape, width, 0, reserved), row.controlH);
+                box = new Box("control", x, y + h - 4 - row.controlH, width, row.controlH);
             }
             BaseComponent control = row.control.build(box);
-            if (row.controlW < 0 && control != null && control.w > cap) {
-                shape = SettingRowComponent.Shape.STACKED;
-                h = SettingRowComponent.heightFor(shape, !row.description.isEmpty(), row.controlH);
+            if (row.mark != null && control instanceof ToggleGroupComponent group) {
+                group.marked(row.mark).markStyle(row.markStyle);
+            } else if (row.mark != null && control instanceof DropdownComponent dropdown) {
+                dropdown.marked(row.mark);
             }
-            built = new SettingRowComponent(new Box("row", x, y, width, h), row.title, row.description, control)
-                    .shape(shape);
+            if (row.controlW < 0 && control != null && control.w > cap && row.shapeWanted == null) {
+                shape = SettingRowComponent.Shape.STACKED;
+                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                        SettingRowComponent.textWidth(shape, width, 0, reserved), row.controlH);
+            }
+            built = new SettingRowComponent(new Box("row", x, y, width, h), row.titleNow(), row.descriptionNow(), control)
+                    .shape(shape).details(row.details).reserveResetSlot(reserved);
+            if (row.shapeWanted == SettingRowComponent.Shape.INLINE && !row.bare) {
+                built.keepText = ONE_LINE_TEXT;
+            }
             if (resettable) {
                 built.onReset(() -> reset(row))
                         .resetTip(word("minuit.settings.reset", "Reset to default"));
             }
+        }
+        if (row.titleFrom != null || row.descriptionFrom != null) {
+            built.textFrom(row::titleNow, row::descriptionNow);
+        }
+        if (row.detailsFrom != null) {
+            built.detailsFrom(row.detailsFrom);
         }
         if (this.words != null) {
             built.words(this.words);
@@ -1224,12 +1874,13 @@ public class SettingsPanel extends PanelComponent {
         return Math.min(Math.max(20, DropdownComponent.closedWidth(names)), 140);
     }
 
-    private static int segmentsWidth(List<String> names) {
-        int w = 0;
+    /** The cells are equal (Box.columns): each as wide as the widest label needs. */
+    static int segmentsWidth(List<String> names) {
+        int widest = 0;
         for (String name : names) {
-            w += TextMeasure.width(name) + 10;
+            widest = Math.max(widest, TextMeasure.width(name) + 10);
         }
-        return w;
+        return widest * names.size();
     }
 
     private static int colorWidth(int swatches, String auto) {
@@ -1304,8 +1955,13 @@ public class SettingsPanel extends PanelComponent {
 
     // ---- layout ----
 
-    /** Header, right to left: the cross, the mod's buttons, "Undo changes (n)", "Changed (n)". */
+    /**
+     * Header, right to left: the cross, the mod's buttons, "Undo (n)", "Changed (n)". The title keeps its whole width:
+     * a chip that would reach it is dropped, "Changed" first, then "Undo".
+     */
     private void placeHeader() {
+        int titleEnd = this.left + titleX() + TextMeasure.width(this.title) + 4;
+        boolean room = true;
         int right = this.left + this.headerRight - 19 - 4;
         List<ButtonComponent> order = new ArrayList<>();
         for (int i = this.headerButtons.size() - 1; i >= 0; i--) {
@@ -1319,6 +1975,13 @@ public class SettingsPanel extends PanelComponent {
             }
             button.w = TextMeasure.width(button.label) + 12;
             button.x = right - button.w;
+            if (button == this.undo || button == this.changedChip) {
+                room &= button.x >= titleEnd;
+                if (!room) {
+                    button.visible = false;
+                    continue;
+                }
+            }
             button.y = this.top + headerButtonY();
             right = button.x - 3;
         }
@@ -1345,6 +2008,32 @@ public class SettingsPanel extends PanelComponent {
         if (this.scrollRestored) {
             this.model.scroll = this.content.scroll();
         }
+        regrey();
+        if (textsOutgrown()) {
+            rebuildContent();
+        }
+        followScroll();
+    }
+
+    /** True when a shown row's description from {@link #descriptionFrom} now wraps to another line count. */
+    private boolean textsOutgrown() {
+        for (Tab tab : this.tabs) {
+            for (Row row : tab.rows) {
+                if (row.built == null || row.descriptionFrom == null) {
+                    continue;
+                }
+                String now = row.descriptionNow();
+                if (now.equals(row.builtDescription)) {
+                    continue;
+                }
+                int column = row.built.textWidth();
+                if (SettingRowComponent.lines(now, column) != SettingRowComponent.lines(row.builtDescription, column)) {
+                    return true;
+                }
+                row.builtDescription = now;
+            }
+        }
+        return false;
     }
 
     /** Rail first, then the rows in order, then the header; the panel's own reading order would mix rail and rows. */
@@ -1358,6 +2047,9 @@ public class SettingsPanel extends PanelComponent {
             order.add(this.masterSwitch);
         }
         order.add(this.rail);
+        if (this.above != null) {
+            order.add(this.above);
+        }
         order.add(this.content);
         for (BaseComponent widget : readingOrder(this.widgets)) {
             if (!order.contains(widget)) {
@@ -1404,7 +2096,7 @@ public class SettingsPanel extends PanelComponent {
     }
 
     private Box footerBox() {
-        return new Box("footer", this.railX + 2, this.bodyBottom - FOOTER_H + 2, RAIL - 4, 10);
+        return new Box("footer", this.railX + 2, this.bodyBottom - FOOTER_H + 2, this.railW - 4, 10);
     }
 
     @Override
@@ -1427,7 +2119,7 @@ public class SettingsPanel extends PanelComponent {
             d.textIn(this.title, titleAt, p.text());
         }
         int rule = Shapes.alpha(p.textFaint(), 0x60);
-        d.fill(this.left + this.railX + RAIL + 1, this.top + this.bodyY, this.left + this.railX + RAIL + 2,
+        d.fill(this.left + this.railX + this.railW + 1, this.top + this.bodyY, this.left + this.railX + this.railW + 2,
                 this.top + this.bodyBottom, rule);
         if (!this.footer.isEmpty()) {
             Box foot = at(footerBox());
@@ -1444,6 +2136,33 @@ public class SettingsPanel extends PanelComponent {
     }
 
     /** Widgets side by side, left to right, 3 px apart, centred on the strip's height: the colour row's control. */
+    /**
+     * A status row's value: one line, right-aligned on the right edge of the other rows' controls (their reset column
+     * stays empty, so the value keeps off the scroll bar), cut with "..." when longer.
+     */
+    static final class StatusText extends BaseComponent {
+        private static final int RESET_COLUMN = SettingRowComponent.RESET + 6;
+        private final Supplier<String> value;
+
+        StatusText(Box box, Supplier<String> value) {
+            super(box);
+            this.value = value;
+        }
+
+        @Override
+        protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+            String text = this.value.get();
+            if (text == null || text.isEmpty()) {
+                return;
+            }
+            int room = Math.max(1, this.w - RESET_COLUMN);
+            String shown = TextMeasure.draw().ellipsize(text, room);
+            Palette p = theme.palette();
+            d.text(shown, this.x + room - d.width(shown), this.y + (this.h - 8) / 2,
+                    this.active ? p.textSoft() : p.disabledText());
+        }
+    }
+
     static final class Strip extends BaseComponent {
         private static final int GAP = 3;
         private final List<BaseComponent> parts = new ArrayList<>();
@@ -1507,6 +2226,26 @@ public class SettingsPanel extends PanelComponent {
             for (BaseComponent part : this.parts) {
                 if (part.visible && part.isOver(mx, my)) {
                     return part.tooltipAt(mx, my);
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public Box tooltipAvoids(double mx, double my) {
+            return tipBox(mx, my, false);
+        }
+
+        @Override
+        public Box tooltipRoom(double mx, double my) {
+            return tipBox(mx, my, true);
+        }
+
+        private Box tipBox(double mx, double my, boolean room) {
+            place();
+            for (BaseComponent part : this.parts) {
+                if (part.visible && part.isOver(mx, my)) {
+                    return part.tooltipBox(mx, my, room);
                 }
             }
             return null;

@@ -6,15 +6,20 @@ import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Themes;
 import dev.dryaides.minuit.internal.port.CameraPose;
+import dev.dryaides.minuit.internal.port.SurfaceSink;
 import dev.dryaides.minuit.internal.port.WorldView;
 
 import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
  * The {@link WorldTag}s of every mod, keyed by mod id and id as HUD parts are. minuit draws them on its HUD layer
- * after the speech bubbles and clears them all on disconnect and level change; a mod clears its own on its own
- * world events. Tags live on the client; syncing them with a server is the mod's.
+ * after the speech bubbles (surface tags in the world, after entities) and clears them all on disconnect and level
+ * change; a mod clears its own on its own
+ * world events. A tag added while no level is live (the title screen) belongs to the next level entered. Tags live
+ * on the client; syncing them with a server is the mod's.
  *
  * <p>Add and remove from any thread; the rest runs on the client thread.
  */
@@ -25,7 +30,15 @@ public final class WorldTags {
     private static volatile Function<String, Theme> themes = Themes::byId;
     static volatile WorldTag aimed;
     private static boolean attackHeld;
+    /** Ports that report the use key through {@link #useKey} get one click per press; others click on every call. */
+    private static boolean useTracked;
+    private static boolean useLatched;
+    private static boolean useConsumed;
     private static final double[] POINT = new double[3];
+    private static final Map<String, Integer> BUDGETS = new ConcurrentHashMap<>();
+    private static volatile boolean inLevel;
+    /** Set once a port's world pass ran: SURFACE tags are then drawn flat, else as billboards. */
+    static volatile boolean surfaceHost;
 
     private WorldTags() {
     }
@@ -34,6 +47,7 @@ public final class WorldTags {
     @Incubating
     public static synchronized <T extends WorldTag> T add(T tag) {
         removeQuietly(tag.modId, tag.id);
+        tag.pending = !inLevel;
         WorldTag[] more = Arrays.copyOf(tags, tags.length + 1);
         more[more.length - 1] = tag;
         tags = more;
@@ -66,6 +80,19 @@ public final class WorldTags {
     @Incubating
     public static WorldTag aimed() {
         return aimed;
+    }
+
+    /**
+     * At most the {@code nearest} tags of this mod nearest the camera are drawn and aimable each frame, before the
+     * cap of 64 over every mod; 0 or less lifts the limit.
+     */
+    @Incubating
+    public static void budget(String modId, int nearest) {
+        if (nearest > 0) {
+            BUDGETS.put(modId, nearest);
+        } else {
+            BUDGETS.remove(modId);
+        }
     }
 
     /** The theme each tag wears, by mod id; {@link Themes#byId} (the player's pick) by default. */
@@ -107,6 +134,12 @@ public final class WorldTags {
         return themes.apply(modId);
     }
 
+    /** The budget of this mod, or 0 for none. */
+    static int budgetOf(String modId) {
+        Integer n = BUDGETS.get(modId);
+        return n == null ? 0 : n;
+    }
+
     // Port entry points. The port side calls these; see WorldView for what it supplies.
 
     /** True while any tag exists: the world layer must then call {@code BubbleFrame.draw} even with no bubble said. */
@@ -115,12 +148,32 @@ public final class WorldTags {
         return tags.length > 0;
     }
 
-    /** Every tag goes; the port calls it on disconnect and when the client's level changes (dimension, respawn). */
+    /** Every tag goes; ports without {@link #levelChanged(boolean)} call it on disconnect and level change. */
     @Internal
     public static synchronized void levelChanged() {
         tags = new WorldTag[0];
         aimed = null;
         attackHeld = false;
+        useLatched = false;
+    }
+
+    /**
+     * The client enters a level ({@code Minecraft.setLevel}: join, dimension, respawn into a new level) or leaves
+     * one (disconnect). The tags of the level that ends go; tags added while no level was live stay, and belong to
+     * the level entered.
+     */
+    @Internal
+    public static synchronized void levelChanged(boolean entering) {
+        tags = Arrays.stream(tags).filter(t -> t.pending).toArray(WorldTag[]::new);
+        if (entering) {
+            for (WorldTag t : tags) {
+                t.pending = false;
+            }
+        }
+        inLevel = entering;
+        aimed = null;
+        attackHeld = false;
+        useLatched = false;
     }
 
     /** Once per client tick, in a world: ages tags, drops expired ones, refreshes each tag's occlusion. */
@@ -139,7 +192,8 @@ public final class WorldTags {
                 remove(t.modId, t.id);
                 continue;
             }
-            if (t.seeThrough || !t.anchor.resolve(view, 1F, POINT)) {
+            boolean depthTested = t.mode == WorldTag.Mode.SURFACE && surfaceHost;
+            if (t.seeThrough || depthTested || !t.anchor.resolve(view, 1F, POINT)) {
                 continue;
             }
             double dx = POINT[0] - camera.x();
@@ -160,11 +214,33 @@ public final class WorldTags {
             return;
         }
         if (!view.inWorld()) {
-            levelChanged();
+            aimed = null;
             return;
         }
         WorldTagFrame.place(view, partial);
         WorldTagFrame.draw(d, view, partial);
+    }
+
+    /**
+     * True when the world pass has nothing to do this frame: no tag, and no baked texture left to free. The port's
+     * world event asks it before building its view, and calls {@link #surfaces} when false. Like {@link #surfaces}, it marks the port as one that draws surface tags
+     * in the world, so the first tag is depth tested from its first frame. Render thread only.
+     */
+    @Incubating
+    public static boolean surfacesIdle() {
+        surfaceHost = true;
+        return tags.length == 0 && !WorldTagFrame.holdsTextures();
+    }
+
+    /**
+     * One frame of the world pass, from the port's world render event (after entities): places and aims the tags
+     * as the HUD pass does, then hands {@code sink} one quad per {@link WorldTag.Mode#SURFACE} tag drawn, its
+     * content baked into a texture through the installed image source. Render thread only.
+     */
+    @Internal
+    public static void surfaces(WorldView view, float partial, SurfaceSink sink) {
+        surfaceHost = true;
+        WorldTagFrame.surfaces(view, partial, sink);
     }
 
     /**
@@ -186,10 +262,28 @@ public final class WorldTags {
         return attackHeld;
     }
 
-    /** The use key was pressed. True when the aimed tag consumed it: the port cancels the game's use. */
+    /**
+     * The use key was pressed, or the game repeats the use of a held key. True when the aimed tag consumed it: the
+     * port cancels the game's use. Once the port reports the key through {@link #useKey}, a repeat while the key is
+     * still down calls no {@link WorldTag#onClick} and answers as the press did.
+     */
     @Internal
     public static boolean use() {
-        return click(false);
+        if (useTracked && useLatched) {
+            return useConsumed;
+        }
+        useConsumed = click(false);
+        useLatched = useTracked;
+        return useConsumed;
+    }
+
+    /** Each client tick, after the game handled its keys: whether the use key is down. */
+    @Internal
+    public static void useKey(boolean down) {
+        useTracked = true;
+        if (!down) {
+            useLatched = false;
+        }
     }
 
     private static boolean click(boolean attack) {

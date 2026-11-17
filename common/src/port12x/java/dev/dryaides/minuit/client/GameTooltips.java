@@ -38,11 +38,48 @@ public final class GameTooltips {
      * (a mod or the item chose its own colours): the caller draws the game's box.
      */
     public static boolean frame(GuiGraphics g, int x, int y, int w, int h, int z, boolean gameBox) {
-        ItemTipLook look = gameBox && armed != null ? ItemTipLook.begin(armed)
-                : ItemTipLook.begin(gameBox && MinuitClient.themedItemTips());
+        ItemTipLook look = begin(gameBox);
+        ItemTipLook.box(x, y, w, h);
         if (look == null) {
             return false;
         }
+        draw(g, look, x, y, w, h, z);
+        return true;
+    }
+
+    /** {@link #frame(GuiGraphics, int, int, int, int, int, boolean)} that measures {@code lines} only when it draws. */
+    public static boolean frame(GuiGraphics g, int x, int y, List<ClientTooltipComponent> lines, Font font, int z,
+                                boolean gameBox) {
+        ItemTipLook look = begin(gameBox);
+        if (look == null && !dressed(lines)) {
+            return false;
+        }
+        int w = width(lines, font);
+        int h = height(lines);
+        ItemTipLook.box(x, y, w, h);
+        if (look == null) {
+            return false;
+        }
+        draw(g, look, x, y, w, h, z);
+        return true;
+    }
+
+    /** True when one of {@code lines} is a minuit tip that dresses the box round it. */
+    private static boolean dressed(List<ClientTooltipComponent> lines) {
+        for (ClientTooltipComponent line : lines) {
+            if (line instanceof MinuitClientTooltip own && own.dresses()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ItemTipLook begin(boolean gameBox) {
+        return gameBox && armed != null ? ItemTipLook.begin(armed)
+                : ItemTipLook.begin(gameBox && MinuitClient.themedItemTips());
+    }
+
+    private static void draw(GuiGraphics g, ItemTipLook look, int x, int y, int w, int h, int z) {
         // The game holds the box's fills for one flush while the theme's art blits at once: held, a frame's
         // fills would land over its own textures. Unheld, it draws as on any minuit screen.
         GuiGraphicsAccessor batch = (GuiGraphicsAccessor) g;
@@ -57,7 +94,6 @@ public final class GameTooltips {
             g.pose().popPose();
             batch.minuit$managed(managed);
         }
-        return true;
     }
 
     /** The width of tooltip lines, as the game measures them for its box. */

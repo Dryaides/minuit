@@ -40,6 +40,10 @@ public final class HudFeed {
 
     public static void render(PoseStack pose, float partial) {
         HudLayer layer = HudLayer.main();
+        if (layer.idle()) {
+            effectsSeen = -1;
+            return;
+        }
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || client.options.hideGui) {

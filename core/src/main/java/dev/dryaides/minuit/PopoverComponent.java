@@ -410,6 +410,25 @@ public class PopoverComponent extends BaseComponent {
         return passClicks ? null : List.of(); // empty, not null: a panel goes on to the widgets beneath on null
     }
 
+    @Override
+    public Box tooltipAvoids(double mx, double my) {
+        return tipBox(mx, my, false);
+    }
+
+    @Override
+    public Box tooltipRoom(double mx, double my) {
+        return tipBox(mx, my, true);
+    }
+
+    private Box tipBox(double mx, double my, boolean room) {
+        if (!open) {
+            return null;
+        }
+        layout();
+        boolean inside = box().contains(mx, my) && !glide.moving() && active;
+        return inside && body.tooltipAt(mx, my) != null ? body.tooltipBox(mx, my, room) : null;
+    }
+
     // ---- input ----
 
     @Override

@@ -64,6 +64,30 @@ public class ZoneGaugeComponent extends BaseComponent {
         }
     }
 
+    /** Sets {@link #fill}: 0 to 1, negative hides it. */
+    @Incubating
+    public ZoneGaugeComponent fill(float fill) {
+        this.fill = fill;
+        return this;
+    }
+
+    @Incubating
+    public float fill() {
+        return this.fill;
+    }
+
+    /** Sets {@link #fillColor}; 0 takes the palette's warn. */
+    @Incubating
+    public ZoneGaugeComponent fillColor(int fillColor) {
+        this.fillColor = fillColor;
+        return this;
+    }
+
+    @Incubating
+    public int fillColor() {
+        return this.fillColor;
+    }
+
     /** The zones, drawn in order; where two overlap the later one counts. Where none lies is a miss. */
     public ZoneGaugeComponent zones(List<Zone> spans) {
         this.zones.clear();

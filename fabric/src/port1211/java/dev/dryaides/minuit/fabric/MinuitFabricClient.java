@@ -15,11 +15,15 @@ import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import dev.dryaides.minuit.client.ThemeKey;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.ResourceLocation;
@@ -44,6 +48,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
         TooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
         WholeGamePacks.install();
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
+        KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
         MinuitClient.themeChoices();
         ResourceLocation themes = GameIds.of("minuit", ThemeReload.ID);
         ThemeReload reload = new ThemeReload();
@@ -59,6 +65,7 @@ public final class MinuitFabricClient implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register(BubbleLayer::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> BubbleLayer.surfaces(context.camera().getPosition()));
         HudRenderCallback.EVENT.register((graphics, delta) -> HudFeed.render(graphics, delta.getGameTimeDeltaPartialTick(false)));
 
         ClientPlayNetworking.registerGlobalReceiver(WirePayload.HELLO,

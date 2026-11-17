@@ -33,6 +33,7 @@ public final class Bridges {
 
     public static void install() {
         dev.dryaides.minuit.ItemTipLook.hook();
+        dev.dryaides.minuit.internal.GameToasts.serve();
         ImageFamily.install(TEXTURES);
         Platform.install(new GamePlatform() {
             @Override

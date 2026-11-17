@@ -3,7 +3,9 @@ package dev.dryaides.minuit.internal;
 import dev.dryaides.minuit.ButtonComponent;
 import dev.dryaides.minuit.CheckboxComponent;
 import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.Effect;
 import dev.dryaides.minuit.FrameStyle;
+import dev.dryaides.minuit.Heading;
 import dev.dryaides.minuit.Insets;
 import dev.dryaides.minuit.Palette;
 import dev.dryaides.minuit.Shapes;
@@ -37,6 +39,11 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     @Override
     public void dropShadow(Draw d, Palette p, int x, int y, int w, int h, int depth) {
         this.base.dropShadow(d, p, x, y, w, h, depth);
+    }
+
+    @Override
+    public Effect effectFor(Effect asked) {
+        return this.base.effectFor(asked);
     }
 
     @Override
@@ -215,6 +222,16 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     }
 
     @Override
+    public boolean selectedKeepsRelief() {
+        return this.base.selectedKeepsRelief();
+    }
+
+    @Override
+    public void chosenSegment(Draw d, Palette p, int x, int y, int w, int h, int face) {
+        this.base.chosenSegment(d, p, x, y, w, h, face);
+    }
+
+    @Override
     public void checkbox(Draw d, Palette p, int x, int y, int side, boolean on, boolean lit, boolean active) {
         this.base.checkbox(d, p, x, y, side, on, lit, active);
     }
@@ -315,6 +332,11 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     }
 
     @Override
+    public void disabledButton(Draw d, Palette p, int x, int y, int w, int h) {
+        this.base.disabledButton(d, p, x, y, w, h);
+    }
+
+    @Override
     public void popup(Draw d, Palette p, int x, int y, int w, int h) {
         this.base.popup(d, p, x, y, w, h);
     }
@@ -332,5 +354,40 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     @Override
     public void toast(Draw d, Palette p, int x, int y, int w, int h) {
         this.base.toast(d, p, x, y, w, h);
+    }
+
+    @Override
+    public void selectedMark(Draw d, Palette p, int x, int y, int w, int h, int color) {
+        this.base.selectedMark(d, p, x, y, w, h, color);
+    }
+
+    @Override
+    public void bar(Draw d, Palette p, int x, int y, int w, int h, float value, int color, float trail, int trailColor) {
+        this.base.bar(d, p, x, y, w, h, value, color, trail, trailColor);
+    }
+
+    @Override
+    public void rarity(Draw d, Palette p, int x, int y, int w, int h, int pips, int color) {
+        this.base.rarity(d, p, x, y, w, h, pips, color);
+    }
+
+    @Override
+    public void tail(Draw d, Palette p, int tipX, int edgeY, int depth, boolean down) {
+        this.base.tail(d, p, tipX, edgeY, depth, down);
+    }
+
+    @Override
+    public String maskGlyph() {
+        return this.base.maskGlyph();
+    }
+
+    @Override
+    public int headingStyle(Heading level) {
+        return this.base.headingStyle(level);
+    }
+
+    @Override
+    public int headingInk(Palette p, Heading level) {
+        return this.base.headingInk(p, level);
     }
 }

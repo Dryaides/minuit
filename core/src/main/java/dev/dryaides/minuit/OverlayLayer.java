@@ -137,6 +137,23 @@ public final class OverlayLayer {
         return e;
     }
 
+    int queuedCount() {
+        return this.queued.size();
+    }
+
+    /** The popups queued this frame from index {@code from} on: those a container's children opened. */
+    List<Entry> queuedSince(int from) {
+        return from >= this.queued.size() ? List.of() : List.copyOf(this.queued.subList(from, this.queued.size()));
+    }
+
+    /** Closes {@code e} as a click outside it would, when it is still open and has a close action. */
+    static void close(Entry e) {
+        if (e.live() && e.close != null) {
+            e.closed = true;
+            e.close.run();
+        }
+    }
+
     /** Draws the queue on top, then unbinds; the popups drawn answer input until the next flush. */
     public void flush(Draw d, int mx, int my) {
         for (int i = 0; i < this.queued.size(); i++) {
@@ -289,6 +306,18 @@ public final class OverlayLayer {
         double y = e.inY(my);
         Tip tip = e.target.isOver(x, y) || e.keys ? e.target.tipAt(x, y) : null;
         return tip == null && e.keys ? Tip.lines(List.of()) : tip;
+    }
+
+    /** The box the topmost popup's tip must stay off, or the room it may fill, in the root's coordinates, or null; see {@link BaseComponent#tooltipBox}. */
+    Box tooltipBox(double mx, double my, boolean room) {
+        Entry e = top();
+        if (e == null) {
+            return null;
+        }
+        double x = e.inX(mx);
+        double y = e.inY(my);
+        Box inner = e.target.isOver(x, y) && e.target.tipAt(x, y) != null ? e.target.tooltipBox(x, y, room) : null;
+        return inner == null ? null : inner.drawnAt(e.x, e.y, e.scale);
     }
 
     /** The height the topmost popup lays its tip from, in the root's coordinates; {@code my} with none open. */

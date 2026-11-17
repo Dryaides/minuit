@@ -24,7 +24,7 @@ public abstract class WidgetLabelMixin {
     @Inject(method = "textRendererForWidget", at = @At("RETURN"), require = 0)
     private void minuit$labelInk(AbstractWidget widget, GuiGraphicsExtractor.HoveredTextEffects effects,
                                  CallbackInfoReturnable<ActiveTextCollector> cir) {
-        if ((widget instanceof AbstractButton || widget instanceof AbstractSliderButton)
+        if (WholeGame.packLoaded() && (widget instanceof AbstractButton || widget instanceof AbstractSliderButton)
                 && cir.getReturnValue() instanceof LabelInk collector) {
             collector.minuit$ink(WholeGame.buttonText(0xFFFFFFFF, widget.active));
         }

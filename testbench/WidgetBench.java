@@ -217,7 +217,7 @@ public final class WidgetBench {
         ThemeFamily fam = Themes.family("minuit", parts[0]);
         if (fam != null) {
             ThemeChoice picked = new ThemeChoice(fam.id(), fam.first().id(),
-                    ThemeChoice.Variant.valueOf(parts[1].toUpperCase(java.util.Locale.ROOT)), "");
+                    ThemeChoice.Variant.valueOf(parts[parts.length - 1].toUpperCase(java.util.Locale.ROOT)), "");
             shots += shot(font, new ThemePickerPanel(WORDS, ThemePickerPanel.left(W), ThemePickerPanel.top(H), theme,
                     picked, c -> { }, c -> { }, () -> { }, () -> { }), -1, -1, out, "theme-picked-" + name);
         }

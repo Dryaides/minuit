@@ -129,6 +129,7 @@ public final class GuiDraw extends Draw {
         ItemStack stack = stack(item);
         if (!stack.isEmpty()) {
             items().renderItemOverlayIntoGUI(this.font, stack, x, y, null);
+            GlStateManager.disableLighting();
         }
     }
 
@@ -138,6 +139,8 @@ public final class GuiDraw extends Draw {
         if (!stack.isEmpty()) {
             // an empty string hides the count: the game draws its own for a null one
             items().renderItemOverlayIntoGUI(this.font, stack, x, y, count == null ? "" : count);
+            // the game turns lighting back on as it ends: with the item lights off, later draws come out flat grey
+            GlStateManager.disableLighting();
         }
     }
 
