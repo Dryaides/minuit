@@ -36,6 +36,17 @@ subprojects {
                 name = 'dryaidesLocal'
                 url = mavenDir.toURI()
             }
+            // The public repository (maven.dryaides.com/releases), only when -Pmaven_url is given.
+            if (rootProject.hasProperty('maven_url')) {
+                maven {
+                    name = 'dryaidesRemote'
+                    url = uri(rootProject.property('maven_url'))
+                    credentials {
+                        username = System.getenv('MAVEN_USER')
+                        password = System.getenv('MAVEN_TOKEN')
+                    }
+                }
+            }
         }
     }
 }

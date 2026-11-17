@@ -3,7 +3,8 @@ package dev.dryaides.minuit;
 /**
  * A mini panel on the HUD: an optional title over a rule, then up to {@code maxLines} lines of text, in the theme's
  * panel. It sizes itself to its text between a minimum and a maximum width; a line too long is cut with "...".
- * Lines are measured only when one changes.
+ * Lines are measured only when one changes. {@link #head} puts a player's face on the left and {@link #stripe} an
+ * accent bar on the edge, which makes it a player card.
  *
  * <pre>{@code
  * HudPanel quest = HudLayer.main().add(new HudPanel("mymod", "quest", HudAnchor.MIDDLE_LEFT, 4).title("Quest"));
@@ -19,7 +20,14 @@ public class HudPanel extends HudPart {
     private String title;
     private final String[] lines;
     private final String[] shownLines;
+    private final int[] lineColors;
     private String shownTitle;
+    private static final int HEAD = 16;
+    private static final int STRIPE = 3;
+
+    private AsyncImage head;
+    private int stripe;
+    private int extra;
     private int minWidth = 60;
     private int maxWidth = 160;
     private boolean measure = true;
@@ -28,6 +36,7 @@ public class HudPanel extends HudPart {
         super(modId, id, anchor, 60, 2 * PAD + 8);
         this.lines = new String[Math.max(1, maxLines)];
         this.shownLines = new String[this.lines.length];
+        this.lineColors = new int[this.lines.length];
     }
 
     public HudPanel title(String words) {
@@ -51,6 +60,35 @@ public class HudPanel extends HudPart {
         return this;
     }
 
+    /**
+     * The colour of line {@code index}, such as gold for points or a role's colour; 0 for the theme's soft ink. It is
+     * shifted in lightness where needed to stay readable on the panel.
+     */
+    public HudPanel lineColor(int index, int argb) {
+        if (index >= 0 && index < this.lineColors.length) {
+            this.lineColors[index] = argb;
+        }
+        return this;
+    }
+
+    /** A face on the left, 16 px, the card's head; null for none. */
+    public HudPanel head(AsyncImage skin) {
+        if ((skin == null) != (this.head == null)) {
+            this.measure = true;
+        }
+        this.head = skin;
+        return this;
+    }
+
+    /** An accent bar down the left edge in {@code argb}; 0 for none. */
+    public HudPanel stripe(int argb) {
+        if ((argb == 0) != (this.stripe == 0)) {
+            this.measure = true;
+        }
+        this.stripe = argb;
+        return this;
+    }
+
     /** Width bounds in GUI pixels, panel included. */
     public HudPanel widths(int min, int max) {
         this.minWidth = min;
@@ -68,7 +106,8 @@ public class HudPanel extends HudPart {
             return;
         }
         this.measure = false;
-        int room = this.maxWidth - 2 * PAD;
+        this.extra = (this.stripe != 0 ? STRIPE : 0) + (this.head != null ? HEAD + 3 : 0);
+        int room = this.maxWidth - 2 * PAD - this.extra;
         int widest = 0;
         this.shownTitle = this.title == null ? null : d.ellipsize(this.title, room);
         if (this.shownTitle != null) {
@@ -83,24 +122,36 @@ public class HudPanel extends HudPart {
             }
         }
         int height = PAD + (this.shownTitle != null ? LINE + 3 : 0) + Math.max(1, count) * LINE - 2 + PAD;
-        size(Math.max(this.minWidth, Math.min(this.maxWidth, widest + 2 * PAD)), height);
+        if (this.head != null) {
+            height = Math.max(height, 2 * PAD + HEAD);
+        }
+        size(Math.max(this.minWidth, Math.min(this.maxWidth, widest + 2 * PAD + this.extra)), height);
     }
 
     @Override
     protected void draw(Draw d, Theme theme, int x, int y, float partial) {
         Palette p = theme.palette();
         theme.frame().panel(d, p, x, y, this.w, this.h);
-        int left = x + PAD;
+        if (this.stripe != 0) {
+            d.fill(x + 2, y + 2, x + 2 + STRIPE, y + this.h - 2, this.stripe);
+        }
+        int left = x + PAD + (this.stripe != 0 ? STRIPE : 0);
         int top = y + PAD;
+        if (this.head != null) {
+            PlayerHeadComponent.draw(d, p, this.head, left, y + (this.h - HEAD) / 2, HEAD);
+            left += HEAD + 3;
+        }
         if (this.shownTitle != null) {
             d.text(this.shownTitle, left, top, p.text());
             top += LINE;
             d.fill(left, top - 1, x + this.w - PAD, top, p.surfaceEdge());
             top += 3;
         }
-        for (String line : this.shownLines) {
+        for (int i = 0; i < this.shownLines.length; i++) {
+            String line = this.shownLines[i];
             if (line != null) {
-                d.text(line, left, top, p.textSoft());
+                int tint = this.lineColors[i];
+                d.text(line, left, top, tint == 0 ? p.textSoft() : Shapes.readable(tint, p.surface()));
                 top += LINE;
             }
         }

@@ -251,6 +251,11 @@ public class AlertComponent extends BaseComponent {
     // ---- drawing ----
 
     private int colorOf(Palette p) {
+        return colorOf(p, variant);
+    }
+
+    /** The variant's colour in {@code p}: also the accent of a {@link ToastSpec#variant} toast. */
+    static int colorOf(Palette p, Variant variant) {
         return switch (variant) {
             case INFO -> infoColor(p);
             case SUCCESS -> p.good();
@@ -279,6 +284,11 @@ public class AlertComponent extends BaseComponent {
     }
 
     private String[] art() {
+        return art(variant);
+    }
+
+    /** The variant's 9 by 9 icon rows: '#' in the variant colour, any other mark in the ink drawn on it. */
+    static String[] art(Variant variant) {
         return switch (variant) {
             case INFO -> ART_INFO;
             case SUCCESS -> ART_SUCCESS;
@@ -331,7 +341,10 @@ public class AlertComponent extends BaseComponent {
             return;
         }
         int ink = active ? Ink.on(p, color) : under;
-        String[] rows = art();
+        drawArt(d, art(), ix, iy, color, ink);
+    }
+
+    static void drawArt(Draw d, String[] rows, int ix, int iy, int color, int ink) {
         for (int row = 0; row < rows.length; row++) {
             String cells = rows[row];
             int from = 0;
@@ -378,7 +391,7 @@ public class AlertComponent extends BaseComponent {
         for (int i = 0; i < count; i++) {
             String text = lines.get(i);
             if (i == count - 1 && count < lines.size()) {
-                text = d.ellipsize(text + Draw.ELLIPSIS, room);
+                text = d.ellipsize(text + Draw.ELLIPSIS, room, message);
             }
             d.text(text, left, line, soft);
             line += LINE;

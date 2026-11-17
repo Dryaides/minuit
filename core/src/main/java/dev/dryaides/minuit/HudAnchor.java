@@ -48,4 +48,14 @@ public enum HudAnchor {
     public int pushY() {
         return this.row == 0 || this.column == 1 && this.row == 1 ? 1 : -1;
     }
+
+    /** The side a part slides in from: -1 left, 1 right, 0 neither. */
+    int slideX() {
+        return this.column == 1 ? 0 : this.column - 1;
+    }
+
+    /** -1 from the top, 1 from the bottom; a centre column part comes from its row's edge, the centre from below. */
+    int slideY() {
+        return this.column != 1 ? 0 : this.row == 0 ? -1 : 1;
+    }
 }

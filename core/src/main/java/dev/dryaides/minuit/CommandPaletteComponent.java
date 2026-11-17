@@ -703,6 +703,10 @@ public final class CommandPaletteComponent extends BaseComponent {
         frame = t.frame();
         inset = PopupList.inset(frame);
         cardW = Math.max(1, Math.min(maxWidth, w - 2 * MARGIN));
+        int hintW = inset.left() + inset.right() + 2 * HINT_PAD + TextMeasure.width(placeholder);
+        if (cardW < hintW) {
+            cardW = Math.max(1, Math.min(w, hintW));
+        }
         int chrome = inset.top() + inset.bottom() + FIELD_H + FIELD_GAP;
         int foot = footer == null ? 0 : FOOT_H + 1;
         int room = h - 2 * MARGIN;
@@ -814,7 +818,8 @@ public final class CommandPaletteComponent extends BaseComponent {
         field.draw(d, t, mx, my, delta);
         if (field.text().isEmpty() && !placeholder.isEmpty() && active) {
             // The field keeps its hint for when it has no focus, and here it always has it: the hint would never show.
-            d.textFit(placeholder, field.x + HINT_PAD, field.y + (field.h - RowLook.FONT_H) / 2, field.w - 2 * HINT_PAD, frame.fieldHint(p));
+            int pad = d.width(placeholder) <= field.w - 2 * HINT_PAD ? HINT_PAD : 2;
+            d.textFit(placeholder, field.x + pad, field.y + (field.h - RowLook.FONT_H) / 2, field.w - 2 * pad, frame.fieldHint(p));
         }
         drawList(d, t, p, mx, my);
         if (footShown) {

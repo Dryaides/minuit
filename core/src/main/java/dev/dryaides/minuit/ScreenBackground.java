@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What a minuit screen draws behind its panel, picked by the player on the theme page for the whole game:
@@ -13,6 +15,8 @@ import java.util.Locale;
  * <pre>{"texture": "mypack:textures/gui/bricks.png", "size": 16, "scale": 2, "tint": 0.6, "order": 100}</pre>
  * {@code size} is the texture's side in pixels, {@code scale} how many GUI pixels each texel takes,
  * {@code tint} how strongly the palette's well colour lies over the tile (0 for none, 1 for a plain fill).
+ * A pack adds one picture over the whole screen the same way, its size in pixels given:
+ * <pre>{"image": "mypack:textures/gui/harbour.png", "width": 1920, "height": 1080, "order": 110}</pre>
  *
  * @param id      the id saved in the config
  * @param nameKey the lang key of its name on the theme page; a pack's own background shows its id when the key is missing
@@ -35,6 +39,7 @@ public record ScreenBackground(String id, String nameKey, int order, Painter pai
         this.painter.paint(d, p, width, height);
     }
 
+    private static final Set<String> MISSING = ConcurrentHashMap.newKeySet();
     private static final List<ScreenBackground> BUILT_IN = List.of(
             builtIn(NONE, 0, (d, p, w, h) -> { }),
             builtIn("plain", 10, (d, p, w, h) -> d.fill(0, 0, w, h, base(p))),
@@ -101,6 +106,38 @@ public record ScreenBackground(String id, String nameKey, int order, Painter pai
                 d.fill(0, 0, w, h, alpha(base(p), Math.min(1F, tint)));
             }
         };
+    }
+
+    /**
+     * One picture of {@code width} by {@code height} pixels covering the screen, centred, the overflow cropped.
+     * When the picture is smaller than the window in screen pixels it grows by the smallest whole factor that
+     * covers it, so each of its pixels stays a square of screen pixels (pixel art keeps its grid); a picture larger
+     * than the window shrinks by the exact cover factor, since no whole factor below 1 exists.
+     */
+    @Incubating
+    public static Painter image(String texture, int width, int height) {
+        int tw = Math.max(1, width);
+        int th = Math.max(1, height);
+        return (d, p, w, h) -> {
+            if (!d.hasTexture(texture)) {
+                if (MISSING.add(texture)) {
+                    System.getLogger("minuit").log(System.Logger.Level.WARNING,
+                            "Screen background image " + texture + " is missing; drawing no background");
+                }
+                return;
+            }
+            int gs = Math.max(1, d.guiScale());
+            float s = coverScale(tw, th, w * gs, h * gs) / gs;
+            d.push((w - tw * s) / 2F, (h - th * s) / 2F, s);
+            d.blit(texture, 0, 0, 0, 0, tw, th, tw, th, 1F);
+            d.pop();
+        };
+    }
+
+    /** Screen pixels per picture pixel for {@link #image}: the cover factor, rounded up to a whole one from 1 on. */
+    static float coverScale(int width, int height, int screenW, int screenH) {
+        float k = Math.max(screenW / (float) width, screenH / (float) height);
+        return k > 1F ? (float) Math.ceil(k - 1E-4F) : k;
     }
 
     /** The page tone: the palette's backdrop where it sets one, else its well, opaque. */

@@ -476,8 +476,9 @@ public final class GlassFrame implements FrameStyle {
 
     @Override
     public void scroller(Draw d, Palette p, int x, int y, int h, int thumbY, int thumbH, boolean lit) {
-        paint(d, p, x, y, new Key("scroller", p, h, thumbY, thumbH, lit),
-                r -> this.base.scroller(r, p, 0, 0, h, thumbY, thumbH, lit));
+        int thumbAt = thumbY - y;
+        paint(d, p, x, y, new Key("scroller", p, h, thumbAt, thumbH, lit),
+                r -> this.base.scroller(r, p, 0, 0, h, thumbAt, thumbH, lit));
     }
 
     @Override

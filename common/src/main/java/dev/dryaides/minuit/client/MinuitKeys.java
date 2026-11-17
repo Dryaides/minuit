@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -23,6 +24,11 @@ public final class MinuitKeys {
 
         /** Back to the default key and modifier. */
         void reset(KeyMapping mapping);
+
+        /** The modifier the mapping holds now. */
+        default KeyPress.Modifier modifier(KeyMapping mapping) {
+            return KeyPress.Modifier.NONE;
+        }
     }
 
     private static Modifiers modifiers;
@@ -40,6 +46,13 @@ public final class MinuitKeys {
             @Override
             public String keyName() {
                 return mapping.getTranslatedKeyMessage().getString();
+            }
+
+            @Override
+            public int mouseButton() {
+                String saved = mapping.saveString();
+                return "key.mouse.left".equals(saved) ? 0 : "key.mouse.right".equals(saved) ? 1
+                        : "key.mouse.middle".equals(saved) ? 2 : -1;
             }
 
             @Override
@@ -76,6 +89,20 @@ public final class MinuitKeys {
             @Override
             public void unbind() {
                 set(KeyPress.Modifier.NONE, InputConstants.UNKNOWN);
+            }
+
+            @Override
+            public Object state() {
+                return Arrays.asList(mapping.saveString(),
+                        modifiers != null ? modifiers.modifier(mapping) : KeyPress.Modifier.NONE);
+            }
+
+            @Override
+            public void restore(Object state) {
+                if (state instanceof List && ((List<?>) state).size() == 2) {
+                    List<?> held = (List<?>) state;
+                    set((KeyPress.Modifier) held.get(1), InputConstants.getKey((String) held.get(0)));
+                }
             }
 
             @Override

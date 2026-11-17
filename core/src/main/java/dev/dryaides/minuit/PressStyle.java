@@ -11,7 +11,13 @@ public enum PressStyle {
     /** The inverse of {@link #OVERLAP}, an option only: every segment pushed flat, the selected one raised on its lip. */
     RAISED_SELECTED,
     /** Segments drawn apart as plain buttons, the selected one wearing the family's selected face. */
-    SEPARATE;
+    SEPARATE,
+    /**
+     * Flat labels with no button under them: the selected one in full text over a 2 px accent bar, the others
+     * soft until hovered. Tabs draw it as such; the toggle group draws it joined as {@link #OVERLAP} without the
+     * sink and the side rail as {@link #SEPARATE}.
+     */
+    LINE;
 
     /** True when a segment draws pushed (sunk, lipless). */
     public boolean pushed(boolean selected) {
@@ -75,15 +81,10 @@ public enum PressStyle {
                 } else if (selected[i] && style.corner() > 0) {
                     // A rounded button keeps its rims in the corner curve, which a straight outline would leave lit.
                     Shapes.squareSides = (i > 0 ? Shapes.SQUARE_LEFT : 0) | (i < n - 1 ? Shapes.SQUARE_RIGHT : 0);
-                    Shapes.ring(d, x0, y + sunk, w, h - sunk, Math.min(3, style.corner()), selectedEdge(p));
+                    int r = Math.min(3, style.corner());
+                    Shapes.ring(d, x0, y + sunk, w, h - sunk, r, selectedEdge(p));
+                    Shapes.ringGap(d, x0, y + sunk, w, h - sunk, r, faces[i]);
                     Shapes.squareSides = 0;
-                    // The family's lit rim leaves a light pixel just inside a rounded foot corner, which the ring misses.
-                    if (i == 0) {
-                        d.fill(x0 + 1, y + h - 2, x0 + 2, y + h - 1, faces[i]);
-                    }
-                    if (i == n - 1) {
-                        d.fill(x0 + w - 2, y + h - 2, x0 + w - 1, y + h - 1, faces[i]);
-                    }
                 } else if (selected[i]) {
                     outline(d, x0, y + sunk, w, h - sunk, selectedEdge(p));
                 }

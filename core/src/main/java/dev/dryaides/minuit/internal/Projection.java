@@ -12,6 +12,13 @@ public final class Projection {
 
     /** {x, y, z}: x right and y up in -1..1 on screen, z in 0..1 in front of the camera and 2 behind it. */
     public static double[] ndc(CameraPose camera, double x, double y, double z) {
+        double[] out = new double[3];
+        ndc(camera, x, y, z, out);
+        return out;
+    }
+
+    /** {@link #ndc(CameraPose, double, double, double)} into {@code out}, for per-frame loops. */
+    public static void ndc(CameraPose camera, double x, double y, double z, double[] out) {
         double yaw = Math.toRadians(camera.yaw());
         double pitch = Math.toRadians(camera.pitch());
         double dx = x - camera.x();
@@ -28,12 +35,17 @@ public final class Projection {
         double uz = rx * fy;
         double forward = dx * fx + dy * fy + dz * fz;
         if (forward <= NEAR) {
-            return new double[] {0, 0, 2};
+            out[0] = 0;
+            out[1] = 0;
+            out[2] = 2;
+            return;
         }
         double right = dx * rx + dz * rz;
         double up = dx * ux + dy * uy + dz * uz;
         double tan = Math.tan(Math.toRadians(camera.fov()) / 2.0);
         double aspect = camera.guiHeight() <= 0 ? 1.0 : camera.guiWidth() / (double) camera.guiHeight();
-        return new double[] {right / forward / (tan * aspect), up / forward / tan, 1.0 - NEAR / forward};
+        out[0] = right / forward / (tan * aspect);
+        out[1] = up / forward / tan;
+        out[2] = 1.0 - NEAR / forward;
     }
 }

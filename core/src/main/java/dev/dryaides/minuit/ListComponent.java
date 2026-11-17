@@ -4,15 +4,17 @@ import dev.dryaides.minuit.internal.Redraw;
 import dev.dryaides.minuit.internal.Lists;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 /**
  * A scrolling list of rows drawn by a callback, with a thin scrollbar. A row may hold widgets
  * ({@link #rowWidgets}): they take the clicks, the keyboard and Tab before the row does. Hovered rows
  * glow in and out as a button does.
  */
-public class ListComponent<T> extends BaseComponent {
+public class ListComponent<T> extends BaseComponent implements Deselectable {
 
     /** Draws one row inside the box it is given. */
     public interface RowRenderer<T> {
@@ -36,9 +38,14 @@ public class ListComponent<T> extends BaseComponent {
     private final RowRenderer<T> renderer;
     private final RowClick<T> onClick;
     private List<T> items = new ArrayList<>();
+    private List<String> emptyText = List.of();
     private RowWidgets<T> rowWidgets;
     /** Each row's widgets, moved up by the scroll as {@link ScrollComponent} moves its children. */
     private final List<List<BaseComponent>> widgets = new ArrayList<>();
+    /** Rows of unequal height ({@link #rowHeights}); null keeps the fixed {@code rowHeight}. */
+    private ToIntFunction<T> rowHeights;
+    /** Top of each row in the content, one entry more than rows: the last is the content height. */
+    private int[] tops;
     private final HoverGlows<T> glows = new HoverGlows<>();
     private final ScrollBar bar = new ScrollBar();
     private FrameStyle frame = FrameStyles.VANILLA;
@@ -47,6 +54,7 @@ public class ListComponent<T> extends BaseComponent {
     public boolean fit = true;
     /** The declared height: the most the box takes. */
     public int max;
+    private final Deselectable.State deselection = new Deselectable.State();
 
     public ListComponent(Box box, int rowHeight, RowRenderer<T> renderer, Consumer<T> onClick) {
         this(box, rowHeight, renderer, (item, index, mouseX, mouseY) -> onClick.accept(item));
@@ -62,7 +70,59 @@ public class ListComponent<T> extends BaseComponent {
 
     /** Sizes the box by the scroll rule, never under one row so an empty list keeps a visible well. */
     private void fitHeight() {
-        this.h = ScrollComponent.fitted(Math.max(this.rowHeight, this.items.size() * this.rowHeight), this.max, this.fit);
+        int content = contentHeight();
+        if (this.items.isEmpty()) {
+            // the well's 1 px edge on each side, as render draws the text inside it
+            content = Math.max(content, RowLook.emptyHeight(this.emptyText, this.w - 2) + 2);
+        }
+        this.h = ScrollComponent.fitted(Math.max(this.rowHeight, content), this.max, this.fit);
+    }
+
+    /**
+     * Gives each row its own height, in px, from its item (a sub-label row, a divider under 24 px); under 1 counts
+     * as 1. The fixed height given to the constructor still sizes an empty list and one scroll step of the wheel.
+     * Call it before {@link #setItems} or after: the rows lay out again either way.
+     */
+    @Incubating
+    public ListComponent<T> rowHeights(ToIntFunction<T> heights) {
+        this.rowHeights = heights;
+        layoutRows();
+        fitHeight();
+        this.bar.content(contentHeight(), this.h);
+        buildWidgets();
+        return this;
+    }
+
+    private void layoutRows() {
+        if (this.rowHeights == null) {
+            this.tops = null;
+            return;
+        }
+        this.tops = new int[this.items.size() + 1];
+        for (int i = 0; i < this.items.size(); i++) {
+            this.tops[i + 1] = this.tops[i] + Math.max(1, this.rowHeights.applyAsInt(this.items.get(i)));
+        }
+    }
+
+    private int contentHeight() {
+        return this.tops != null ? this.tops[this.items.size()] : this.items.size() * this.rowHeight;
+    }
+
+    private int top(int index) {
+        return this.tops != null ? this.tops[index] : index * this.rowHeight;
+    }
+
+    private int heightOf(int index) {
+        return this.tops != null ? this.tops[index + 1] - this.tops[index] : this.rowHeight;
+    }
+
+    /** The row holding content offset {@code offset}; equals the row count past the last row. */
+    private int rowIndexAt(int offset) {
+        if (this.tops == null) {
+            return offset / this.rowHeight;
+        }
+        int found = Arrays.binarySearch(this.tops, 0, this.items.size() + 1, offset);
+        return found >= 0 ? found : -found - 2;
     }
 
     /** Gives every row the widgets {@code build} makes, built again on each {@link #setItems}. */
@@ -74,8 +134,9 @@ public class ListComponent<T> extends BaseComponent {
 
     public void setItems(List<T> items) {
         this.items = new ArrayList<>(Lists.withoutNulls(items));
+        layoutRows();
         fitHeight();
-        this.bar.content(this.items.size() * this.rowHeight, this.h);
+        this.bar.content(contentHeight(), this.h);
         buildWidgets();
     }
 
@@ -106,7 +167,7 @@ public class ListComponent<T> extends BaseComponent {
 
     public void setScroll(double scroll) {
         int before = this.bar.offset();
-        this.bar.content(this.items.size() * this.rowHeight, this.h);
+        this.bar.content(contentHeight(), this.h);
         this.bar.offset((int) scroll);
         follow(before);
     }
@@ -123,11 +184,12 @@ public class ListComponent<T> extends BaseComponent {
         if (index < 0) {
             return;
         }
-        int rowTop = index * this.rowHeight;
+        int rowTop = top(index);
+        int rowBottom = rowTop + heightOf(index);
         if (rowTop < this.bar.offset()) {
             setScroll(rowTop);
-        } else if (rowTop + this.rowHeight > this.bar.offset() + this.h) {
-            setScroll(rowTop + this.rowHeight - this.h);
+        } else if (rowBottom > this.bar.offset() + this.h) {
+            setScroll(rowBottom - this.h);
         }
     }
 
@@ -148,7 +210,7 @@ public class ListComponent<T> extends BaseComponent {
     }
 
     private Box rowBox(int index, int scrolled) {
-        return new Box("row", this.x + 4, this.y + index * this.rowHeight - scrolled, this.w - 8 - ScrollBar.room(this.frame), this.rowHeight);
+        return new Box("row", this.x + 4, this.y + top(index) - scrolled, this.w - 8 - ScrollBar.room(this.frame), heightOf(index));
     }
 
     private List<BaseComponent> allWidgets() {
@@ -162,7 +224,7 @@ public class ListComponent<T> extends BaseComponent {
         Palette p = theme.palette();
         this.frame = theme.frame();
         fitHeight();
-        this.bar.content(this.items.size() * this.rowHeight, this.h);
+        this.bar.content(contentHeight(), this.h);
         this.frame.well(d, p, this.x, this.y, this.w, this.h, false);
         if (!this.focused) {
             allWidgets().forEach(w -> w.focused = false);
@@ -173,18 +235,18 @@ public class ListComponent<T> extends BaseComponent {
         this.glows.frame(Redraw.quietClock());
         d.scissor(this.x + 1, this.y + 1, this.x + this.w - 1, this.y + this.h - 1);
         int scroll = this.bar.offset();
-        int first = scroll / this.rowHeight;
+        int first = rowIndexAt(scroll);
         for (int i = first; i < this.items.size(); i++) {
-            int ry = this.y + i * this.rowHeight - scroll;
+            int ry = this.y + top(i) - scroll;
             if (ry > this.y + this.h) {
                 break;
             }
             T item = this.items.get(i);
-            boolean rowHover = in && my >= ry && my < ry + this.rowHeight;
+            boolean rowHover = in && my >= ry && my < ry + heightOf(i);
             boolean isSelected = java.util.Objects.equals(item, this.selected);
             float glow = this.glows.of(item, rowHover);
             if (isSelected || glow > 0F) {
-                theme.frame().row(d, p, this.x + 2, ry + 1, this.w - 4 - ScrollBar.room(this.frame), this.rowHeight - 2,
+                theme.frame().row(d, p, this.x + 2, ry + 1, this.w - 4 - ScrollBar.room(this.frame), heightOf(i) - 2,
                         isSelected ? p.primary() : Shapes.mix(Shapes.alpha(p.raised(), 0), p.raised(), glow));
             }
             this.renderer.draw(d, theme, item, rowBox(i, scroll), rowHover, isSelected);
@@ -192,8 +254,11 @@ public class ListComponent<T> extends BaseComponent {
                 w.draw(d, theme, cx, cy, this.delta);
             }
         }
+        if (this.items.isEmpty()) {
+            RowLook.drawEmpty(d, p, this.emptyText, this.active, this.x + 1, this.y + 1, this.w - 2, this.h - 2);
+        }
         d.endScissor();
-        this.bar.content(this.items.size() * this.rowHeight, this.h);
+        this.bar.content(contentHeight(), this.h);
         int barX = barX();
         this.bar.draw(d, theme, barX, this.y + 2, this.h - 4, hovered && this.bar.overThumb(mx, my, barX, this.y + 2, this.h - 4));
     }
@@ -209,7 +274,7 @@ public class ListComponent<T> extends BaseComponent {
         if (!isOver(mx, my) || mx >= barX()) {
             return -1;
         }
-        int index = (int) ((my - this.y + this.bar.offset()) / this.rowHeight);
+        int index = rowIndexAt((int) (my - this.y + this.bar.offset()));
         return index >= 0 && index < this.items.size() ? index : -1;
     }
 
@@ -237,14 +302,14 @@ public class ListComponent<T> extends BaseComponent {
     public boolean mouseClicked(double mx, double my, int button) {
         if (this.active && button == 0 && isOver(mx, my) && mx >= barX()) {
             int before = this.bar.offset();
-            this.bar.content(this.items.size() * this.rowHeight, this.h);
+            this.bar.content(contentHeight(), this.h);
             boolean held = this.bar.press(mx, my, barX(), this.y + 2, this.h - 4);
             follow(before);
             return held;
         }
         int index = this.active ? indexAt(mx, my) : -1;
         if (index < 0) {
-            return false;
+            return this.active && button == 0 && isOver(mx, my) && deselect();
         }
         for (BaseComponent w : allWidgets()) {
             w.focused = this.focused && w.visible && w.active && w.takesFocus() && w.isOver(mx, my);
@@ -260,6 +325,73 @@ public class ListComponent<T> extends BaseComponent {
         click();
         this.onClick.clicked(row, index, (int) mx - box.x(), (int) my - box.y());
         return true;
+    }
+
+    /** Sets {@link #selected} from code: no callback runs, the list does not scroll to it. */
+    @Incubating
+    public ListComponent<T> selected(T selected) {
+        this.selected = selected;
+        return this;
+    }
+
+    @Incubating
+    public T selected() {
+        return this.selected;
+    }
+
+    /** Sets {@link #fit}. */
+    @Incubating
+    public ListComponent<T> fit(boolean fit) {
+        this.fit = fit;
+        return this;
+    }
+
+    @Incubating
+    public boolean fit() {
+        return this.fit;
+    }
+
+    /** Sets {@link #max}. */
+    @Incubating
+    public ListComponent<T> max(int max) {
+        this.max = max;
+        return this;
+    }
+
+    @Incubating
+    public int max() {
+        return this.max;
+    }
+
+    /**
+     * Text shown centred in the box, in the faint ink, while there are no rows: one paragraph per argument, none
+     * by default. For an icon, a title or an action button, put an {@link EmptyStateComponent} over the list instead.
+     */
+    @Incubating
+    public ListComponent<T> emptyText(String... lines) {
+        this.emptyText = lines == null ? List.of() : java.util.Arrays.asList(lines.clone());
+        fitHeight();
+        return this;
+    }
+
+    /** False keeps the selection when the player clicks the list's empty space or the panel clears ({@link Deselectable}). */
+    @Incubating
+    public ListComponent<T> deselectOnEmpty(boolean on) {
+        this.deselection.on = on;
+        return this;
+    }
+
+    /** Runs when the player clears the selection ({@link Deselectable}); the row click callback does not run. */
+    @Incubating
+    public ListComponent<T> onDeselect(Runnable callback) {
+        this.deselection.onDeselect = callback;
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public boolean deselect() {
+        return this.deselection.clear(this.selected != null, () -> this.selected = null);
     }
 
     @Override

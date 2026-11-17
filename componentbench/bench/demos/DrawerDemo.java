@@ -8,7 +8,12 @@ import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.BenchAccess;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.DescriptionListComponent;
 import dev.dryaides.minuit.DrawerComponent;
+import dev.dryaides.minuit.ProgressComponent;
+import dev.dryaides.minuit.StackComponent;
+import dev.dryaides.minuit.GridComponent;
+import dev.dryaides.minuit.Picture;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.SliderComponent;
 import dev.dryaides.minuit.SurfaceSide;
@@ -54,6 +59,20 @@ public final class DrawerDemo implements Demo {
         });
 
         stage.state("top", W, H, s -> new Rig(s).opened(SurfaceSide.TOP, 76));
+
+        stage.state("stacked content", W, 170, s -> {
+            Rig r = new Rig(s);
+            DrawerComponent d = r.drawer(SurfaceSide.RIGHT, 180);
+            StackComponent stack = new StackComponent(new Box("stack", 0, 0, 160, 0)).gap(6);
+            stack.add(new DescriptionListComponent(new Box("facts", 0, 0, 0, 0)).row("Round", "2 / 5").row("Players", "3").row("Phase", "Voting"));
+            ProgressComponent bar = stack.add(new ProgressComponent(new Box("bar", 0, 0, 0, 10)));
+            bar.fraction = 0.4F;
+            bar.color = 0xFF4CAF50;
+            bar.split(0xFF555555);
+            d.content(stack);
+            d.open(s.panel());
+            s.waitMs(OPENED);
+        });
 
         stage.state("half way in", W, H, s -> {
             DrawerComponent d = new Rig(s).drawer(SurfaceSide.RIGHT, 140);
@@ -240,6 +259,16 @@ public final class DrawerDemo implements Demo {
             a.open(s.panel());
             b.open(s.panel());
             c.open(s.panel());
+            s.waitMs(OPENED);
+        });
+
+        stage.state("non-modal sheet pushes a grid from three columns to two", W, H, s -> {
+            java.util.List<Picture> shots = Shots.gallery();
+            GridComponent<Picture> grid = s.add(new GridComponent<>(new Box("grid", 8, 8, W - 16, 0), 3, 34, 4, 4, shots,
+                    Picture.cells(p -> p, Picture::caption), p -> { }).minCellWidth(60));
+            DrawerComponent d = s.add(new DrawerComponent(new Box("area", 0, 0, W, H), SurfaceSide.RIGHT, 90)
+                    .title("World details").message(BODY).modal(false).push(grid));
+            d.open(s.panel());
             s.waitMs(OPENED);
         });
     }

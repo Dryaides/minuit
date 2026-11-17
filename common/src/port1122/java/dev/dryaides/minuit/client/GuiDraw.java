@@ -6,7 +6,7 @@ import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
 import dev.dryaides.minuit.SpriteIcon;
 import dev.dryaides.minuit.internal.GuiPart;
-import dev.dryaides.minuit.internal.Maths;
+import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
 import dev.dryaides.minuit.port.mc.GameSprites;
@@ -150,8 +150,8 @@ public final class GuiDraw extends Draw {
             return false;
         }
         GuiUtils.preItemToolTip(stack);
-        GuiUtils.drawHoveringText(stack, screen.getItemToolTip(stack), mx, my, screen.width, screen.height, -1,
-                this.font);
+        unscaled(() -> GuiUtils.drawHoveringText(stack, screen.getItemToolTip(stack), screenX(mx), screenY(my),
+                screen.width, screen.height, -1, this.font));
         GuiUtils.postItemToolTip();
         afterTooltip();
         return true;
@@ -163,10 +163,15 @@ public final class GuiDraw extends Draw {
      */
     @Override
     public void sprite(String atlas, String sprite, int x, int y, int w, int h, float alpha) {
-        if (SpriteIcon.GUI.equals(atlas) || GameSprites.atlasMarker(this, atlas, sprite, x, y, w, h, alpha)) {
+        spriteTinted(atlas, sprite, x, y, w, h, NineSlice.white(alpha));
+    }
+
+    @Override
+    public void spriteTinted(String atlas, String sprite, int x, int y, int w, int h, int argb) {
+        if (SpriteIcon.GUI.equals(atlas) || GameSprites.atlasMarker(this, atlas, sprite, x, y, w, h, argb)) {
             return;
         }
-        textured(alpha, () -> GameSprites.atlas(atlas, sprite, x, y, w, h));
+        textured(argb, () -> GameSprites.atlas(atlas, sprite, x, y, w, h));
     }
 
     @Override
@@ -287,27 +292,35 @@ public final class GuiDraw extends Draw {
         GlStateManager.disableBlend();
     }
 
-    /** The texture blits take no colour: alpha goes through the GL colour. */
-    private static void textured(float alpha, Runnable blit) {
+    /** The texture blits take no colour: the colour goes through the GL colour. */
+    private void textured(int tint, Runnable blit) {
+        int argb = faded(tint);
         translucent(() -> {
-            GlStateManager.color(1F, 1F, 1F, Maths.clamp(alpha, 0F, 1F));
+            GlStateManager.color((argb >> 16 & 0xFF) / 255F, (argb >> 8 & 0xFF) / 255F, (argb & 0xFF) / 255F,
+                    (argb >>> 24) / 255F);
             blit.run();
             GlStateManager.color(1F, 1F, 1F, 1F);
         });
     }
 
-    private void textured(ResourceLocation texture, float alpha, Runnable blit) {
-        textured(alpha, () -> {
+    private void textured(ResourceLocation texture, int argb, Runnable blit) {
+        textured(argb, () -> {
             this.mc.getTextureManager().bindTexture(texture);
             blit.run();
         });
     }
 
     @Override
+    public boolean hasTexture(String texture) {
+        return ThemeReload.hasTexture(texture);
+    }
+
+    @Override
     public void blit(String texture, int x, int y, int u, int v, int w, int h, int texW, int texH, float alpha) {
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(id, alpha, () -> Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, w, h, texW, texH));
+            textured(id, NineSlice.white(alpha),
+                    () -> Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, w, h, texW, texH));
         }
     }
 
@@ -318,18 +331,30 @@ public final class GuiDraw extends Draw {
         }
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(id, alpha, () -> Gui.drawScaledCustomSizeModalRect(x, y, 0F, 0F, texW, texH, w, h, texW, texH));
+            textured(id, NineSlice.white(alpha),
+                    () -> Gui.drawScaledCustomSizeModalRect(x, y, 0F, 0F, texW, texH, w, h, texW, texH));
         }
     }
 
     @Override
     public void blitRegion(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
                            int texW, int texH, float alpha) {
+        blitTinted(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, NineSlice.white(alpha));
+    }
+
+    @Override
+    public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, int argb) {
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(id, alpha,
+            textured(id, argb,
                     () -> Gui.drawScaledCustomSizeModalRect(x, y, u, v, regionW, regionH, w, h, texW, texH));
         }
+    }
+
+    @Override
+    public boolean tints() {
+        return true;
     }
 
     @Override
@@ -403,8 +428,8 @@ public final class GuiDraw extends Draw {
             coloured.add((i == 0 ? TextFormatting.WHITE : TextFormatting.GRAY) + lines.get(i));
         }
         ScaledResolution screen = new ScaledResolution(this.mc);
-        GuiUtils.drawHoveringText(coloured, x, y, screen.getScaledWidth(), screen.getScaledHeight(), TOOLTIP_WIDTH,
-                this.font);
+        unscaled(() -> GuiUtils.drawHoveringText(coloured, screenX(x), screenY(y), screen.getScaledWidth(),
+                screen.getScaledHeight(), TOOLTIP_WIDTH, this.font));
         afterTooltip();
     }
 

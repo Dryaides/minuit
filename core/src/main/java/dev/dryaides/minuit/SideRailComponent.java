@@ -84,7 +84,7 @@ public class SideRailComponent extends BaseComponent {
         return style(switch (press) {
             case OVERLAP -> Style.OVERLAP;
             case RAISED_SELECTED -> Style.RAISED_SELECTED;
-            case SEPARATE -> Style.SEPARATE;
+            case SEPARATE, LINE -> Style.SEPARATE;
         });
     }
 

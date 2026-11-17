@@ -180,5 +180,16 @@ public final class StepsDemo implements Demo {
             c.visible = false;
             clickStep(s, c, 1);
         });
+
+        stage.state("column with set states and values", W, 80, s -> {
+            StepsComponent c = s.add(column(70).current(1)
+                    .state(2, StepsComponent.State.DONE)
+                    .state(3, StepsComponent.State.LOCKED, "Needs Players first")
+                    .value(0, "25x12x25").value(2, "test")
+                    .onStep(i -> { }));
+            s.move(8 + 6, 8 + 3 * 21 + 6);
+        });
+
+        stage.state("optional step in a row", W, H, s -> s.add(row().current(1).state(2, StepsComponent.State.OPTIONAL)));
     }
 }

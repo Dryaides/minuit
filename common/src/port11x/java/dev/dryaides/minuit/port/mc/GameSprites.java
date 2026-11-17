@@ -53,11 +53,11 @@ public final class GameSprites {
 
     /** A sprite of the 1.20.5 {@code map_decorations} atlas drawn from the sheet; false for any other atlas. */
     public static boolean atlasMarker(GuiDraw d, ResourceLocation atlas, ResourceLocation id, int x, int y, int w, int h,
-                                      float alpha) {
+                                      int argb) {
         if (!atlas.getNamespace().equals("minecraft") || !atlas.getPath().equals("map_decorations")) {
             return false;
         }
-        marker(d, id.getPath(), x, y, w, h, alpha);
+        marker(d, id.getPath(), x, y, w, h, argb);
         return true;
     }
 
@@ -69,14 +69,14 @@ public final class GameSprites {
         if (!texture.startsWith(MARKER_FILES) || !texture.endsWith(".png")) {
             return false;
         }
-        marker(d, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, alpha);
+        marker(d, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, NineSlice.white(alpha));
         return true;
     }
 
-    private static void marker(GuiDraw d, String name, int x, int y, int w, int h, float alpha) {
+    private static void marker(GuiDraw d, String name, int x, int y, int w, int h, int argb) {
         int i = MARKERS.indexOf(name);
         if (i >= 0) {
-            d.blitRegion(MAP_ICONS, x, y, w, h, i % 16 * 8, i / 16 * 8, 8, 8, 128, 128, alpha);
+            d.blitTinted(MAP_ICONS, x, y, w, h, i % 16 * 8, i / 16 * 8, 8, 8, 128, 128, argb);
         }
     }
 

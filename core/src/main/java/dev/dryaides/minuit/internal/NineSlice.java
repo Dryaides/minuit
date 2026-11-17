@@ -25,8 +25,44 @@ public final class NineSlice {
         blit(d, r, pieces(r, x, y, w, h), alpha);
     }
 
+    /** {@link #draw(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
+    public static void draw(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
+        blit(d, r, pieces(r, x, y, w, h), argb);
+    }
+
     /** What {@link #draw(Draw, PartTable.Region, int, int, int, int, float)} draws, without building the pieces. */
     public static void tile(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha) {
+        if (d.tints()) {
+            tile(d, r, x, y, w, h, white(alpha));
+            return;
+        }
+        tile(d, r, x, y, w, h, alpha, 0, false);
+    }
+
+    /** {@link #tile(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
+    public static void tile(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
+        tile(d, r, x, y, w, h, 0F, argb, true);
+    }
+
+    /**
+     * Corners at their size, edges stretched along their length only, the centre both ways: the stretched
+     * counterpart of {@link #tile(Draw, PartTable.Region, int, int, int, int, float)}.
+     */
+    public static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha) {
+        if (d.tints()) {
+            stretch(d, r, x, y, w, h, white(alpha));
+            return;
+        }
+        stretch(d, r, x, y, w, h, alpha, 0, false);
+    }
+
+    /** {@link #stretch(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
+    public static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
+        stretch(d, r, x, y, w, h, 0F, argb, true);
+    }
+
+    private static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha, int argb,
+                                boolean tinted) {
         int left = Math.min(r.left(), w / 2);
         int right = Math.min(r.right(), w / 2);
         int top = Math.min(r.top(), h / 2);
@@ -41,7 +77,44 @@ public final class NineSlice {
                 int tw = cut(col + 1, x, left, right, w) - tx;
                 int su = cut(col, r.u(), left, right, r.w());
                 int uw = cut(col + 1, r.u(), left, right, r.w()) - su;
-                repeat(d, r, tx, ty, tw, th, su, sv, uw, vh, alpha);
+                if (tw > 0 && th > 0 && uw > 0 && vh > 0) {
+                    region(d, r, tx, ty, tw, th, su, sv, uw, vh, alpha, argb, tinted);
+                }
+            }
+        }
+    }
+
+    /** {@code alpha} (0 to 1) as an ARGB white. */
+    public static int white(float alpha) {
+        return Math.round(Math.max(0F, Math.min(1F, alpha)) * 255F) << 24 | 0x00FFFFFF;
+    }
+
+    private static void region(Draw d, PartTable.Region r, int x, int y, int w, int h, int u, int v, int uw, int vh,
+                               float alpha, int argb, boolean tinted) {
+        if (tinted) {
+            d.blitTinted(r.texture(), x, y, w, h, u, v, uw, vh, r.texW(), r.texH(), argb);
+        } else {
+            d.blitRegion(r.texture(), x, y, w, h, u, v, uw, vh, r.texW(), r.texH(), alpha);
+        }
+    }
+
+    private static void tile(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha, int argb,
+                             boolean tinted) {
+        int left = Math.min(r.left(), w / 2);
+        int right = Math.min(r.right(), w / 2);
+        int top = Math.min(r.top(), h / 2);
+        int bottom = Math.min(r.bottom(), h / 2);
+        for (int row = 0; row < 3; row++) {
+            int ty = cut(row, y, top, bottom, h);
+            int th = cut(row + 1, y, top, bottom, h) - ty;
+            int sv = cut(row, r.v(), top, bottom, r.h());
+            int vh = cut(row + 1, r.v(), top, bottom, r.h()) - sv;
+            for (int col = 0; col < 3; col++) {
+                int tx = cut(col, x, left, right, w);
+                int tw = cut(col + 1, x, left, right, w) - tx;
+                int su = cut(col, r.u(), left, right, r.w());
+                int uw = cut(col + 1, r.u(), left, right, r.w()) - su;
+                repeat(d, r, tx, ty, tw, th, su, sv, uw, vh, alpha, argb, tinted);
             }
         }
     }
@@ -58,7 +131,7 @@ public final class NineSlice {
 
     /** The other {@code repeat}, blitted as it goes. */
     private static void repeat(Draw d, PartTable.Region r, int x, int y, int w, int h, int u, int v, int uw, int vh,
-                               float alpha) {
+                               float alpha, int argb, boolean tinted) {
         if (w <= 0 || h <= 0 || uw <= 0 || vh <= 0) {
             return;
         }
@@ -82,8 +155,7 @@ public final class NineSlice {
                     cy -= ny;
                     ph++;
                 }
-                d.blitRegion(r.texture(), px, py, pw, ph, u + (uw - pw) / 2, v + (vh - ph) / 2, pw, ph, r.texW(),
-                        r.texH(), alpha);
+                region(d, r, px, py, pw, ph, u + (uw - pw) / 2, v + (vh - ph) / 2, pw, ph, alpha, argb, tinted);
                 py += ph;
             }
             px += pw;
@@ -126,8 +198,18 @@ public final class NineSlice {
     }
 
     private static void blit(Draw d, PartTable.Region r, List<Piece> pieces, float alpha) {
+        if (d.tints()) {
+            blit(d, r, pieces, white(alpha));
+            return;
+        }
         for (Piece p : pieces) {
             d.blitRegion(r.texture(), p.x(), p.y(), p.w(), p.h(), p.u(), p.v(), p.uw(), p.vh(), r.texW(), r.texH(), alpha);
+        }
+    }
+
+    private static void blit(Draw d, PartTable.Region r, List<Piece> pieces, int argb) {
+        for (Piece p : pieces) {
+            d.blitTinted(r.texture(), p.x(), p.y(), p.w(), p.h(), p.u(), p.v(), p.uw(), p.vh(), r.texW(), r.texH(), argb);
         }
     }
 

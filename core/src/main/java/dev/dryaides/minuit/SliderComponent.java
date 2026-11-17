@@ -20,6 +20,7 @@ public class SliderComponent extends BaseComponent {
     private final IntConsumer onChange;
     private IntConsumer onCommit = v -> { };
     private IntFunction<String> label = Integer::toString;
+    private IntFunction<String> notches;
     private int step = 1;
     /** The width the value text took at the last draw, which the track leaves free. */
     private int valueRoom = VALUE_ROOM;
@@ -50,6 +51,17 @@ public class SliderComponent extends BaseComponent {
     /** The text written for a value, in place of the bare number. */
     public SliderComponent label(IntFunction<String> format) {
         this.label = format;
+        return this;
+    }
+
+    /**
+     * Writes a label under each tick of a stepped track (the values {@code min}, {@code min + step}, ... and
+     * {@code max}) and drops the value text at the right, so the track runs the full width. A label that would
+     * touch its neighbour is left out. Needs a box about 24 px tall; the game's own slider look ignores it.
+     */
+    @Incubating
+    public SliderComponent notches(IntFunction<String> format) {
+        this.notches = format;
         return this;
     }
 
@@ -115,6 +127,48 @@ public class SliderComponent extends BaseComponent {
         return spare >= floor ? spare : 0;
     }
 
+    public SliderComponent active(boolean value) {
+        this.active = value;
+        return this;
+    }
+
+    @Override
+    public SliderComponent tooltip(String... lines) {
+        super.tooltip(lines);
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public SliderComponent disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return this;
+    }
+
+    /** Sets {@link #value} from code, as written: no snap, no {@code onChange}. */
+    @Incubating
+    public SliderComponent value(int value) {
+        this.value = value;
+        return this;
+    }
+
+    @Incubating
+    public int value() {
+        return this.value;
+    }
+
+    /** Sets {@link #capped}. */
+    @Incubating
+    public SliderComponent capped(boolean capped) {
+        this.capped = capped;
+        return this;
+    }
+
+    @Incubating
+    public boolean capped() {
+        return this.capped;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
@@ -130,11 +184,13 @@ public class SliderComponent extends BaseComponent {
                     this.active ? p.raisedText() : p.disabledText());
             return;
         }
-        int wanted = Math.max(d.width(this.label.apply(this.min)), d.width(this.label.apply(this.max))) + 4;
+        int wanted = this.notches != null ? 0
+                : Math.max(d.width(this.label.apply(this.min)), d.width(this.label.apply(this.max))) + 4;
         this.valueRoom = labelRoom(wanted, VALUE_ROOM, this.w - 8 - TRACK_MIN_W, LABEL_FLOOR_W);
         int tx = this.x + 4;
         int tw = trackWidth();
-        int ty = this.y + this.h / 2 - 2;
+        int mid = this.notches == null ? this.h / 2 : Math.max(5, (this.h - 10) / 2);
+        int ty = this.y + mid - 2;
         int filled = handleOffset();
         int steps = ticks();
         theme.frame().groove(d, p, tx - 2, ty, tw + 4, 4, filled + 2, steps, this.active);
@@ -142,12 +198,34 @@ public class SliderComponent extends BaseComponent {
             d.fill(tx + tw + 2, ty - 2, tx + tw + 4, ty + 6, p.frame());
         }
         if (this.active) {
-            theme.frame().knob(d, p, tx + filled - 3, this.y + this.h / 2 - 4, this.dragging || this.hoverAnim >= 0.5F);
+            theme.frame().knob(d, p, tx + filled - 3, this.y + mid - 4, this.dragging || this.hoverAnim >= 0.5F);
+        }
+        if (this.notches != null) {
+            drawNotches(d, p, tx, tw);
         }
         if (this.valueRoom > 0) {
             String shown = d.ellipsize(number, this.valueRoom - 4);
             d.text(shown, this.x + this.w - 2 - d.width(shown), this.y + (this.h - 8) / 2 + 1,
                     this.active ? p.text() : p.disabledText());
+        }
+    }
+
+    private void drawNotches(Draw d, Palette p, int tx, int tw) {
+        int n = ticks();
+        int ly = this.y + this.h - 9;
+        int free = this.x;
+        for (int i = 0; i <= n; i++) {
+            int v = i == n ? this.max : this.min + i * this.step;
+            String text = this.notches.apply(v);
+            int width = d.width(text);
+            int cx = tx + Math.round((n == 0 ? 0F : (float) i / n) * tw);
+            int left = Maths.clamp(cx - width / 2, this.x, Math.max(this.x, this.x + this.w - width));
+            if (left < free) {
+                continue;
+            }
+            int ink = !this.active ? p.disabledText() : v == this.value ? p.text() : p.textSoft();
+            d.text(text, left, ly, ink);
+            free = left + width + 3;
         }
     }
 

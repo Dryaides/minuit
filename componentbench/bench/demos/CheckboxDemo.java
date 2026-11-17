@@ -102,6 +102,13 @@ public final class CheckboxDemo implements Demo {
             }
             s.click(X + 16, 28);
         });
+        stage.state("filter chips, one on, one hovered", W, 30, s -> {
+            int w1 = CheckboxComponent.chipWidth("Installed", 16);
+            s.add(new CheckboxComponent(new Box("a", X, 6, w1, 16), "Installed", true, v -> { }).chip(true));
+            int w2 = CheckboxComponent.chipWidth("Friends", 16);
+            s.add(new CheckboxComponent(new Box("b", X + w1 + 4, 6, w2, 16), "Friends", false, v -> { }).chip(true));
+            s.move(X + w1 + 10, 12);
+        });
     }
 
     /** A parent over children: the children set it off, on or mixed, a click on it sets them all. */

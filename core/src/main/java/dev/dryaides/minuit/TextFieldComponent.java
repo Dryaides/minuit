@@ -36,6 +36,8 @@ public class TextFieldComponent extends BaseComponent {
     };
 
     private static final int PAD = 4;
+    private static final int ICON = 9;
+    private static final int ICON_GAP = 3;
 
     private final Consumer<String> onChange;
     private String text;
@@ -56,6 +58,9 @@ public class TextFieldComponent extends BaseComponent {
     /** Pixel width of each prefix of the text, measured at the last draw, to place the cursor under the mouse. */
     private int[] prefixWidths = {0};
     /** When the cursor last moved or the field took the keyboard: the blink starts lit from there. */
+    private Icon leading;
+    private boolean clearButton;
+    private boolean masked;
     private long blinkFrom;
     private int blinkCursor = -1;
 
@@ -92,6 +97,36 @@ public class TextFieldComponent extends BaseComponent {
         return this;
     }
 
+    /** A glyph at the start of the field, such as {@link Icon#SEARCH}; null removes it. */
+    @Incubating
+    public TextFieldComponent leadingIcon(Icon icon) {
+        this.leading = icon;
+        return this;
+    }
+
+    /** An X at the end of the field while it holds text; a click empties it and calls the change listener. */
+    @Incubating
+    public TextFieldComponent clearButton(boolean value) {
+        this.clearButton = value;
+        return this;
+    }
+
+    private int leftRoom() {
+        return this.leading != null ? ICON + ICON_GAP : 0;
+    }
+
+    private boolean showsClear() {
+        return this.clearButton && !this.text.isEmpty() && this.active;
+    }
+
+    private int rightRoom() {
+        return showsClear() ? ICON + ICON_GAP : 0;
+    }
+
+    private boolean overClear(double mx, double my) {
+        return showsClear() && isOver(mx, my) && mx >= this.x + this.w - PAD - ICON - 1;
+    }
+
     public String text() {
         return this.text;
     }
@@ -125,19 +160,73 @@ public class TextFieldComponent extends BaseComponent {
         return true;
     }
 
+    public TextFieldComponent active(boolean value) {
+        this.active = value;
+        return this;
+    }
+
+    @Override
+    public TextFieldComponent tooltip(String... lines) {
+        super.tooltip(lines);
+        return this;
+    }
+
+    /**
+     * Draws each character as the family's {@link FrameStyle#maskGlyph mask glyph}, as a password field: the
+     * caret and selection still work on the real text, copy and cut do nothing, and no cut-text tip shows it.
+     */
+    @Incubating
+    public TextFieldComponent masked(boolean on) {
+        this.masked = on;
+        cutTip(!on);
+        return this;
+    }
+
+    @Incubating
+    public boolean masked() {
+        return this.masked;
+    }
+
+    @Override
+    @Incubating
+    public TextFieldComponent disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return this;
+    }
+
+    /**
+     * Draws the field in the error look, with {@code message} as its tip; {@code invalid()} with no message makes
+     * it valid again. Any value is still accepted: checking is the mod's, or a {@link FormFieldComponent}'s.
+     */
+    @Incubating
+    public TextFieldComponent invalid(String... message) {
+        markInvalid(message);
+        return this;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
         theme.frame().field(d, p, this.x, this.y, this.w, this.h, this.focused);
         int ink = theme.frame().fieldText(p);
+        String shown = this.masked ? theme.frame().maskGlyph().repeat(this.text.length()) : this.text;
+        int glyph = this.masked ? theme.frame().maskGlyph().length() : 1;
         int[] widths = new int[this.text.length() + 1];
         for (int i = 1; i <= this.text.length(); i++) {
-            widths[i] = d.width(this.text.substring(0, i));
+            widths[i] = d.width(shown.substring(0, i * glyph));
         }
         this.prefixWidths = widths;
-        int left = this.x + PAD;
-        int room = this.w - 2 * PAD;
+        int left = this.x + PAD + leftRoom();
+        int room = this.w - 2 * PAD - leftRoom() - rightRoom();
         int ty = this.y + (this.h - 8) / 2;
+        int iy = this.y + (this.h - ICON) / 2;
+        if (this.leading != null) {
+            theme.icon(this.leading).draw(d, this.x + PAD, iy, theme.frame().fieldHint(p), 1F);
+        }
+        if (showsClear()) {
+            int cx = this.x + this.w - PAD - ICON;
+            theme.icon(Icon.CLOSE).draw(d, cx, iy, overClear(mx, my) ? ink : theme.frame().fieldHint(p), 1F);
+        }
         if (this.text.isEmpty() && !this.focused) {
             d.textFit(this.placeholder, left, ty, room, theme.frame().fieldHint(p));
             return;
@@ -155,11 +244,11 @@ public class TextFieldComponent extends BaseComponent {
         if (this.focused && sel[0] < sel[1]) {
             d.fill(Math.max(left, origin + widths[sel[0]]), ty - 1, Math.min(left + room, origin + widths[sel[1]]), ty + 9,
                     p.primary());
-            d.text(this.text.substring(0, sel[0]), origin, ty, ink);
-            d.text(this.text.substring(sel[0], sel[1]), origin + widths[sel[0]], ty, p.primaryText());
-            d.text(this.text.substring(sel[1]), origin + widths[sel[1]], ty, ink);
+            d.text(shown.substring(0, sel[0] * glyph), origin, ty, ink);
+            d.text(shown.substring(sel[0] * glyph, sel[1] * glyph), origin + widths[sel[0]], ty, p.primaryText());
+            d.text(shown.substring(sel[1] * glyph), origin + widths[sel[1]], ty, ink);
         } else {
-            d.text(this.text, origin, ty, ink);
+            d.text(shown, origin, ty, ink);
         }
         if (this.focused && cursorLit()) {
             d.fill(origin + cursorX, ty - 1, origin + cursorX + 1, ty + 9, ink);
@@ -172,7 +261,7 @@ public class TextFieldComponent extends BaseComponent {
 
     /** The character boundary nearest to a mouse x. */
     private int indexAt(double mx) {
-        double local = mx - (this.x + PAD) + this.shift;
+        double local = mx - (this.x + PAD + leftRoom()) + this.shift;
         int[] widths = this.prefixWidths;
         int best = 0;
         for (int i = 1; i < widths.length && i <= this.text.length(); i++) {
@@ -187,6 +276,14 @@ public class TextFieldComponent extends BaseComponent {
     public boolean mouseClicked(double mx, double my, int button) {
         if (!this.active || button != 0 || !isOver(mx, my)) {
             return false;
+        }
+        if (overClear(mx, my)) {
+            BaseComponent.click();
+            this.cursor = 0;
+            this.anchor = 0;
+            this.shift = 0;
+            set("");
+            return true;
         }
         moveCursor(indexAt(mx), false);
         this.selecting = true;
@@ -223,12 +320,12 @@ public class TextFieldComponent extends BaseComponent {
             case BACKSPACE -> replace(sel[0] < sel[1] ? sel[0] : Math.max(0, this.cursor - 1), sel[1], "");
             case DELETE -> replace(sel[0], sel[0] < sel[1] ? sel[1] : Math.min(this.text.length(), this.cursor + 1), "");
             case COPY -> {
-                if (sel[0] < sel[1]) {
+                if (sel[0] < sel[1] && !this.masked) {
                     clipboard.set(this.text.substring(sel[0], sel[1]));
                 }
             }
             case CUT -> {
-                if (sel[0] < sel[1]) {
+                if (sel[0] < sel[1] && !this.masked) {
                     clipboard.set(this.text.substring(sel[0], sel[1]));
                     replace(sel[0], sel[1], "");
                 }
@@ -285,5 +382,11 @@ public class TextFieldComponent extends BaseComponent {
         this.cursor = Math.min(this.cursor, value.length());
         this.anchor = this.cursor;
         this.onChange.accept(value);
+    }
+
+    /** An Escape the field leaves unused closes the screen at once, as in a vanilla text box, not a second press. */
+    @Override
+    protected boolean passesKeys() {
+        return true;
     }
 }

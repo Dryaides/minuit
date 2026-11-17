@@ -94,11 +94,25 @@ final class RowLook {
 
     /** The text shown with no rows: centred in the body, wrapped, and cut where the body ends. */
     static void drawEmpty(Draw d, Palette p, String text, boolean active, int left, int top, int width, int height) {
-        if (text == null || text.isEmpty() || height <= 0) {
+        drawEmpty(d, p, text == null ? List.of() : List.of(text), active, left, top, width, height);
+    }
+
+    /** As {@link #drawEmpty(Draw, Palette, String, boolean, int, int, int, int)}, each paragraph on lines of its own. */
+    static void drawEmpty(Draw d, Palette p, List<String> paragraphs, boolean active, int left, int top, int width,
+                          int height) {
+        if (height <= 0) {
             return;
         }
         int room = Math.max(1, width - 2 * EMPTY_PAD);
-        List<String> lines = d.wrapAll(text, room);
+        List<String> lines = new java.util.ArrayList<>();
+        for (String text : paragraphs) {
+            if (text != null && !text.isEmpty()) {
+                lines.addAll(d.wrapAll(text, room));
+            }
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
         int count = Math.min(Math.max(1, height / LINE_H), lines.size());
         int lineY = top + Math.max(0, (height - count * LINE_H) / 2) + 1;
         int ink = ink(p, p.well(), false, active);
@@ -106,10 +120,29 @@ final class RowLook {
         int middle = left + width / 2;
         d.scissor(left, top, left + width, top + height);
         for (int i = 0; i < count; i++) {
-            String line = i == count - 1 && count < lines.size() ? d.ellipsize(lines.get(i) + Draw.ELLIPSIS, room) : lines.get(i);
+            String line = i == count - 1 && count < lines.size() ? d.ellipsize(lines.get(i) + Draw.ELLIPSIS, room, wholeOf(paragraphs)) : lines.get(i);
             d.text(line, middle - d.width(line) / 2, lineY + i * LINE_H, color);
         }
         d.endScissor();
+    }
+
+    private static String wholeOf(List<String> paragraphs) {
+        return paragraphs.stream().filter(t -> t != null && !t.isEmpty()).collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    /**
+     * The body height that holds the empty text at {@code width}: every wrapped line, with {@link #EMPTY_PAD} above
+     * and below as {@link #drawEmpty} keeps at the sides; 0 with no text. The caller caps it at its declared height.
+     */
+    static int emptyHeight(List<String> paragraphs, int width) {
+        int room = Math.max(1, width - 2 * EMPTY_PAD);
+        int lines = 0;
+        for (String text : paragraphs) {
+            if (text != null && !text.isEmpty()) {
+                lines += TextMeasure.wrapAll(text, room).size();
+            }
+        }
+        return lines == 0 ? 0 : lines * LINE_H + 2 * EMPTY_PAD;
     }
 
     /** False when a box is too small to hold its scroll bar, which would otherwise be drawn outside it. */

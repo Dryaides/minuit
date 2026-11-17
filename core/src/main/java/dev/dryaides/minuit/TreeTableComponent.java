@@ -126,6 +126,20 @@ public class TreeTableComponent<T> extends TableComponent<T> {
     }
 
     @Override
+    @Incubating
+    public TreeTableComponent<T> deselectOnEmpty(boolean on) {
+        super.deselectOnEmpty(on);
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public TreeTableComponent<T> onDeselect(Runnable callback) {
+        super.onDeselect(callback);
+        return this;
+    }
+
+    @Override
     public TreeTableComponent<T> onSelect(Consumer<T> callback) {
         super.onSelect(callback);
         return this;

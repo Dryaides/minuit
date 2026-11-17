@@ -26,6 +26,48 @@ public class ToggleComponent extends BaseComponent {
         this.knob = value ? 1 : 0;
     }
 
+    public ToggleComponent active(boolean value) {
+        this.active = value;
+        return this;
+    }
+
+    @Override
+    public ToggleComponent tooltip(String... lines) {
+        super.tooltip(lines);
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public ToggleComponent disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return this;
+    }
+
+    /** Sets {@link #label}. */
+    @Incubating
+    public ToggleComponent label(String label) {
+        this.label = label;
+        return this;
+    }
+
+    @Incubating
+    public String label() {
+        return this.label;
+    }
+
+    /** Sets {@link #value} from code, as a write to the field does: {@code onChange} is not called. */
+    @Incubating
+    public ToggleComponent value(boolean value) {
+        this.value = value;
+        return this;
+    }
+
+    @Incubating
+    public boolean value() {
+        return this.value;
+    }
+
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();

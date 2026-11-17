@@ -4,8 +4,10 @@ import dev.dryaides.minuit.internal.Inspector;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A screen's content without the screen: widgets, the drawing between them, mouse dispatch and
@@ -30,15 +32,73 @@ public abstract class PanelComponent {
     private BaseComponent focus;
     /** The stop the keyboard is on, ringed while the player moves with the keys. */
     private BaseComponent cursor;
+    /** Where the cursor stood in {@link #stops}, so a stop that vanishes (a greyed end arrow) hands the keys to its neighbour. */
+    private int cursorAt = -1;
     private boolean ring;
     private Runnable back;
     private final TipDelay tip = new TipDelay();
+    /** Where the last {@link #tipAt} answer came from, for the height its box is laid from. */
+    private boolean tipFromLayer;
+    private BaseComponent tipOwner;
+    /** Set while {@link #tipAt} asks the panel's own {@link #tooltipAt}, the widgets being already asked. */
+    private boolean widgetsAsked;
+    private List<String> ownLines;
+    private Tip ownTip;
+    private boolean keyboardNav = true;
+    private boolean deselectOnEmpty;
+    /** The open dialog {@link #drawBase} left for {@link #drawOverlay}, so a modal lies over everything. */
+    private DialogComponent topmost;
+    /** The texts cut with "..." in the last frame this panel drew as root, read by {@link #tipAt}. */
+    private final CutTips cuts = new CutTips();
+    private String cutFull;
+    private Tip cutTip;
+    private Tip cutOwn;
+    private Tip cutMerged;
 
     protected PanelComponent(Theme theme, Words words, int left, int top) {
         this.theme = theme;
         this.words = words;
         this.left = left;
         this.top = top;
+    }
+
+    /**
+     * False leaves Tab, Shift+Tab, the arrows, Enter and Space to the screen: the panel no longer moves its
+     * keyboard cursor with them or presses the stop it is on (the last button clicked). A focused field, an
+     * open popup and Escape still get their keys. On by default.
+     */
+    /**
+     * True lets the player clear selections without a list or grid under the mouse: a click on panel space no widget
+     * takes, and an Escape no field or overlay used, clear every {@link Deselectable} on the panel before Escape goes
+     * back or closes. Off by default; each component already clears on a click in its own empty space.
+     */
+    @Incubating
+    public PanelComponent deselectOnEmpty(boolean on) {
+        this.deselectOnEmpty = on;
+        return this;
+    }
+
+    /** Clears the selection of every {@link Deselectable} on the panel that allows it; true if one held a selection. */
+    @Incubating
+    public boolean deselectAll() {
+        Set<BaseComponent> seen = new LinkedHashSet<>(this.widgets);
+        seen.addAll(stops());
+        boolean any = false;
+        for (BaseComponent widget : seen) {
+            if (widget.visible && widget instanceof Deselectable selectable) {
+                any |= selectable.deselect();
+            }
+        }
+        return any;
+    }
+
+    @Incubating
+    public PanelComponent keyboardNav(boolean on) {
+        this.keyboardNav = on;
+        if (!on) {
+            this.ring = false;
+        }
+        return this;
     }
 
     /** The back arrow's place in a header, panel coordinates. */
@@ -80,7 +140,25 @@ public abstract class PanelComponent {
 
     /** Where a header's title starts: after the back arrow when the page has one. */
     protected final int titleX() {
-        return this.hasBack ? 28 : 14;
+        return (this.hasBack ? 28 : 14) + headerOffset();
+    }
+
+    /**
+     * How far right the back arrow and the title move in the header: room for something the host draws at the
+     * header's left end, the theme tab of an edge-to-edge screen. 0 by default.
+     */
+    protected int headerOffset() {
+        return 0;
+    }
+
+    /**
+     * True for a panel that owns the whole window: the host then draws, back to front, the game, its blur, minuit's
+     * own dimming and the {@link ScreenBackground}, as the player set them or as the panel's {@link FullScreen.Look}
+     * says, and the game's own dim is left out.
+     */
+    @Incubating
+    public boolean fullScreen() {
+        return false;
     }
 
     /**
@@ -94,7 +172,7 @@ public abstract class PanelComponent {
         }
         this.hasBack = true;
         this.back = back;
-        add(new ButtonComponent(at(BACK_ARROW), "", back).icon(Icon.BACK).style(ButtonComponent.Style.GHOST)
+        add(new ButtonComponent(at(BACK_ARROW.offset(headerOffset(), 0)), "", back).icon(Icon.BACK).style(ButtonComponent.Style.GHOST)
                 .tooltip(this.words.get("minuit.back")));
     }
 
@@ -105,6 +183,9 @@ public abstract class PanelComponent {
     protected final <W extends BaseComponent> W add(W widget) {
         if (this.words != null) {
             widget.words(this.words);
+        }
+        if (widget instanceof DialogComponent dialog) {
+            dialog.home = this;
         }
         this.widgets.add(widget);
         return widget;
@@ -142,12 +223,28 @@ public abstract class PanelComponent {
         if (Inspector.ENABLED && root) {
             Inspector.beginFrame(d);
         }
+        if (root) {
+            this.cuts.begin(d);
+            d.cuts = this.cuts;
+        }
         drawBackground(d, mx, my);
+        this.topmost = null;
+        BaseComponent last = this.widgets.isEmpty() ? null : this.widgets.get(this.widgets.size() - 1);
         for (BaseComponent widget : this.widgets) {
+            if (widget == last && widget instanceof DialogComponent dialog && dialog.isOpen()) {
+                this.topmost = dialog;
+                continue;
+            }
             if (Inspector.ENABLED && root) {
                 Inspector.beginWidget(widget);
             }
+            if (root) {
+                this.cuts.widget = widget;
+            }
             widget.draw(d, this.theme, mx, my, delta);
+        }
+        if (root) {
+            this.cuts.widget = null;
         }
         if (Inspector.ENABLED && root) {
             Inspector.endWidget();
@@ -179,11 +276,27 @@ public abstract class PanelComponent {
                         }
                     });
         }
+        boolean collecting = root && d.cuts == this.cuts;
         if (root) {
             if (Inspector.ENABLED) {
                 Inspector.queue(d, this, this.theme, mx, my);
             }
+            this.cuts.overlay = collecting;
             this.layer.flush(d, mx, my);
+            this.cuts.overlay = false;
+        }
+        DialogComponent dialog = this.topmost;
+        if (dialog != null) {
+            this.topmost = null;
+            this.cuts.widget = collecting ? dialog : null;
+            d.push(0, 0, 1F);
+            d.nextLayer();
+            dialog.draw(d, this.theme, mx, my, delta);
+            d.pop();
+            this.cuts.widget = null;
+        }
+        if (collecting) {
+            d.cuts = null;
         }
     }
 
@@ -266,6 +379,7 @@ public abstract class PanelComponent {
     /** {@link #moveTo}; an arrow ({@code key}) leaving the stop at {@code from} enters the next one beside it. */
     private void moveTo(BaseComponent stop, boolean forward, InputKey key, Box from) {
         this.cursor = stop;
+        this.cursorAt = stops().indexOf(stop);
         this.ring = true;
         if (key != null && from != null) {
             stop.enterFrom(key, from);
@@ -301,7 +415,14 @@ public abstract class PanelComponent {
             return false;
         }
         int at = stops.indexOf(this.cursor);
-        int next = at < 0 ? (dir > 0 ? 0 : stops.size() - 1) : Math.floorMod(at + dir, stops.size());
+        int next;
+        if (at >= 0) {
+            next = Math.floorMod(at + dir, stops.size());
+        } else if (this.cursorAt >= 0) {
+            next = Math.max(0, Math.min(stops.size() - 1, dir > 0 ? this.cursorAt : this.cursorAt - 1));
+        } else {
+            next = dir > 0 ? 0 : stops.size() - 1;
+        }
         moveTo(stops.get(next), dir > 0, arrow, at < 0 ? null : this.cursor.focusBox());
         return true;
     }
@@ -348,6 +469,9 @@ public abstract class PanelComponent {
      * {@code super} first.
      */
     public List<String> tooltipAt(double mx, double my) {
+        if (this.widgetsAsked) {
+            return null;
+        }
         if (this.layer.isOpen()) {
             List<String> lines = this.layer.tooltipAt(mx, my);
             if (lines != null) {
@@ -367,30 +491,122 @@ public abstract class PanelComponent {
     }
 
     /**
+     * The tip under the mouse, or null: the open popup's, else the overlay's, else the topmost widget's
+     * {@link BaseComponent#tipAt}, else what this panel's own {@link #tooltipAt} adds. A widget's tip wins over the
+     * panel's; a panel that shows cards of its own overrides this and asks {@code super} first.
+     */
+    @Incubating
+    public Tip tipAt(double mx, double my) {
+        Tip tip = walkTip(mx, my);
+        int cut = this.cuts.at(mx, my, this.tipFromLayer || this.layer.isOpen() || this.overlay != null);
+        return cut < 0 ? tip : withCut(this.cuts.full(cut), tip);
+    }
+
+    /**
+     * The tip over a text cut with "...": its full text alone, or first above the widget's own plain lines unless a
+     * line already says it; a disabled widget's reason stays first, the full text under it. A card, an item tip and an empty tip (no tip wanted here) stay as they are, and so does
+     * a link's tip.
+     */
+    private Tip withCut(String full, Tip own) {
+        if (own != null && (own.isEmpty() || !plain(own))) {
+            return own;
+        }
+        if (!full.equals(this.cutFull)) {
+            this.cutFull = full;
+            this.cutTip = Tip.of(full);
+            this.cutOwn = null;
+        }
+        if (own == null) {
+            return this.cutTip;
+        }
+        if (own != this.cutOwn) {
+            List<String> lines = new ArrayList<>(own.parts().size() + 1);
+            for (Tip.Part part : own.parts()) {
+                lines.add(((Tip.Text) part).text());
+            }
+            if (!lines.contains(full)) {
+                boolean reason = this.tipOwner != null && own == this.tipOwner.reasonTip();
+                lines.add(reason ? lines.size() : 0, full);
+            }
+            this.cutOwn = own;
+            this.cutMerged = Tip.lines(lines);
+        }
+        return this.cutMerged;
+    }
+
+    private static boolean plain(Tip tip) {
+        if (tip.icon() != null || tip.title() != null || tip.badge() != null || !tip.decor().isEmpty()) {
+            return false;
+        }
+        for (Tip.Part part : tip.parts()) {
+            if (!(part instanceof Tip.Text text) || text.centred()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Tip walkTip(double mx, double my) {
+        this.tipFromLayer = false;
+        this.tipOwner = null;
+        if (this.layer.isOpen()) {
+            Tip tip = this.layer.tipAt(mx, my);
+            if (tip != null) {
+                this.tipFromLayer = true;
+                return tip;
+            }
+        } else if (this.overlay != null) {
+            this.tipOwner = this.overlay;
+            return this.overlay.tipAt(mx, my);
+        }
+        for (int i = this.widgets.size() - 1; i >= 0; i--) {
+            BaseComponent widget = this.widgets.get(i);
+            Tip tip = widget.visible ? widget.tipAt(mx, my) : null;
+            if (tip != null) {
+                this.tipOwner = widget;
+                return tip;
+            }
+        }
+        List<String> own;
+        this.widgetsAsked = true;
+        try {
+            own = tooltipAt(mx, my);
+        } finally {
+            this.widgetsAsked = false;
+        }
+        if (own == null) {
+            return null;
+        }
+        if (own instanceof TipLines carried) {
+            return carried.tip();
+        }
+        if (!own.equals(this.ownLines)) {
+            this.ownLines = new java.util.ArrayList<>(own);
+            this.ownTip = Tip.lines(this.ownLines);
+        }
+        return this.ownTip;
+    }
+
+    /**
      * Draws the tooltip under the mouse over everything, once the same tip has stayed under it for
      * {@link TipDelay#MS}; the host calls it after {@link #draw}.
      */
     public final void drawTooltip(Draw d, int mx, int my) {
-        List<String> lines = tooltipAt(mx, my);
+        this.tipFromLayer = false;
+        this.tipOwner = null;
+        Tip tip = tipAt(mx, my);
         int y = my;
-        if (lines != null && this.layer.isOpen() && this.layer.tooltipAt(mx, my) != null) {
+        if (tip != null && this.tipFromLayer) {
             y = this.layer.tooltipY(mx, my);
-        } else if (lines != null) {
-            BaseComponent owner = this.overlay != null ? this.overlay : tipOwner(mx, my);
-            y = owner == null ? my : owner.tooltipY(mx, my);
+        } else if (tip != null && this.tipOwner != null) {
+            y = this.tipOwner.tooltipY(mx, my);
         }
-        this.tip.draw(d, this.theme, lines, mx, y, this.overlayArea);
-    }
-
-    /** The widget whose tip shows at the pointer, or null when the tip is the panel's own. */
-    private BaseComponent tipOwner(double mx, double my) {
-        for (int i = this.widgets.size() - 1; i >= 0; i--) {
-            BaseComponent widget = this.widgets.get(i);
-            if (widget.visible && widget.tooltipAt(mx, my) != null) {
-                return widget;
-            }
+        d.cutsMuted++;
+        try {
+            this.tip.draw(d, this.theme, tip, mx, y, this.overlayArea);
+        } finally {
+            d.cutsMuted--;
         }
-        return null;
     }
 
     /** The widget holding the keyboard, or null. */
@@ -447,7 +663,8 @@ public abstract class PanelComponent {
         }
         BaseComponent held = this.focus;
         BaseComponent on = this.cursor;
-        if (held != null && held.visible) {
+        boolean fromField = held != null && held.visible;
+        if (fromField) {
             if (held.keyPressed(key, shift)) {
                 return true;
             }
@@ -460,11 +677,14 @@ public abstract class PanelComponent {
                     return true;
                 }
             }
-        } else if (on != null && !on.takesFocus() && on.visible && on.active && stops().contains(on)
+        } else if (this.keyboardNav && on != null && !on.takesFocus() && on.visible && on.active && stops().contains(on)
                 && on.keyPressed(key, shift)) {
             this.ring = true;
             reveal(ownerOf(on));
             return true;
+        }
+        if (!this.keyboardNav && key != InputKey.ESCAPE) {
+            return false;
         }
         return switch (key) {
             case TAB -> step(shift ? -1 : 1);
@@ -482,6 +702,10 @@ public abstract class PanelComponent {
             }
             case ESCAPE -> {
                 if (this.layer.closeTop()) {
+                    yield true;
+                }
+                // a field's Escape goes straight on to the back, one press (see the field branch above)
+                if (!fromField && this.deselectOnEmpty && deselectAll()) {
                     yield true;
                 }
                 if (this.back == null) {
@@ -566,7 +790,7 @@ public abstract class PanelComponent {
                 return true;
             }
         }
-        return false;
+        return button == 0 && this.deselectOnEmpty && deselectAll();
     }
 
     public boolean mouseReleased(double mx, double my, int button) {

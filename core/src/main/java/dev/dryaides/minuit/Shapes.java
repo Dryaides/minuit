@@ -53,6 +53,36 @@ public final class Shapes {
     }
 
     /**
+     * The pixels inside {@link #rounded} at x, y, w, h, r that neither {@link #ring} with the same arguments nor the
+     * shape 1 px in with radius {@code r - 1} covers: in each rounded corner, where a button's own rim drawn under a
+     * ring still shows between the ring and the face. Honours the square sides of a joined segment.
+     */
+    static void ringGap(Draw d, int x, int y, int w, int h, int r, int color) {
+        if (w <= 2 || h <= 2) {
+            return;
+        }
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        int ir = Math.max(0, Math.min(r - 1, Math.min(w - 2, h - 2) / 2));
+        for (int row = 1; row < h - 1; row++) {
+            int inset = rowInset(r, h, row);
+            int open = Math.max(rowInset(r, h, row - 1), rowInset(r, h, row + 1));
+            int innerInset = rowInset(ir, h - 2, row - 1);
+            int l = left(inset);
+            int lRing = l + Math.max(1, left(open) - l);
+            int lFace = 1 + left(innerInset);
+            if (lFace > lRing) {
+                d.fill(x + lRing, y + row, x + lFace, y + row + 1, color);
+            }
+            int rr = right(inset);
+            int rRing = rr + Math.max(1, right(open) - rr);
+            int rFace = 1 + right(innerInset);
+            if (rFace > rRing) {
+                d.fill(x + w - rFace, y + row, x + w - rRing, y + row + 1, color);
+            }
+        }
+    }
+
+    /**
      * The pixels of {@link #rounded} at x, y, w, h, r that lie outside the same shape {@code t} pixels in with radius
      * {@code r - t}: a ring {@code t} thick with no gap at its corners, which two {@link #ring}s one pixel apart leave.
      */
@@ -305,6 +335,14 @@ public final class Shapes {
         int near = dark ? NEAR_BLACK : NEAR_WHITE;
         // A mid-grey face leaves no room for a softened tone; only pure black or white still reads.
         return contrast(near, face) >= 4.5 ? near : dark ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    /**
+     * {@code color} as text on {@code face}, keeping its hue: its lightness moves away from the face by the smallest
+     * step that reaches 4.5:1. A gold label, or {@code p.good()} as text, stays gold or green on every chroma.
+     */
+    public static int readable(int color, int face) {
+        return SeriesColors.reach(color, face | 0xFF000000, 0D, 4.5D);
     }
 
     /**

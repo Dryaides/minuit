@@ -29,6 +29,12 @@ public interface UiSound {
     default void confirm() {
     }
 
+    /** A short low refusal: an action that failed or is not allowed. Plays {@link #click} by default. */
+    @Incubating
+    default void deny() {
+        click();
+    }
+
     /**
      * A button press in its role: the host may give the hero, a secondary and a destructive button a
      * sound of their own. Plays {@link #click} by default, and for a null role.

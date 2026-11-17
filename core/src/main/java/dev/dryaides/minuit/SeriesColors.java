@@ -152,15 +152,24 @@ final class SeriesColors {
         if (oklab(back)[0] <= LIGHT_FACE) {
             return fit(opaque(color), back, gap, false);
         }
-        double ratio = filled ? FILL_CONTRAST : LINE_CONTRAST;
+        return reach(color, back, gap, filled ? FILL_CONTRAST : LINE_CONTRAST);
+    }
+
+    /**
+     * The colour kept in hue and chroma, its OKLab lightness moved away from {@code back} by the smallest step that
+     * puts it {@code gap} from it and holds {@code ratio}: darker on a light back, lighter on a dark one.
+     */
+    static int reach(int color, int back, double gap, double ratio) {
         double[] lab = oklab(opaque(color));
-        for (double l = lab[0]; l > 0.05D; l -= 0.01D) {
+        double step = oklab(back)[0] > LIGHT_FACE ? -0.01D : 0.01D;
+        double end = step < 0 ? 0.05D : 0.99D;
+        for (double l = lab[0]; step < 0 ? l > end : l < end; l += step) {
             int moved = l == lab[0] ? opaque(color) : fromOklab(l, lab[1], lab[2]);
             if (distance(moved, back) >= gap && Shapes.contrast(moved, back) >= ratio) {
                 return moved;
             }
         }
-        return fromOklab(0.05D, lab[1], lab[2]);
+        return fromOklab(end, lab[1], lab[2]);
     }
 
     /**
@@ -210,7 +219,7 @@ final class SeriesColors {
         return Math.sqrt((x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1]) + (x[2] - y[2]) * (x[2] - y[2]));
     }
 
-    private static double[] oklab(int color) {
+    static double[] oklab(int color) {
         double r = linear(color >> 16 & 0xFF);
         double g = linear(color >> 8 & 0xFF);
         double b = linear(color & 0xFF);

@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.internal.ScreenLogic;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ScreenSlot;
@@ -101,5 +102,22 @@ public abstract class MinuitScreen extends MinuitScreenBody {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return this.logic.mouseScrolled(this.panel, mouseX, mouseY, scrollY)
                 || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        if (!drawsBackground()) {
+            return;
+        }
+        if (!ScreenLogic.ownsBackdrop(this.panel)) {
+            super.renderBackground(graphics, mouseX, mouseY, partial);
+            return;
+        }
+        if (this.minecraft.level == null) {
+            this.renderPanorama(graphics, partial);
+        }
+        if (ScreenLogic.keepsBlur(this.panel)) {
+            this.renderBlurredBackground(partial);
+        }
     }
 }

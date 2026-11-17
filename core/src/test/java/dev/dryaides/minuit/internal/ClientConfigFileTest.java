@@ -55,6 +55,25 @@ class ClientConfigFileTest {
         assertFalse(ClientConfigFile.parse("{\"mods\": {}, \"reducedMotion\": \"yes\"}").reducedMotion());
     }
 
+    /** A 2.0 file has neither key: the face reads 80 % and the full-screen blur stays on, the dim reads 75 %, other values untouched. */
+    @Test
+    void file2_0ReadsDefaultFaceOpacityAndBlur() {
+        ClientConfigFile.Settings read = ClientConfigFile.parse("""
+                {"global": {"family": "slate", "chroma": "teal", "variant": "dark"}, "mods": {},
+                 "reducedMotion": true, "motion": "subtle", "containerTab": {"shown": false, "offsetX": 4, "offsetY": -2},
+                 "itemTips": "themed", "wholeGame": true, "uiScale": 2, "hudMode": "immersive", "background": "dim"}""");
+        assertEquals(80, read.faceOpacity());
+        assertTrue(read.fullScreenBlur());
+        assertEquals(75, read.fullScreenDim());
+        assertEquals(TEAL_SLATE, read.choices().global());
+        assertTrue(read.reducedMotion());
+        assertTrue(read.wholeGame());
+        assertEquals(2, read.uiScaleSteps());
+        assertEquals(4, read.containerTab().offsetX());
+        assertEquals("dim", read.background());
+        assertEquals(dev.dryaides.minuit.HudMode.IMMERSIVE, read.hudMode());
+    }
+
     /** Each mod keeps its own accent through a save; an accent no preset has reads as none. */
     @Test
     void accentIsKeptPerModAndUnknownReadsAsNone() {

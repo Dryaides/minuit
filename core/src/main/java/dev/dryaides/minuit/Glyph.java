@@ -26,6 +26,26 @@ public record Glyph(String... rows) implements IconArt {
         fillRuns(d, x, y, 'h', ((a / 2) << 24) | (color & 0xFFFFFF));
     }
 
+    /** This glyph turned clockwise by {@code quarters} quarter turns, pixel for pixel. */
+    @Incubating
+    public Glyph turned(int quarters) {
+        Glyph g = this;
+        for (int q = Math.floorMod(quarters, 4); q > 0; q--) {
+            int w = g.width();
+            int h = g.height();
+            String[] out = new String[w];
+            for (int col = 0; col < w; col++) {
+                StringBuilder line = new StringBuilder(h);
+                for (int row = h - 1; row >= 0; row--) {
+                    line.append(g.rows[row].charAt(col));
+                }
+                out[col] = line.toString();
+            }
+            g = new Glyph(out);
+        }
+        return g;
+    }
+
     private void fillRuns(Draw d, int x, int y, char mark, int tinted) {
         for (int row = 0; row < this.rows.length; row++) {
             String line = this.rows[row];

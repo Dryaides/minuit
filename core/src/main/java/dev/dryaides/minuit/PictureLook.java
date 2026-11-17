@@ -1,5 +1,8 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.NineSlice;
+import dev.dryaides.minuit.internal.PartTable;
+
 /**
  * How a {@link Picture} is placed and drawn, shared by every component that shows one. The picture is
  * placed in screen pixels, not GUI units, so that its size and aspect are as exact as the screen allows.
@@ -40,9 +43,10 @@ final class PictureLook {
         float contain = Math.min(bw / (float) sw, bh / (float) sh);
         float cover = Math.max(bw / (float) sw, bh / (float) sh);
         boolean art = pic.art() != null;
-        return switch (pic.fit()) {
+        Picture.Fit fit = pic.sliced() && pic.fit() != Picture.Fit.TILE ? Picture.Fit.STRETCH : pic.fit();
+        return switch (fit) {
             case COVER -> new float[] {cover, cover};
-            case STRETCH -> art ? new float[] {contain, contain} : new float[] {bw / (float) sw, bh / (float) sh};
+            case STRETCH, TILE -> art ? new float[] {contain, contain} : new float[] {bw / (float) sw, bh / (float) sh};
             case SCALE_DOWN -> new float[] {Math.min(contain, natural), Math.min(contain, natural)};
             case NATURAL -> new float[] {natural, natural};
             case INTEGER -> {
@@ -98,7 +102,7 @@ final class PictureLook {
         }
         int ink = pic.kind() == Picture.Kind.ICON ? (live ? p.text() : p.disabledText()) : p.text();
         int band = pic.letterbox() == Picture.THEME ? p.well() : pic.letterbox();
-        content(d, pic, x, y, w, h, view, band, ink, alpha);
+        content(d, pic, x, y, w, h, view, band, ink, 0xFFFFFFFF, alpha);
         if (!live && pic.kind() != Picture.Kind.ICON) {
             veil(d, p, x, y, w, h);
         }
@@ -114,11 +118,13 @@ final class PictureLook {
             return;
         }
         int band = pic.letterbox() == Picture.THEME ? 0 : pic.letterbox();
-        content(d, pic, x, y, w, h, null, band, color, alpha);
+        content(d, pic, x, y, w, h, null, band, color, color, alpha);
     }
 
-    private static void content(Draw d, Picture pic, int x, int y, int w, int h, View view, int band, int ink, float alpha) {
-        int gs = Math.max(1, d.guiScale());
+    /** {@code face} is what {@link Picture#FACE} stands for here. */
+    private static void content(Draw d, Picture pic, int x, int y, int w, int h, View view, int band, int ink, int face,
+                                float alpha) {
+        int gs = Math.max(1, d.pixelScale());
         int[] r = place(pic, x * gs, y * gs, w * gs, h * gs, gs, view);
         if (r == null) {
             return;
@@ -132,13 +138,33 @@ final class PictureLook {
             d.scissor(x, y, x + w, y + h);
         }
         String texture = pic.textureId();
+        int tint = pic.tint() == Picture.FACE ? face : pic.tint();
+        if (tint >>> 24 == 0) {
+            tint |= 0xFF000000;
+        }
         if (texture != null) {
-            texture(d, texture, pic.sourceWidth(), pic.sourceHeight(), r, gs, pic.smooth() && alpha >= 1F, alpha);
+            float ta = (tint >>> 24) / 255F * alpha;
+            if (pic.sliced() || pic.fit() == Picture.Fit.TILE) {
+                // One texel per GUI unit, as fill draws skins and decor: the place stays in device pixels.
+                d.push(r[0] / (float) gs, r[1] / (float) gs, 1F);
+                textureFill(d, pic, texture, 0, 0, Math.max(1, Math.round(r[2] / (float) gs)),
+                        Math.max(1, Math.round(r[3] / (float) gs)), Math.round(ta * 255F) << 24 | tint & 0xFFFFFF);
+                d.pop();
+            } else {
+                texture(d, pic, texture, r, gs, pic.smooth() && ta >= 1F, tint & 0xFFFFFF, ta);
+            }
         } else if (pic.art() != null) {
             float s = r[2] / (float) Math.max(1, pic.sourceWidth());
-            d.push(r[0] / (float) gs, r[1] / (float) gs, s / gs);
-            pic.art().draw(d, 0, 0, ink, alpha);
-            d.pop();
+            boolean plain = pic.tint() == 0xFFFFFFFF;
+            if (pic.art() instanceof SpriteIcon sprite && !plain) {
+                d.push(0F, 0F, 1F / gs);
+                d.spriteTinted(sprite.atlas(), sprite.sprite(), r[0], r[1], r[2], r[3], scaleAlpha(tint, alpha));
+                d.pop();
+            } else {
+                d.push(r[0] / (float) gs, r[1] / (float) gs, s / gs);
+                pic.art().draw(d, 0, 0, plain || pic.tint() == Picture.FACE ? ink : pic.tint(), alpha);
+                d.pop();
+            }
         }
         if (cut) {
             d.endScissor();
@@ -150,13 +176,19 @@ final class PictureLook {
      * a screen pixel in the source and laid over the last with 1/k opacity: the average of n x n samples per
      * screen pixel instead of one. The shift drops at most one screen pixel of the far edges.
      */
-    private static void texture(Draw d, String texture, int sw, int sh, int[] r, int gs, boolean smooth, float alpha) {
+    private static void texture(Draw d, Picture pic, String texture, int[] r, int gs, boolean smooth, int rgb, float alpha) {
+        int sw = pic.sourceWidth();
+        int sh = pic.sourceHeight();
+        int u0 = pic.regionU();
+        int v0 = pic.regionV();
+        int fw = pic.fileW();
+        int fh = pic.fileH();
         float kx = sw / (float) r[2];
         float ky = sh / (float) r[3];
         float k = Math.min(kx, ky);
         d.push(0F, 0F, 1F / gs);
         if (!smooth || k < SMOOTH_FROM) {
-            d.blitRegion(texture, r[0], r[1], r[2], r[3], 0, 0, sw, sh, sw, sh, alpha);
+            blit(d, texture, r[0], r[1], r[2], r[3], u0, v0, sw, sh, fw, fh, rgb, alpha);
         } else {
             int n = k >= NINE_FROM ? 3 : 2;
             int lastX = Math.round((n - 1) * kx / n);
@@ -168,11 +200,87 @@ final class PictureLook {
                 for (int i = 0; i < n; i++) {
                     int u = Math.round(i * kx / n);
                     int v = Math.round(j * ky / n);
-                    d.blitRegion(texture, r[0], r[1], r[2], r[3], u, v, rw, rh, sw, sh, 1F / (++pass));
+                    blit(d, texture, r[0], r[1], r[2], r[3], u0 + u, v0 + v, rw, rh, fw, fh, rgb, alpha / (++pass));
                 }
             }
         }
         d.pop();
+    }
+
+    private static void blit(Draw d, String texture, int x, int y, int w, int h, int u, int v, int rw, int rh,
+                             int fw, int fh, int rgb, float alpha) {
+        if (rgb == 0xFFFFFF) {
+            d.blitRegion(texture, x, y, w, h, u, v, rw, rh, fw, fh, alpha);
+        } else {
+            d.blitTinted(texture, x, y, w, h, u, v, rw, rh, fw, fh, Math.round(alpha * 255F) << 24 | rgb);
+        }
+    }
+
+    private static int scaleAlpha(int argb, float f) {
+        return Math.round((argb >>> 24) * Math.max(0F, Math.min(1F, f))) << 24 | argb & 0xFFFFFF;
+    }
+
+    private static int multiply(int a, int b) {
+        int out = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            out |= ((a >>> shift & 0xFF) * (b >>> shift & 0xFF) + 127) / 255 << shift;
+        }
+        return out;
+    }
+
+    /** The picture over a box with nothing else: {@link Picture#fill}. */
+    static void fill(Draw d, Picture pic, int x, int y, int w, int h, int argb) {
+        if (pic == null || w <= 0 || h <= 0) {
+            return;
+        }
+        int tint = pic.tint() == Picture.FACE ? argb : multiply(pic.tint(), argb);
+        String texture = pic.textureId();
+        if (texture != null) {
+            textureFill(d, pic, texture, x, y, w, h, tint);
+            return;
+        }
+        IconArt art = pic.art();
+        if (art == null) {
+            return;
+        }
+        if (art instanceof SpriteIcon sprite && pic.tint() != 0xFFFFFFFF) {
+            d.spriteTinted(sprite.atlas(), sprite.sprite(), x, y, w, h, tint);
+        } else {
+            float s = Math.min(w / (float) Math.max(1, art.width()), h / (float) Math.max(1, art.height()));
+            d.push(x, y, s);
+            art.draw(d, 0, 0, tint, 1F);
+            d.pop();
+        }
+    }
+
+    /** A texture picture over a rectangle: sliced, tiled, or its region stretched. */
+    private static void textureFill(Draw d, Picture pic, String texture, int x, int y, int w, int h, int argb) {
+        int rw = pic.sourceWidth();
+        int rh = pic.sourceHeight();
+        if (rw <= 0 || rh <= 0) {
+            return;
+        }
+        boolean tile = pic.fit() == Picture.Fit.TILE;
+        if (!pic.sliced() && !tile) {
+            blit(d, texture, x, y, w, h, pic.regionU(), pic.regionV(), rw, rh, pic.fileW(), pic.fileH(),
+                    argb & 0xFFFFFF, (argb >>> 24) / 255F);
+            return;
+        }
+        PartTable.Region r = new PartTable.Region(texture, pic.regionU(), pic.regionV(), rw, rh, pic.fileW(),
+                pic.fileH(), pic.sliceLeft(), pic.sliceTop(), pic.sliceRight(), pic.sliceBottom());
+        boolean tints = d.tints();
+        float alpha = (argb >>> 24) / 255F;
+        if (tile) {
+            if (tints) {
+                NineSlice.tile(d, r, x, y, w, h, argb);
+            } else {
+                NineSlice.tile(d, r, x, y, w, h, alpha);
+            }
+        } else if (tints) {
+            NineSlice.stretch(d, r, x, y, w, h, argb);
+        } else {
+            NineSlice.stretch(d, r, x, y, w, h, alpha);
+        }
     }
 
     /** The failed look: the library's empty well, a warning sign and the picture's words if there is room. */

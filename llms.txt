@@ -21,9 +21,15 @@ Rules for code that uses minuit:
 - Popups go through `Draw.overlay(...)` / `OverlayLayer`; `PopoverComponent(anchor, panel)` for small floating panels.
 - Segmented controls (`TabsComponent`, `ToggleGroupComponent`, `SideRailComponent`) take `style(PressStyle.OVERLAP | RAISED_SELECTED | SEPARATE)`.
 - `ScrollComponent`: declared height is a maximum; content past it drops the box to 80% and scrolls; `fit = false` for fixed regions.
+- Settings screen (`@Incubating`): `SettingsModel` holds `Setting.of(id, default, getter, setter)`; `new SettingsPanel(theme, words, SettingsPanel.left(w), SettingsPanel.top(h), model, title, close, back)` then `.tab(id, icon, title)` and rows `.toggle|slider|choice|dropdown|color|text|keybind|action(...)`. Search, a "Changed" filter and undo come with it. Example in API.md.
+- Full-screen screens (`@Incubating`): extend `FullScreenPanel(FullScreen.Mode.FRAMED|EDGE_TO_EDGE, theme, words, w, h)` and fill `body()`, or `SettingsPanel.fullScreen(mode, theme, words, w, h, model, title, close, back).hint(keys, verb)`; `look(FullScreen.Look.NONE.faceOpacity(40).barsOnly())` sets the screen's defaults, the player's moved settings win unless `fixed(FullScreen.Part...)`. API.md "Full-screen screens".
+- World tags (`@Incubating`): `WorldTags.add(new WorldTag(modId, id, WorldAnchor.face(x, y, z, Face.NORTH), component).range(8).hint("Open").onClick(click -> click.use() && open()))`; anchors `face`, `point`, `entity`; options `range`, `fade`, `seeThrough`, `backFace`, `size`, `worldWidth`, `life`. Minuit clears tags on disconnect and level change; no click on 1.12.2. API.md "Tags in the world".
+- Buttons (`@Incubating`): `button.progress(0.4F)` fills the face (also `busy`, `done`, `failed`, `holdToConfirm(ms)`, `fillAngle`, `clickableWhileFilling`); `widget.disabled(true, "reason")` greys any widget and shows the reason as its tip; `field.invalid("message")` draws the error ring on text, number, area and combo fields.
+- Plain parts (`@Incubating`): `DropdownComponent.of(box, List.of("A", "B"), 0, i -> ...)` is a select; `new TextComponent(box, "text").tint(role).wrap(true)` is a line or paragraph for a `StackComponent`.
+- Layout check: `-Dminuit.layoutCheck=true` logs each cut text once; `-Dminuit.inspect=true` (F8) outlines widgets and cut texts in red. A cut text shows its full text as a tooltip; `cutTip(false)` turns that off. API.md "Checking a layout".
 - Key bindings: `new KeybindFieldComponent(box, words, MinuitKeys.binding(keyMapping))`.
 - Server forms: `MinuitServer.forms().open(player, Form.custom(id)...build(), handler)`; Paper: `PaperForms.of(plugin).forms()`.
-- Colours come from `Palette` roles via `theme.palette()`; never hard-code colours in a component.
+- Colours come from `Palette` roles via `theme.palette()`; never hard-code colours in a component. Amounts (prices, balances) use `palette.valueInk()`; headings use `Heading.SECTION` / `Heading.SUBSECTION`, whose ink and style the theme's `FrameStyle` sets.
 
 ## Docs
 

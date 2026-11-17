@@ -226,15 +226,16 @@ public enum Icon {
             "....X....",
             "X.......X",
             "XXXXXXXXX")),
+    /** A paintbrush: colours and themes. The name stays PALETTE for callers. */
     PALETTE(new Glyph(
-            "..XXXXX..",
-            ".XX.X.XX.",
-            "XX.XXX.XX",
-            "XXXXXXXXX",
-            "XXXXX.XXX",
-            ".XXXXX...",
-            "..XXXX...",
+            "........X",
+            ".......XX",
+            "......XX.",
+            ".....XX..",
             "...XX....",
+            "..XXX....",
+            ".XXX.....",
+            ".XX......",
             ".........")),
     FOLDER(new Glyph(
             ".........",
@@ -521,7 +522,17 @@ public enum Icon {
             "XXhXXXhXX",
             "XXhhhhhXX",
             ".XXXXXXX.",
-            "..XXXXX.."));
+            "..XXXXX..")),
+    SEARCH(new Glyph(
+            "..XXX....",
+            ".X...X...",
+            "X.....X..",
+            "X.....X..",
+            "X.....X..",
+            ".X...X...",
+            "..XXX.X..",
+            "......XX.",
+            ".......XX"));
 
     private final Glyph glyph;
 

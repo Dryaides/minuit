@@ -7,7 +7,9 @@
   "mixins": [],
   "client": [
     "client.AbstractContainerScreenMixin",
-    "client.MinecraftMixin"
+    "client.GameRendererFovMixin",
+    "client.MinecraftMixin",
+    "client.WorldTagInputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

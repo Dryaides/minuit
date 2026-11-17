@@ -14,7 +14,7 @@ import java.util.function.Consumer;
  * taller than its place goes in a {@link ScrollComponent}. A renderer may draw up to {@code gapX / 2} and
  * {@code gapY / 2} pixels outside its cell, for a selection ring or a shadow.
  */
-public class GridComponent<T> extends BaseComponent {
+public class GridComponent<T> extends BaseComponent implements Deselectable {
 
     /** Draws one card inside the cell it is given. */
     public interface CellRenderer<T> {
@@ -56,38 +56,82 @@ public class GridComponent<T> extends BaseComponent {
      */
     public static <T> CellRenderer<T> thumbnails(java.util.function.Function<T, AsyncImage> image,
                                                  java.util.function.Function<T, String> label) {
+        return thumbnails(image, label, null, null);
+    }
+
+    /**
+     * {@link #thumbnails(java.util.function.Function, java.util.function.Function)} with two overlays on the
+     * picture: a badge at its top right ("Installed", "NEW") and a strip along its bottom (an author, a size).
+     * The card lifts a pixel under the pointer as {@link CardComponent} does, and the selected one wears a 2 px
+     * accent ring. Either function may be null or give null for nothing.
+     */
+    @Incubating
+    public static <T> CellRenderer<T> thumbnails(java.util.function.Function<T, AsyncImage> image,
+                                                 java.util.function.Function<T, String> label,
+                                                 java.util.function.Function<T, String> badge,
+                                                 java.util.function.Function<T, String> strip) {
         FitCache labels = new FitCache();
+        FitCache strips = new FitCache();
+        boolean rich = badge != null || strip != null;
         return glowing((d, theme, item, cell, glow, selected) -> {
             Palette p = theme.palette();
             FrameStyle f = theme.frame();
-            f.section(d, p, cell.x(), cell.y(), cell.w(), cell.h());
-            if (selected || glow > 0F) {
-                Shapes.ring(d, cell.x() - 1, cell.y() - 1, cell.w() + 2, cell.h() + 2, f.corner() + 1,
+            int lift = rich && glow >= 0.5F ? 1 : 0;
+            int cx = cell.x();
+            int cy = cell.y() - lift;
+            int cw = cell.w();
+            int ch = cell.h();
+            f.section(d, p, cx, cy, cw, ch);
+            if (selected && rich) {
+                Shapes.ring(d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1, p.accent());
+                Shapes.ring(d, cx - 2, cy - 2, cw + 4, ch + 4, f.corner() + 2, p.accent());
+            } else if (selected || glow > 0F) {
+                Shapes.ring(d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1,
                         selected ? p.accent() : Shapes.mix(Shapes.alpha(p.wellEdge(), 0), p.wellEdge(), glow));
             }
-            int thumbW = Math.min(cell.w() - 8, (cell.h() - 18) * 16 / 9);
+            int thumbW = Math.min(cw - 8, (ch - 18) * 16 / 9);
             int thumbH = thumbW * 9 / 16;
-            AsyncImage.draw(d, p, image.apply(item), cell.x() + (cell.w() - thumbW) / 2, cell.y() + 4, thumbW, thumbH);
-            d.centered(labels.fit(d, item, label.apply(item), cell.w() - 6).cut(), cell.x() + cell.w() / 2,
-                    cell.y() + cell.h() - 12, selected ? p.text() : p.textSoft());
+            int tx = cx + (cw - thumbW) / 2;
+            int ty = cy + 4;
+            AsyncImage.draw(d, p, image.apply(item), tx, ty, thumbW, thumbH);
+            String under = strip == null ? null : strip.apply(item);
+            if (under != null && !under.isEmpty() && thumbH >= 12) {
+                d.fill(tx, ty + thumbH - 10, tx + thumbW, ty + thumbH, Shapes.alpha(0xFF000000, 0xA0));
+                d.text(strips.fit(d, item, under, thumbW - 4).cut(), tx + 2, ty + thumbH - 9, 0xFFFFFFFF);
+            }
+            String mark = badge == null ? null : badge.apply(item);
+            if (mark != null && !mark.isEmpty()) {
+                int bw = TextMeasure.width(mark) + 3;
+                if (bw <= thumbW - 4) {
+                    f.plate(d, p, tx + thumbW - bw - 2, ty + 2, bw, BadgeComponent.HEIGHT, p.primary(), 0);
+                    d.text(mark, tx + thumbW - bw, ty + 4, p.primaryText());
+                }
+            }
+            d.centered(labels.fit(d, item, label.apply(item), cw - 6).cut(), cx + cw / 2,
+                    cy + ch - 12, selected ? p.text() : p.textSoft());
         });
     }
 
     private final int columns;
+    private int minCell;
     private final int cellHeight;
     private final int gapX;
     private final int gapY;
     private final CellRenderer<T> renderer;
     private final Consumer<T> onClick;
     private List<T> items = List.of();
+    private List<String> emptyText = List.of();
+    private final int declaredH;
     private int cursor;
     private final HoverGlows<T> glows = new HoverGlows<>();
     public T selected;
+    private final Deselectable.State deselection = new Deselectable.State();
 
     /** @param box its x, y and width; the height follows the items */
     public GridComponent(Box box, int columns, int cellHeight, int gapX, int gapY, List<T> items, CellRenderer<T> renderer,
                  Consumer<T> onClick) {
         super(box);
+        this.declaredH = Math.max(0, box.h());
         this.columns = Math.max(1, columns);
         this.cellHeight = cellHeight;
         this.gapX = gapX;
@@ -99,8 +143,38 @@ public class GridComponent<T> extends BaseComponent {
 
     public void setItems(List<T> items) {
         this.items = Lists.withoutNulls(items);
-        int rows = (this.items.size() + this.columns - 1) / this.columns;
+        fitHeight();
+    }
+
+    /**
+     * Lets the columns follow the width: as many as fit cells at least {@code width} wide, up to the columns given
+     * at construction, at least one. A grid pushed narrower by a {@link DrawerComponent#push} sheet goes from three
+     * columns to two. 0, the default, keeps the columns fixed.
+     */
+    @Incubating
+    public GridComponent<T> minCellWidth(int width) {
+        this.minCell = Math.max(0, width);
+        fitHeight();
+        return this;
+    }
+
+    /** The columns at the current width. */
+    @Incubating
+    public int columns() {
+        if (this.minCell <= 0) {
+            return this.columns;
+        }
+        return Math.max(1, Math.min(this.columns, (this.w + this.gapX) / (this.minCell + this.gapX)));
+    }
+
+    private void fitHeight() {
+        int columns = columns();
+        int rows = (this.items.size() + columns - 1) / columns;
         this.h = Math.max(0, rows * (this.cellHeight + this.gapY) - this.gapY);
+        if (this.items.isEmpty()) {
+            int empty = RowLook.emptyHeight(this.emptyText, this.w);
+            this.h = this.declaredH > 0 ? Math.min(empty, this.declaredH) : empty;
+        }
     }
 
     public List<T> items() {
@@ -114,9 +188,10 @@ public class GridComponent<T> extends BaseComponent {
 
     /** The cell of the item at {@code index}, in screen coordinates. */
     public Box cell(int index) {
-        Box row = new Box("cell", this.x, this.y + index / this.columns * (this.cellHeight + this.gapY), this.w,
+        int columns = columns();
+        Box row = new Box("cell", this.x, this.y + index / columns * (this.cellHeight + this.gapY), this.w,
                 this.cellHeight);
-        return row.columns(this.columns, this.gapX)[index % this.columns];
+        return row.columns(columns, this.gapX)[index % columns];
     }
 
     /** The item under the mouse, or null; the gaps hold none. */
@@ -130,8 +205,8 @@ public class GridComponent<T> extends BaseComponent {
         if (this.gapY >= 0 && pitch > 0) {
             // only rows r-1..r+1 can hold the point, so the first match is the one the full scan finds
             int row = (int) Math.floor((my - this.y) / pitch);
-            from = Math.max(0, (row - 1) * this.columns);
-            to = (int) Math.min(to, (long) (row + 2) * this.columns);
+            from = Math.max(0, (row - 1) * columns());
+            to = (int) Math.min(to, (long) (row + 2) * columns());
         }
         for (int i = from; i < to; i++) {
             if (cell(i).contains(mx, my)) {
@@ -143,8 +218,14 @@ public class GridComponent<T> extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        if (this.minCell > 0) {
+            fitHeight();
+        }
         T over = this.active && hovered ? itemAt(mx, my) : null;
         this.glows.frame(Redraw.quietClock());
+        if (this.items.isEmpty()) {
+            RowLook.drawEmpty(d, theme.palette(), this.emptyText, this.active, this.x, this.y, this.w, this.h);
+        }
         for (int i = 0; i < this.items.size(); i++) {
             T item = this.items.get(i);
             boolean on = item.equals(over);
@@ -156,13 +237,44 @@ public class GridComponent<T> extends BaseComponent {
     public boolean mouseClicked(double mx, double my, int button) {
         T item = this.active && button == 0 ? itemAt(mx, my) : null;
         if (item == null) {
-            return false;
+            return this.active && button == 0 && isOver(mx, my) && deselect();
         }
         this.cursor = this.items.indexOf(item);
         this.selected = item;
         click();
         this.onClick.accept(item);
         return true;
+    }
+
+    /**
+     * Text shown centred in the box, in the faint ink, while there are no cells: one paragraph per argument, none
+     * by default. For an icon, a title or an action button, put an {@link EmptyStateComponent} over the grid instead.
+     */
+    @Incubating
+    public GridComponent<T> emptyText(String... lines) {
+        this.emptyText = lines == null ? List.of() : java.util.Arrays.asList(lines.clone());
+        fitHeight();
+        return this;
+    }
+
+    /** False keeps the selection when the player clicks the grid's empty space or the panel clears ({@link Deselectable}). */
+    @Incubating
+    public GridComponent<T> deselectOnEmpty(boolean on) {
+        this.deselection.on = on;
+        return this;
+    }
+
+    /** Runs when the player clears the selection ({@link Deselectable}); the card click callback does not run. */
+    @Incubating
+    public GridComponent<T> onDeselect(Runnable callback) {
+        this.deselection.onDeselect = callback;
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public boolean deselect() {
+        return this.deselection.clear(this.selected != null, () -> this.selected = null);
     }
 
     @Override
@@ -182,10 +294,10 @@ public class GridComponent<T> extends BaseComponent {
     public boolean keyPressed(InputKey key, boolean shift) {
         int at = Maths.clamp(this.cursor, 0, Math.max(0, this.items.size() - 1));
         int target = switch (key) {
-            case LEFT -> at % this.columns == 0 ? -1 : at - 1;
-            case RIGHT -> at % this.columns == this.columns - 1 ? -1 : at + 1;
-            case UP -> at - this.columns;
-            case DOWN -> at + this.columns;
+            case LEFT -> at % columns() == 0 ? -1 : at - 1;
+            case RIGHT -> at % columns() == columns() - 1 ? -1 : at + 1;
+            case UP -> at - columns();
+            case DOWN -> at + columns();
             default -> -1;
         };
         if (target < 0 || target >= this.items.size()) {

@@ -40,10 +40,10 @@ public final class ThemeScreen extends MinuitScreen {
         return new ThemePickerPanel(words(), ThemePickerPanel.left(screenWidth), ThemePickerPanel.top(screenHeight),
                 own, MinuitClient.themeChoices().forMod(own.id()), picked -> {
             MinuitClient.themeChoice(own.id(), picked);
-            this.panel = build(this.width, this.height);
+            rebuildPanel();
         }, picked -> {
             MinuitClient.themeChoiceEveryMod(picked);
-            this.panel = build(this.width, this.height);
+            rebuildPanel();
         }, this::closeAll, this.parent == null ? null : this::onClose, () -> show(new DemoScreen(this, this.ownThemeId)));
     }
 

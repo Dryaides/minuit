@@ -15,6 +15,7 @@ public final class SoundCues {
     public static final String CLICK = "minecraft:ui.button.click";
     public static final String HAT = "minecraft:block.note_block.hat";
     public static final String BELL = "minecraft:block.note_block.bell";
+    public static final String BASS = "minecraft:block.note_block.bass";
 
     private SoundCues() {
     }
@@ -63,6 +64,13 @@ public final class SoundCues {
             @Override
             public void confirm() {
                 player.play(BELL, 1.5F, 0.5F);
+            }
+
+            @Override
+            public void deny() {
+                // a low bass under a dull click reads as "no" where confirm's high bell reads as "yes"
+                player.play(CLICK, 0.75F, 0.2F);
+                player.play(BASS, 0.6F, 0.5F);
             }
         };
     }

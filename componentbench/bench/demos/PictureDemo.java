@@ -5,6 +5,7 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.AtlasIcon;
 import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
@@ -67,6 +68,18 @@ public final class PictureDemo implements Demo {
             add(s, 76, 8, 60, 60, Shots.face());
         });
 
+        // ---- tint: an icon as a silhouette, a region tiled and sliced ----
+        stage.state("tinted atlas icon: theme ink, disabled, gold", 200, 52, s -> {
+            Picture icon = Picture.of(AtlasIcon.whole(Shots.DIR + "face.png", 16).tinted()).size(32, 32);
+            add(s, 8, 8, 40, 36, icon);
+            add(s, 56, 8, 40, 36, icon).active(false);
+            add(s, 104, 8, 40, 36, icon.tint(0xFFE0B040));
+        });
+        stage.state("tile and slice, tinted", 200, 84, s -> {
+            Picture face = Shots.face();
+            add(s, 8, 8, 88, 68, face.region(0, 0, 8, 8).fit(Picture.Fit.TILE).tint(0xFF55AAFF));
+            add(s, 104, 8, 88, 68, face.slice(4).tint(0xFFFFAA55));
+        });
         // ---- states ----
         stage.state("loading", 200, 124, s -> add(s, 8, 8, 184, 108, Picture.of(AsyncImage.pending()).caption("Loading the screenshot")));
         stage.state("failed with alt words", 200, 124, s -> {

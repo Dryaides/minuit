@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.ThemeGeneration;
+import dev.dryaides.minuit.internal.TipPalettes;
 import dev.dryaides.minuit.internal.Accent;
 import dev.dryaides.minuit.internal.ImageFamily;
 import dev.dryaides.minuit.internal.ThemeFiles;
@@ -42,11 +44,14 @@ public final class Themes {
     private static final Map<String, String> NAMES = new ConcurrentHashMap<>();
     /** Each registered palette as a chroma, by mod id, made on first use. */
     private static final Map<String, ThemeFamily.Chroma> OWN = new ConcurrentHashMap<>();
+
+    static {
+        TipPalettes.install(Themes::tipPalette);
+    }
     /** Each family's frame in the glass mode, kept so its flattened parts outlive a frame. */
     private static final Map<FrameStyle, GlassFrame> GLASS = new ConcurrentHashMap<>();
     private static final List<ThemeFamily> FAMILIES = new ArrayList<>();
     private static volatile ThemeChoices choices = ThemeChoices.NONE;
-    private static volatile int generation;
 
     static {
         for (Theme preset : List.of(LEATHER, SLATE, MINIMALIST, VANILLA)) {
@@ -75,7 +80,7 @@ public final class Themes {
         BY_ID.put(theme.id(), theme);
         BY_MOD.add(theme.id());
         OWN.remove(theme.id());
-        generation++;
+        ThemeGeneration.bump();
     }
 
     /**
@@ -141,7 +146,7 @@ public final class Themes {
             FAMILIES.addAll(families);
         }
         GLASS.clear();
-        generation++;
+        ThemeGeneration.bump();
     }
 
     /** The families {@code modId}'s theme page offers, in its order: the shared ones and its own. */
@@ -168,7 +173,7 @@ public final class Themes {
     /** Sets the player's choices; {@code client.MinuitClient} calls it, a bench may too. */
     public static void choose(ThemeChoices picked) {
         choices = picked == null ? ThemeChoices.NONE : picked;
-        generation++;
+        ThemeGeneration.bump();
     }
 
     /**
@@ -177,7 +182,7 @@ public final class Themes {
      * {@link HudLayer}, resolves it again when this changes.
      */
     public static int generation() {
-        return generation;
+        return ThemeGeneration.get();
     }
 
     public static ThemeChoices choices() {
@@ -199,6 +204,38 @@ public final class Themes {
     public static Theme byId(String id) {
         Theme own = registered(id);
         return resolve(own, choices.forMod(own.id()));
+    }
+
+    /**
+     * The palette {@code theme}'s tooltips draw in: the dark half of its chroma in every mode, light and glass
+     * included, so the game's text colours keep their values as on its own dark box. A theme
+     * from no known chroma keeps a dark palette as it is and gives a light one's glass smoke.
+     */
+    public static Palette tipPalette(Theme theme) {
+        Palette p = theme.palette();
+        ThemeChoice picked = choices.forMod(theme.id());
+        ThemeFamily family = picked == null ? null : family(theme.id(), picked.family());
+        if (family != null) {
+            ThemeFamily.Chroma chroma = picked.ownChroma() && isRegistered(theme.id())
+                    ? ownChroma(registered(theme.id())) : family.chroma(picked.chroma());
+            if (chroma == null) {
+                chroma = family.first();
+            }
+            if (chroma.has(ThemeChoice.Variant.DARK)) {
+                return Accent.apply(chroma.palette(ThemeChoice.Variant.DARK), picked.accent());
+            }
+        } else {
+            synchronized (FAMILIES) {
+                for (ThemeFamily f : FAMILIES) {
+                    for (ThemeFamily.Chroma c : f.chromas()) {
+                        if (c.dark() != null && (p.equals(c.light()) || p.equals(c.glass()))) {
+                            return c.dark();
+                        }
+                    }
+                }
+            }
+        }
+        return TipPalettes.fallback(theme);
     }
 
     /**

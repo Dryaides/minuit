@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.fabric;
 
 import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.client.MinuitTooltip;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.port.mc.Bridges;
 import dev.dryaides.minuit.port.mc.BubbleLayer;
@@ -9,12 +10,14 @@ import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
 import dev.dryaides.minuit.port.mc.WirePayload;
+import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ServerboundPlayChannelEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -35,8 +38,10 @@ public final class MinuitFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Bridges.install();
+        WholeGamePacks.install();
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
         MinuitClient.themeChoices();
+        ClientTooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
                 Identifier.fromNamespaceAndPath("minuit", ThemeReload.ID), new ThemeReload());
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,

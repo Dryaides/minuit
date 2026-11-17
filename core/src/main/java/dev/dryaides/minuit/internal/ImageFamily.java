@@ -543,32 +543,9 @@ public final class ImageFamily implements FrameStyle {
         if (sprite.fill() == Fill.TILE) {
             NineSlice.tile(d, r, x, y, w, h, 1F);
         } else {
-            stretch(d, r, x, y, w, h);
+            NineSlice.stretch(d, r, x, y, w, h, 1F);
         }
         return true;
-    }
-
-    /** Corners at their size, edges stretched along their length only, the centre both ways. */
-    static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h) {
-        int left = Math.min(r.left(), w / 2);
-        int right = Math.min(r.right(), w / 2);
-        int top = Math.min(r.top(), h / 2);
-        int bottom = Math.min(r.bottom(), h / 2);
-        for (int row = 0; row < 3; row++) {
-            int ty = NineSlice.cut(row, y, top, bottom, h);
-            int th = NineSlice.cut(row + 1, y, top, bottom, h) - ty;
-            int sv = NineSlice.cut(row, 0, top, bottom, r.h());
-            int vh = NineSlice.cut(row + 1, 0, top, bottom, r.h()) - sv;
-            for (int col = 0; col < 3; col++) {
-                int tx = NineSlice.cut(col, x, left, right, w);
-                int tw = NineSlice.cut(col + 1, x, left, right, w) - tx;
-                int su = NineSlice.cut(col, 0, left, right, r.w());
-                int uw = NineSlice.cut(col + 1, 0, left, right, r.w()) - su;
-                if (tw > 0 && th > 0 && uw > 0 && vh > 0) {
-                    d.blitRegion(r.texture(), tx, ty, tw, th, su, sv, uw, vh, r.texW(), r.texH(), 1F);
-                }
-            }
-        }
     }
 
     /**

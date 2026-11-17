@@ -1,0 +1,369 @@
+package dev.dryaides.minuit;
+
+import dev.dryaides.minuit.internal.Redraw;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * One line of a settings page: a title over a one-line description, a control, and a reset glyph.
+ *
+ * <pre>{@code
+ * add(new SettingRowComponent(new Box("row", 10, 10, 352, 28), "Sound", "Plays a click on every button",
+ *         new ToggleComponent(new Box("t", 0, 0, ToggleComponent.SWITCH, 12), "", true, v -> { })));
+ * }</pre>
+ *
+ * <p>The row lays out the control it is given and draws it; the control keeps its own state and callbacks, so the
+ * row knows nothing about where the value is stored. The three {@link Shape}s:
+ * <ul>
+ *   <li>{@link Shape#INLINE}: text on the left, the control on the right at its own width (at most 55 % of the row,
+ *       so the text always keeps a column).</li>
+ *   <li>{@link Shape#STACKED}: text on top, the control under it at the full row width, for a control that does not
+ *       fit beside the text (a card grid, a long slider).</li>
+ *   <li>{@link Shape#HEADER}: no control; a title, an optional description and a rule under them, to start a group.</li>
+ * </ul>
+ *
+ * <p>The title is one line. The description is one line cut with "..." to its column, and the full text shows as a
+ * tip while the pointer is on the text. The reset glyph shows while {@link #changed} is true and an
+ * {@link #onReset} was given; its slot is reserved whenever a reset exists, so the control does not jump when the
+ * glyph appears. A row whose {@code active} is false greys its text and its control. {@link #flash()} rings the
+ * row for about a second, to show where a search result landed.
+ */
+@Incubating
+public class SettingRowComponent extends BaseComponent {
+
+    /** How the control sits against the text. */
+    public enum Shape { INLINE, STACKED, HEADER }
+
+    /** The height of a title over a description. */
+    public static final int TEXT_BLOCK = 19;
+    /** The reset glyph is this wide and tall. */
+    public static final int RESET = 16;
+    /** How long {@link #flash()} stays visible, in milliseconds. */
+    public static final long FLASH_MS = 1000;
+
+    private static final int PAD = 4;
+    private static final int GAP = 6;
+    private static final int RULE_ALPHA = 0xB0;
+    private static final float CONTROL_SHARE = 0.55F;
+
+    private final String title;
+    private final String description;
+    private final BaseComponent control;
+    private final ButtonComponent reset;
+    private Shape shape = Shape.INLINE;
+    private Runnable onReset;
+    private boolean changed;
+    private long flashAt = -1;
+    private boolean descriptionCut;
+    private boolean controlSilenced;
+
+    public SettingRowComponent(Box box, String title, String description, BaseComponent control) {
+        super(box);
+        this.title = title == null ? "" : title;
+        this.description = description == null ? "" : description;
+        this.control = control;
+        this.reset = ButtonComponent.small(new Box("reset", box.x(), box.y(), RESET, RESET), "", this::resetClicked)
+                .style(ButtonComponent.Style.GHOST).icon(Icon.REFRESH);
+        this.reset.tooltip("Reset to default");
+    }
+
+    /** INLINE by default. */
+    public SettingRowComponent shape(Shape shape) {
+        this.shape = shape == null ? Shape.INLINE : shape;
+        return this;
+    }
+
+    public Shape shape() {
+        return this.shape;
+    }
+
+    /** Shows the reset glyph while {@link #changed} is true; a click runs {@code reset}. Null removes it. */
+    public SettingRowComponent onReset(Runnable reset) {
+        this.onReset = reset;
+        return this;
+    }
+
+    /** True while the value differs from its default; the caller updates it after every change and every reset. */
+    public SettingRowComponent changed(boolean changed) {
+        this.changed = changed;
+        return this;
+    }
+
+    public boolean changed() {
+        return this.changed;
+    }
+
+    /** The tip of the reset glyph, "Reset to default" unless set. */
+    public SettingRowComponent resetTip(String text) {
+        this.reset.tooltip(text);
+        return this;
+    }
+
+    /** Rings the row for {@link #FLASH_MS}. */
+    public void flash() {
+        this.flashAt = clock().getAsLong();
+        Redraw.ask();
+    }
+
+    /** The height a row of this shape needs, so a panel can size its scroll content before it builds widgets. */
+    public static int heightFor(Shape shape, boolean described, int controlHeight) {
+        int text = described ? TEXT_BLOCK : 8;
+        return switch (shape) {
+            case HEADER -> text + 2 * PAD + 3;
+            case STACKED -> text + GAP + Math.max(0, controlHeight) + 2 * PAD;
+            case INLINE -> Math.max(text, Math.max(RESET, controlHeight)) + 2 * PAD;
+        };
+    }
+
+    /**
+     * The height of a row with no title and no description, its control under nothing: a cycler that draws its own
+     * title, or a full-width block.
+     */
+    public static int heightBare(int controlHeight) {
+        return Math.max(RESET, Math.max(0, controlHeight)) + 2 * PAD;
+    }
+
+    private boolean bare() {
+        return this.title.isEmpty() && this.description.isEmpty();
+    }
+
+    private boolean resetShown() {
+        return this.onReset != null && this.changed && this.shape != Shape.HEADER;
+    }
+
+    private int resetSlot() {
+        return this.onReset != null && this.shape != Shape.HEADER ? RESET + GAP : 0;
+    }
+
+    private void resetClicked() {
+        if (this.onReset != null) {
+            this.onReset.run();
+        }
+    }
+
+    /** Width of the text column. */
+    private int textWidth() {
+        int slot = resetSlot();
+        if (this.shape == Shape.INLINE && this.control != null) {
+            return Math.max(1, this.w - slot - controlWidth() - GAP);
+        }
+        return Math.max(1, this.w - slot);
+    }
+
+    private int controlWidth() {
+        return Math.min(this.control.w, (int) (this.w * CONTROL_SHARE));
+    }
+
+    private void place() {
+        boolean described = !this.description.isEmpty();
+        int textH = described ? TEXT_BLOCK : 8;
+        if (this.control != null) {
+            boolean wasOff = this.controlSilenced;
+            if (!this.active && this.control.active) {
+                this.control.active = false;
+                this.controlSilenced = true;
+            } else if (this.active && wasOff) {
+                this.control.active = true;
+                this.controlSilenced = false;
+            }
+            this.control.visible = this.shape != Shape.HEADER;
+            if (this.shape == Shape.INLINE) {
+                this.control.w = controlWidth();
+                this.control.x = this.x + this.w - resetSlot() - this.control.w;
+                this.control.y = this.y + (this.h - this.control.h) / 2;
+            } else if (this.shape == Shape.STACKED && bare()) {
+                this.control.w = Math.max(1, this.w - resetSlot());
+                this.control.x = this.x;
+                this.control.y = this.y + PAD;
+            } else if (this.shape == Shape.STACKED) {
+                this.control.w = Math.max(1, this.w);
+                this.control.x = this.x;
+                this.control.y = this.y + PAD + textH + GAP;
+            }
+            this.control.focused = this.focused && controlLive();
+        }
+        this.reset.x = this.x + this.w - RESET;
+        this.reset.y = this.shape == Shape.STACKED && !bare()
+                ? this.y + PAD + (textH - RESET) / 2
+                : this.y + (this.h - RESET) / 2;
+        this.reset.active = this.active;
+        this.reset.visible = resetShown();
+    }
+
+    private boolean controlLive() {
+        return this.control != null && this.shape != Shape.HEADER;
+    }
+
+    @Override
+    protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        place();
+        Palette p = theme.palette();
+        boolean described = !this.description.isEmpty();
+        int column = textWidth();
+        int textH = described ? TEXT_BLOCK : 8;
+        int ty = this.shape == Shape.STACKED ? this.y + PAD
+                : this.shape == Shape.HEADER ? this.y + PAD
+                : this.y + (this.h - textH) / 2;
+        int titleInk = this.active ? p.text() : p.disabledText();
+        d.textFit(this.title, this.x, ty, column, titleInk);
+        this.descriptionCut = false;
+        if (described) {
+            this.descriptionCut = d.width(this.description) > column;
+            d.textFit(this.description, this.x, ty + 11, column, this.active ? p.textSoft() : p.disabledText());
+        }
+        if (this.shape == Shape.HEADER) {
+            int rule = Shapes.alpha(this.active ? p.textFaint() : p.disabled(), RULE_ALPHA);
+            d.fill(this.x, this.y + this.h - 1, this.x + this.w, this.y + this.h, rule);
+        }
+        if (controlLive()) {
+            this.control.draw(d, theme, mx, my, this.delta);
+        }
+        if (resetShown()) {
+            this.reset.draw(d, theme, mx, my, this.delta);
+        }
+        drawFlash(d, p);
+    }
+
+    private void drawFlash(Draw d, Palette p) {
+        if (this.flashAt < 0) {
+            return;
+        }
+        long age = clock().getAsLong() - this.flashAt;
+        if (age < 0 || age >= FLASH_MS) {
+            this.flashAt = -1;
+            return;
+        }
+        float left = reducedMotion() ? 1F : 1F - (float) age / FLASH_MS;
+        Shapes.rounded(d, this.x - 2, this.y - 1, this.w + 4, this.h + 2, 3,
+                Shapes.alpha(p.accent(), (int) (0x28 * left)));
+        Shapes.ring(d, this.x - 2, this.y - 1, this.w + 4, this.h + 2, 3,
+                Shapes.alpha(p.accent(), (int) (0xE0 * left)));
+        Redraw.ask();
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (!this.active) {
+            return false;
+        }
+        place();
+        if (resetShown() && this.reset.mouseClicked(mx, my, button)) {
+            return true;
+        }
+        return controlLive() && this.control.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        place();
+        this.reset.mouseReleased(mx, my, button);
+        return controlLive() && this.control.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        place();
+        return this.active && controlLive() && this.control.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double amount) {
+        place();
+        return this.active && controlLive() && this.control.isOver(mx, my) && this.control.mouseScrolled(mx, my, amount);
+    }
+
+    @Override
+    protected boolean takesFocus() {
+        return controlLive() && this.active && this.control.takesFocus();
+    }
+
+    @Override
+    protected boolean passesKeys() {
+        return controlLive() && this.control.passesKeys();
+    }
+
+    @Override
+    protected boolean capturesKeys() {
+        place();
+        return this.focused && controlLive() && this.control.capturesKeys();
+    }
+
+    @Override
+    public boolean keyCaptured(KeyPress key) {
+        place();
+        return this.focused && controlLive() && this.control.keyCaptured(key);
+    }
+
+    @Override
+    public boolean keyReleasedCaptured(KeyPress key) {
+        place();
+        return this.focused && controlLive() && this.control.keyReleasedCaptured(key);
+    }
+
+    @Override
+    public boolean keyPressed(InputKey key, boolean shift) {
+        place();
+        return this.focused && this.active && controlLive() && this.control.keyPressed(key, shift);
+    }
+
+    @Override
+    public boolean charTyped(int codepoint) {
+        place();
+        return this.focused && this.active && controlLive() && this.control.charTyped(codepoint);
+    }
+
+    @Override
+    public void tick() {
+        if (controlLive()) {
+            this.control.tick();
+        }
+    }
+
+    @Override
+    public List<String> tooltipAt(double mx, double my) {
+        place();
+        if (resetShown() && this.reset.isOver(mx, my)) {
+            return this.reset.tooltipAt(mx, my);
+        }
+        if (controlLive() && this.control.isOver(mx, my)) {
+            List<String> own = this.control.tooltipAt(mx, my);
+            if (own != null) {
+                return own;
+            }
+        }
+        if (this.descriptionCut && isOver(mx, my) && !(controlLive() && this.control.isOver(mx, my))) {
+            List<String> lines = new ArrayList<>();
+            lines.add(this.description);
+            return lines;
+        }
+        return super.tooltipAt(mx, my);
+    }
+
+    @Override
+    public Tip tipAt(double mx, double my) {
+        place();
+        if (controlLive() && !(resetShown() && this.reset.isOver(mx, my)) && this.control.isOver(mx, my)) {
+            Tip own = this.control.tipAt(mx, my);
+            if (own != null) {
+                return own;
+            }
+        }
+        return super.tipAt(mx, my);
+    }
+
+    @Override
+    public List<BaseComponent> stops() {
+        if (!this.active) {
+            return List.of();
+        }
+        place();
+        List<BaseComponent> out = new ArrayList<>();
+        if (controlLive()) {
+            out.addAll(this.control.stops());
+        }
+        if (resetShown()) {
+            out.add(this.reset);
+        }
+        return out;
+    }
+}

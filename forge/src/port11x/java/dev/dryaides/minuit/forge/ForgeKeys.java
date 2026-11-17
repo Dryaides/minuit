@@ -18,4 +18,9 @@ final class ForgeKeys implements MinuitKeys.Modifiers {
     public void reset(KeyMapping mapping) {
         mapping.setToDefault();
     }
+
+    @Override
+    public KeyPress.Modifier modifier(KeyMapping mapping) {
+        return KeyPress.Modifier.valueOf(mapping.getKeyModifier().name());
+    }
 }

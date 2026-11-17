@@ -131,7 +131,6 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
     private Theme lastTheme;
     private Function<T, IconArt> iconArt;
     private boolean itemTooltips = true;
-    private boolean itemTipShown;
     private final Glide glide = new Glide(Slide.DOWN, OPEN_MS);
 
     /**
@@ -766,6 +765,23 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
     // ---- drawing ----
 
     @Override
+    @Incubating
+    public ComboBoxComponent<T> disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return active(!on);
+    }
+
+    /**
+     * Draws the field in the error look, with {@code message} as its tip; {@code invalid()} with no message makes
+     * it valid again. Any value is still accepted: checking is the mod's, or a {@link FormFieldComponent}'s.
+     */
+    @Incubating
+    public ComboBoxComponent<T> invalid(String... message) {
+        markInvalid(message);
+        return this;
+    }
+
+    @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
         lastTheme = t;
         sync();
@@ -778,14 +794,11 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
             drawRestingField(d, p, frame);
         }
         drawButtons(d, t, p, frame, active && inField(mx, my) ? buttonAt(mx, my) : NO_BUTTON);
-        itemTipShown = false;
         if (open) {
             d.overlay(layer, mx, my, (on, x, y) -> layer.draw(on, t, x, y, delta)).onClose(() -> {
                 BaseComponent.click();
                 close();
             });
-        } else if (hovered && active && itemTooltips && !hasOwnTip() && overValueArt(mx, my)) {
-            itemTipShown = ItemArt.hoverTooltip(d, valueArt(), mx, my);
         }
     }
 
@@ -880,10 +893,6 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
         boolean moving = !reducedMotion() && glide.moving();
         String empty = BaseComponent.text(emptyText, words, "minuit.no_results", "No results");
         list.draw(d, t, mx, my, layer, empty, moving ? Math.min(1F, glide.progress()) : 1F);
-        int hoverRow = moving || list.dragging() ? -1 : list.rowAt(mx, my);
-        if (hoverRow >= 0 && itemTooltips && !rowHasOwnTip(shownAt(hoverRow))) {
-            itemTipShown = ItemArt.hoverTooltip(d, artOf(shownAt(hoverRow)), mx, my);
-        }
     }
 
     private boolean isValue(int index) {
@@ -929,18 +938,6 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
             drawLabel(d, p, labels[index], marks(index), left, textY, room, ink, under, isLit || isValue);
         }
         drawnRows++;
-    }
-
-    private boolean rowHasOwnTip(T option) {
-        if (rowTooltip != null) {
-            List<String> lines = rowTooltip.apply(option);
-            return lines != null && !lines.isEmpty();
-        }
-        return false;
-    }
-
-    private boolean hasOwnTip() {
-        return tooltip != null && !tooltip.isEmpty();
     }
 
     /** The item under the pointer: an option of the open list, or the value's picture in the field. */
@@ -1012,7 +1009,7 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
             return tooltip;
         }
         if (active && itemTooltips && !open && overValueArt(mx, my) && valueArt() instanceof ItemView item) {
-            return itemTipShown ? List.of() : ItemArt.nameTip(item);
+            return ItemArt.nameTip(item);
         }
         return !focused && buttonAt(mx, my) == NO_BUTTON && textCut() ? List.of(field.text()) : null;
     }
@@ -1213,7 +1210,7 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
             }
             IconArt art = artOf(option);
             if (itemTooltips && art instanceof ItemView item) {
-                return itemTipShown ? List.of() : ItemArt.nameTip(item);
+                return ItemArt.nameTip(item);
             }
             int room = list.rowW() - LEFT - RIGHT - (art == null ? 0 : artSide(art, list.rowH) + COLUMN_GAP);
             if (isValue(shown[row]) && lastTheme != null) {

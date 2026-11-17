@@ -716,7 +716,7 @@ public class SplitPaneComponent extends BaseComponent {
         int middle = rect.x() + rect.w() / 2;
         d.scissor(rect.x(), rect.y(), rect.right(), rect.bottom());
         for (int i = 0; i < count; i++) {
-            String line = i == count - 1 && count < lines.size() ? d.ellipsize(lines.get(i) + Draw.ELLIPSIS, room) : lines.get(i);
+            String line = i == count - 1 && count < lines.size() ? d.ellipsize(lines.get(i) + Draw.ELLIPSIS, room, emptyText) : lines.get(i);
             d.text(line, middle - d.width(line) / 2, top + i * LINE_H, ink);
         }
         d.endScissor();

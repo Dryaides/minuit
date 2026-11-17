@@ -3,7 +3,8 @@ package dev.dryaides.minuit;
 /**
  * The small tab that opens the theme page, sticking out of a kit screen's top left edge like the
  * creative inventory's tabs. The host draws it before the panel, so the panel's frame covers its
- * foot. When the panel leaves no room above it, the tab sticks out of the left edge instead.
+ * foot. When the panel leaves no room above it, the tab sticks out of the left edge instead; with no room on
+ * either side, it sits closed inside the panel's header.
  */
 @Internal
 public final class ThemeTab {
@@ -23,8 +24,20 @@ public final class ThemeTab {
     private ThemeTab() {
     }
 
+    /**
+     * True for a panel with no room above it nor left of it, an edge-to-edge screen: the tab then sits closed inside
+     * the panel's header, and the host draws it after the panel.
+     */
+    public static boolean inHeader(Box panel) {
+        return panel.x() < OUT - FOOT && panel.y() < OUT - FOOT;
+    }
+
     /** Where the tab sits for a panel at {@code panel}. */
     public static Box at(Box panel) {
+        if (inHeader(panel)) {
+            return new Box("theme tab", panel.x() + INSET, panel.y() + (FullScreen.HEADER - (OUT - FOOT)) / 2, ACROSS,
+                    OUT - FOOT);
+        }
         if (panel.y() >= OUT - FOOT) {
             return new Box("theme tab", panel.x() + INSET, panel.y() - OUT + FOOT, ACROSS, OUT);
         }
@@ -33,7 +46,7 @@ public final class ThemeTab {
 
     /** The part of the tab that takes a click: what the panel does not cover. */
     public static boolean isOver(Box panel, double mx, double my) {
-        return at(panel).contains(mx, my) && !panel.contains(mx, my);
+        return at(panel).contains(mx, my) && (inHeader(panel) || !panel.contains(mx, my));
     }
 
     /**
@@ -54,6 +67,10 @@ public final class ThemeTab {
 
     public static void draw(Draw d, Theme theme, Box panel, int mx, int my) {
         Box tab = at(panel);
+        if (inHeader(panel)) {
+            drawOnEdge(d, theme, tab, isOver(panel, mx, my));
+            return;
+        }
         Palette p = theme.palette();
         theme.frame().panel(d, p, tab.x(), tab.y(), tab.w(), tab.h());
         boolean above = tab.y() < panel.y();

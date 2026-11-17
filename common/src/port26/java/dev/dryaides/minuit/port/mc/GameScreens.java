@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.port.mc;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.toasts.ToastManager;
@@ -29,7 +30,24 @@ public final class GameScreens {
         return Minecraft.getInstance().options.hideGui;
     }
 
+    /**
+     * Opens {@code screen}, or closes the current one for null. Not {@code setScreenAndShow}: its forced frame
+     * skips the world, so the new screen flashes over black for one frame.
+     */
+    public static void show(Screen screen) {
+        Minecraft.getInstance().setScreen(screen);
+    }
+
     public static BossHealthOverlay bossOverlay() {
         return Minecraft.getInstance().gui.getBossOverlay();
+    }
+
+    public static void extractDeferredSubtitles() {
+        Minecraft.getInstance().gui.extractDeferredSubtitles();
+    }
+
+    /** The camera the game renders this frame with; GameRenderer names it getMainCamera before 26.2, mainCamera after. */
+    public static Camera camera() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera();
     }
 }

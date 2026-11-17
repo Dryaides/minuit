@@ -40,8 +40,8 @@ public abstract class ClientTextTooltipMixin {
     private static FormattedCharSequence minuit$legible(FormattedCharSequence text, ItemTipLook look) {
         return sink -> text.accept((index, style, codepoint) -> {
             TextColor color = style.getColor();
-            return sink.accept(index, color == null || look.keeps(color.getValue()) ? style
-                    : style.withColor((TextColor) null), codepoint);
+            return sink.accept(index, color == null ? style
+                    : style.withColor(TextColor.fromRgb(look.inkOf(color.getValue()) & 0xFFFFFF)), codepoint);
         });
     }
 }

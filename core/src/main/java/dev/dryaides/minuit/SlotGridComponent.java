@@ -3,29 +3,38 @@ package dev.dryaides.minuit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.IntConsumer;
 
 /**
  * A grid of slot wells, laid out by {@link SlotLayout#grid}. Over menu slots it draws the wells and the
  * hover under the game's items; in display mode ({@link #items} or a callback) it draws the items too
  * and a click only calls back. The keyboard sees one stop: the arrows move a cell cursor, Enter or Space
  * clicks the cell under it.
+ *
+ * <p>{@link #paged} turns it into a window of {@code rows * cols} cells over a longer run of slots (a 189-slot
+ * stash at 27 a page): the cell indices the callbacks, {@link #item}, {@link #marked} and {@link #dragged} take
+ * are then slot numbers, and {@link #pager} makes the "&lt; n/m &gt;" buttons.
  */
 public class SlotGridComponent extends BaseComponent implements ItemSource, ItemDropTarget {
 
     public final int rows;
     public final int cols;
-    private final ItemView[] items;
-    private final long[] counts;
-    private final boolean[] marks;
-    private final boolean[] dragged;
+    private ItemView[] items;
+    private long[] counts;
+    private boolean[] marks;
+    private boolean[] dragged;
+    private int page;
+    private boolean paged;
+    private IntConsumer onPage;
     private BiConsumer<Integer, Integer> onClick;
     private BiConsumer<Integer, Integer> onPress;
     private BiPredicate<Integer, ItemView> onDrop;
     private boolean keys;
     private BiPredicate<Integer, Boolean> menuKey;
+    private BiFunction<Integer, ItemView, List<String>> tipLines;
     private int cursor;
-    private int tipCell = -1;
     private final int pitch;
     private final int inset;
     private final boolean wells;
@@ -53,6 +62,83 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         this.counts = new long[rows * cols];
         this.marks = new boolean[rows * cols];
         this.dragged = new boolean[rows * cols];
+    }
+
+    /**
+     * Makes the grid a window over {@code total} slots, {@code rows * cols} of them at a time, page 0 first.
+     * Every page's slots share the grid's place: over menu slots the host asks {@link #shows} from its
+     * {@code showsSlot} and the wells follow the page. Call it before filling the grid; it empties the cells.
+     */
+    @Incubating
+    public SlotGridComponent paged(int total) {
+        int size = Math.max(0, total);
+        this.items = new ItemView[size];
+        this.counts = new long[size];
+        this.marks = new boolean[size];
+        this.dragged = new boolean[size];
+        this.paged = true;
+        this.page = Math.min(this.page, pages() - 1);
+        this.cursor = 0;
+        return this;
+    }
+
+    /** Pages of a paged grid, at least 1; 1 for a grid that is not paged. */
+    @Incubating
+    public int pages() {
+        return Math.max(1, (this.items.length + cells() - 1) / cells());
+    }
+
+    /** The page shown, from 0. */
+    @Incubating
+    public int page() {
+        return this.page;
+    }
+
+    /** Shows page {@code n}, kept inside 0 and the last page; calls {@link #onPage} when it changed. */
+    @Incubating
+    public SlotGridComponent page(int n) {
+        int next = Math.max(0, Math.min(n, pages() - 1));
+        if (next != this.page) {
+            this.page = next;
+            this.cursor = Math.max(0, Math.min(this.cursor, shownCells() - 1));
+            if (this.onPage != null) {
+                this.onPage.accept(next);
+            }
+        }
+        return this;
+    }
+
+    /** Runs after the page changed, from a button, the wheel or {@link #page(int)}: a host that asks the server for it. */
+    @Incubating
+    public SlotGridComponent onPage(IntConsumer page) {
+        this.onPage = page;
+        return this;
+    }
+
+    /** True when slot {@code slot} (0 up to the paged total) is on the page shown: the host's {@code showsSlot}. */
+    @Incubating
+    public boolean shows(int slot) {
+        return slot >= this.page * cells() && slot < this.page * cells() + shownCells();
+    }
+
+    /** The "&lt; n/m &gt;" buttons for this grid, hidden while there is one page. Place and add it yourself. */
+    @Incubating
+    public PagerComponent pager(Box box) {
+        return new PagerComponent(box, this::page, this::pages, this::page);
+    }
+
+    private int cells() {
+        return this.rows * this.cols;
+    }
+
+    /** Cells holding a slot on this page: fewer than {@code rows * cols} on a last page that is not full. */
+    private int shownCells() {
+        return this.paged ? Math.min(cells(), this.items.length - this.page * cells()) : cells();
+    }
+
+    /** The slot number of a cell on this page. */
+    private int slot(int cell) {
+        return this.page * cells() + cell;
     }
 
     /** Display mode: the items in reading order, null for an empty cell; cells past the list empty. */
@@ -87,6 +173,16 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
      */
     public SlotGridComponent onPress(BiConsumer<Integer, Integer> indexAndButton) {
         this.onPress = indexAndButton;
+        return this;
+    }
+
+    /**
+     * Lines added under a cell's item tooltip, the game's own lines kept above: a price, in red with
+     * {@code "&c"} when the player cannot pay. Gets the item index and the item; null or empty adds nothing.
+     */
+    @Incubating
+    public SlotGridComponent tipLines(BiFunction<Integer, ItemView, List<String>> indexAndItem) {
+        this.tipLines = indexAndItem;
         return this;
     }
 
@@ -153,7 +249,8 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         if (lx < 0 || ly < 0 || lx >= this.cols * this.pitch || ly >= this.rows * this.pitch) {
             return -1;
         }
-        return (int) (ly / this.pitch) * this.cols + (int) (lx / this.pitch);
+        int cell = (int) (ly / this.pitch) * this.cols + (int) (lx / this.pitch);
+        return cell < shownCells() ? cell : -1;
     }
 
     /** Screen x of the cell's 16 px item: 1 px into an 18 px well, 2 px into a 20 px HUD cell. */
@@ -178,8 +275,8 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         if (!holdsMenu()) {
             return List.of();
         }
-        List<SlotLayout.Well> out = new ArrayList<>(this.rows * this.cols);
-        for (int i = 0; i < this.rows * this.cols; i++) {
+        List<SlotLayout.Well> out = new ArrayList<>(shownCells());
+        for (int i = 0; i < shownCells(); i++) {
             out.add(new SlotLayout.Well(cellBox(i), 0, 0));
         }
         return out;
@@ -188,17 +285,16 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         int over = hovered ? cellAt(mx, my) : -1;
-        this.tipCell = -1;
         renderUnder(d, theme);
-        for (int i = 0; i < this.items.length; i++) {
+        for (int i = 0; i < shownCells(); i++) {
             Box cell = cellBox(i);
-            boolean game = this.wells
-                    ? SlotComponent.cell(d, theme, cell.x(), cell.y(), this.items[i], this.counts[i], null,
-                            i == over || this.dragged[i], i == over, this.marks[i], mx, my)
-                    : SlotComponent.items(d, theme, cell.x(), cell.y(), (this.pitch - 16) / 2, this.items[i],
-                            this.counts[i], null, i == over || this.dragged[i], i == over, mx, my);
-            if (game) {
-                this.tipCell = i;
+            int s = slot(i);
+            if (this.wells) {
+                SlotComponent.cell(d, theme, cell.x(), cell.y(), this.items[s], this.counts[s], null,
+                        i == over || this.dragged[s], this.marks[s]);
+            } else {
+                SlotComponent.items(d, theme, cell.x(), cell.y(), (this.pitch - 16) / 2, this.items[s],
+                        this.counts[s], null, i == over || this.dragged[s]);
             }
         }
         renderOver(d, theme);
@@ -218,14 +314,24 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         if (cell < 0) {
             return null;
         }
-        List<String> name = SlotComponent.nameTip(this.items[cell], cell == this.tipCell);
+        int index = slot(cell);
+        ItemView item = this.items[index];
+        List<String> extra = item == null || this.tipLines == null ? null : this.tipLines.apply(index, item);
+        if (extra != null && !extra.isEmpty()) {
+            Tip.Builder card = Tip.card().item(item);
+            for (String line : extra) {
+                card.line(line == null ? "" : line);
+            }
+            return TipLines.of(card.build());
+        }
+        List<String> name = SlotComponent.nameTip(item);
         return name != null ? name : super.tooltipAt(mx, my);
     }
 
     @Override
     public ItemView itemAt(double mx, double my) {
         int cell = cellAt(mx, my);
-        return cell < 0 ? null : this.items[cell];
+        return cell < 0 ? null : this.items[slot(cell)];
     }
 
     @Override
@@ -233,9 +339,9 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
         if (this.onDrop == null || !this.active) {
             return List.of();
         }
-        List<Drop> out = new ArrayList<>(this.items.length);
-        for (int i = 0; i < this.items.length; i++) {
-            int index = i;
+        List<Drop> out = new ArrayList<>(shownCells());
+        for (int i = 0; i < shownCells(); i++) {
+            int index = slot(i);
             out.add(new Drop(cellBox(i), item -> this.onDrop.test(index, item)));
         }
         return out;
@@ -248,7 +354,7 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
             return false;
         }
         this.cursor = cell;
-        (this.onPress != null ? this.onPress : this.onClick).accept(cell, button);
+        (this.onPress != null ? this.onPress : this.onClick).accept(slot(cell), button);
         return true;
     }
 
@@ -259,7 +365,7 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
 
     @Override
     protected void enter(boolean forward) {
-        this.cursor = forward ? 0 : this.items.length - 1;
+        this.cursor = forward ? 0 : Math.max(0, shownCells() - 1);
     }
 
     /**
@@ -280,7 +386,7 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
             c = key == InputKey.RIGHT ? 0 : this.cols - 1;
             r = nearest(this.rows, i -> cellBox(i * this.cols).y() + cellBox(i * this.cols).h() / 2, cy);
         }
-        this.cursor = Math.min(r * this.cols + c, this.items.length - 1);
+        this.cursor = Math.max(0, Math.min(r * this.cols + c, shownCells() - 1));
     }
 
     private static int nearest(int count, java.util.function.IntUnaryOperator pos, int target) {
@@ -304,18 +410,18 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
             case UP -> r--;
             case DOWN -> r++;
             case ENTER, SPACE -> {
-                if (!shift || !menuKeys() || !this.active) {
+                if (!shift || !menuKeys() || !this.active || this.cursor >= shownCells()) {
                     return false;
                 }
                 // Shift+Enter where the menu has no quick move must not fall through to activate()'s PICKUP.
-                this.menuKey.test(this.cursor, true);
+                this.menuKey.test(slot(this.cursor), true);
                 return true;
             }
             default -> {
                 return false;
             }
         }
-        if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) {
+        if (r < 0 || r >= this.rows || c < 0 || c >= this.cols || r * this.cols + c >= shownCells()) {
             return false;
         }
         this.cursor = r * this.cols + c;
@@ -324,14 +430,28 @@ public class SlotGridComponent extends BaseComponent implements ItemSource, Item
 
     @Override
     protected boolean activate() {
+        if (this.cursor >= shownCells()) {
+            return false;
+        }
         if (menuKeys() && this.active) {
-            return this.menuKey.test(this.cursor, false);
+            return this.menuKey.test(slot(this.cursor), false);
         }
         if (this.onClick == null || !this.active) {
             return false;
         }
-        this.onClick.accept(this.cursor, 0);
+        this.onClick.accept(slot(this.cursor), 0);
         return true;
+    }
+
+    /** The wheel turns the pages of a paged grid with more than one page; up goes back. */
+    @Override
+    public boolean mouseScrolled(double mx, double my, double amount) {
+        if (!this.paged || !this.visible || !this.active || pages() <= 1 || !isOver(mx, my)) {
+            return false;
+        }
+        int before = this.page;
+        page(this.page + (amount > 0D ? -1 : 1));
+        return this.page != before;
     }
 
     /** The cell under the keyboard cursor. */

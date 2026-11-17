@@ -378,7 +378,7 @@ public class PopoverComponent extends BaseComponent {
         int soft = active ? Ink.soft(p, under) : p.disabledText();
         for (int i = 0; i < shownLines; i++) {
             String row = lines.get(i);
-            d.text(i == shownLines - 1 && shownLines < lines.size() ? d.ellipsize(row + Draw.ELLIPSIS, room) : row, x + PAD, line, soft);
+            d.text(i == shownLines - 1 && shownLines < lines.size() ? d.ellipsize(row + Draw.ELLIPSIS, room, text) : row, x + PAD, line, soft);
             line += LINE;
         }
     }

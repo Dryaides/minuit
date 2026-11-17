@@ -4,6 +4,7 @@ import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.Bubble;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.client.WorldBubbles;
+import dev.dryaides.minuit.client.WorldTags;
 import dev.dryaides.minuit.internal.port.CameraPose;
 import dev.dryaides.minuit.internal.port.Speaker;
 import dev.dryaides.minuit.internal.port.WorldView;
@@ -50,7 +51,13 @@ public final class BubbleFrame {
         return (float) Maths.clamp(8.0 / Math.max(distance, 1.0E-3), 0.6, 2.0);
     }
 
+    /** One frame of the world layer: the bubbles, then the {@link WorldTags} over them. */
     public static void draw(Draw d, WorldView view, float partial) {
+        drawBubbles(d, view, partial);
+        WorldTags.draw(d, view, partial);
+    }
+
+    private static void drawBubbles(Draw d, WorldView view, float partial) {
         if (WorldBubbles.said().isEmpty()) {
             return;
         }

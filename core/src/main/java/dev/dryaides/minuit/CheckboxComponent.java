@@ -29,6 +29,7 @@ public class CheckboxComponent extends BaseComponent {
     private final Consumer<Boolean> onChange;
     private State state;
     private boolean cut;
+    private boolean chip;
 
     /**
      * @param box the box and label together; its height sets the box's size
@@ -76,6 +77,57 @@ public class CheckboxComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * Draws the box as a filter chip: a pill holding the label, filled in the primary colour with a check
+     * before the label when on. Give it a button's height to stand in a toolbar. A mixed chip shows as off.
+     */
+    @Incubating
+    public CheckboxComponent chip(boolean chip) {
+        this.chip = chip;
+        return this;
+    }
+
+    /** The width a chip needs for its label at height {@code h}, to size its box. */
+    @Incubating
+    public static int chipWidth(String label, int h) {
+        return TextMeasure.width(label == null ? "" : label) + CHECK_W + 2 + 2 * chipPad(h);
+    }
+
+    private static int chipPad(int h) {
+        return Math.max(4, h / 2);
+    }
+
+    private static final int CHECK_W = 7;
+    private static final String[] CHECK = {
+            "......#",
+            ".....##",
+            "#...##.",
+            "##.##..",
+            ".###...",
+            "..#...."};
+
+    private void renderChip(Draw d, Palette p, boolean lit) {
+        boolean on = state == State.ON;
+        int r = Math.max(0, Math.min(h / 2, 6));
+        int face = !active ? p.disabled() : on ? (lit ? p.primaryHover() : p.primary())
+                : lit ? p.raisedHover() : p.raised();
+        int edge = !active ? p.disabledText() : on ? PressStyle.selectedEdge(p) : p.surfaceEdge();
+        Shapes.rounded(d, x, y, w, h, r, edge);
+        Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), face);
+        int ink = !active ? p.disabledText() : on ? p.primaryText() : p.raisedText();
+        int pad = chipPad(h);
+        int left = x + pad;
+        if (on) {
+            DataLook.art(d, CHECK, left, y + (h - CHECK.length) / 2, ink);
+            left += CHECK_W + 2;
+        }
+        int room = x + w - pad - left;
+        cut = !label.isEmpty() && TextMeasure.width(label) > room;
+        if (room > 0 && !label.isEmpty()) {
+            d.textFit(label, left, RowLook.textY(y, h), room, ink);
+        }
+    }
+
     private int side() {
         return Math.min(Math.min(w, h), FrameStyle.checkboxSide(h));
     }
@@ -84,6 +136,10 @@ public class CheckboxComponent extends BaseComponent {
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
         Palette p = t.palette();
         FrameStyle frame = t.frame();
+        if (chip) {
+            renderChip(d, p, hovered && active);
+            return;
+        }
         int side = side();
         if (side < MIN_SIDE) {
             cut = !label.isEmpty();
@@ -136,6 +192,6 @@ public class CheckboxComponent extends BaseComponent {
 
     @Override
     protected int focusCorner() {
-        return 0;
+        return chip ? Math.min(h / 2, 6) : 0;
     }
 }

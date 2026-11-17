@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.HostState;
+import dev.dryaides.minuit.internal.ItemTips;
 import dev.dryaides.minuit.internal.Redraw;
 import dev.dryaides.minuit.internal.port.Platform;
 import java.util.ArrayList;
@@ -14,8 +16,13 @@ public final class TipDelay {
 
     private static final int PAD = ItemTipLook.PAD;
 
-    private List<String> lines;
+    private Tip tip;
     private long since;
+    private List<String> fromLines;
+    private Tip ofLines;
+    private TipLayout layout;
+    private Tip plainOf;
+    private List<String> plain;
 
     /** Draws {@code shown} (null for none) in the game's tooltip once it has been the same tip for {@link #MS}. */
     public void draw(Draw d, List<String> shown, int mx, int my) {
@@ -36,88 +43,86 @@ public final class TipDelay {
      * without a screen size gives) when it is not null, else inside the screen when its size is known.
      */
     public void draw(Draw d, Theme theme, List<String> shown, int mx, int my, Box area) {
+        if (shown == null) {
+            draw(d, theme, (Tip) null, mx, my, area);
+            return;
+        }
+        if (!shown.equals(this.fromLines)) {
+            this.fromLines = new ArrayList<>(shown);
+            this.ofLines = Tip.lines(this.fromLines);
+        }
+        draw(d, theme, this.ofLines, mx, my, area);
+    }
+
+    /**
+     * Draws {@code shown} (null for none) once it has been the same tip for {@link #MS}. A tip holding the game's
+     * content goes to the game's own pipeline when the renderer has one; the rest is laid out here, in
+     * {@code theme}'s popup, or in the game's box for a null theme. The layout is kept while the tip, the theme
+     * and the GUI scale stay the same, so a steady tip draws without building anything.
+     */
+    public void draw(Draw d, Theme theme, Tip shown, int mx, int my, Box area) {
+        if (HostState.itemTips() == ItemTips.VANILLA) {
+            theme = null;
+        }
         long now = Redraw.quietClock();
-        if (shown == null || !shown.equals(this.lines)) {
-            this.lines = shown;
+        if (shown == null ? this.tip != null : !shown.equals(this.tip)) {
+            this.tip = shown;
             this.since = now;
         }
-        List<String> kept = new ArrayList<>();
-        if (shown != null) {
-            for (String line : shown) {
-                if (line != null && !line.isBlank()) {
-                    kept.add(line);
-                }
-            }
-        }
-        if (kept.isEmpty()) {
+        if (shown == null || shown.isEmpty()) {
             return;
         }
         if (now - this.since < MS) {
             Redraw.ask();
-        } else if (theme == null) {
-            d.tooltip(kept, mx, my);
-        } else {
-            themed(d, theme, kept, mx, my, area);
+            return;
         }
+        if ((shown.hasGameContent() || theme == null && !plainLines(shown)) && d.tip(shown, mx, my, theme, area)) {
+            return;
+        }
+        if (theme == null && plainLines(shown)) {
+            if (!this.plain.isEmpty()) {
+                d.tooltip(this.plain, mx, my);
+            }
+            return;
+        }
+        // An item's lines change under the same stack (damage, count, data), which Tip.equals cannot see.
+        if (this.layout == null || shown.hasGameContent() || !this.layout.matches(shown, theme, d.pixelScale())) {
+            this.layout = TipLayout.of(d, shown, theme);
+        }
+        if (this.layout.isEmpty()) {
+            return;
+        }
+        int w = this.layout.w + 2 * PAD;
+        int h = this.layout.h + 2 * PAD;
+        int[] at = place(mx, my, w, h, area, (int) (Platform.screens().guiWidth() / d.atScale()),
+                (int) (Platform.screens().guiHeight() / d.atScale()));
+        this.layout.draw(d, at[0], at[1]);
     }
-
-    /** The game's sixteen format colours, by code 0-9 a-f. */
-    private static final int[] CODES = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
-            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
 
     /**
-     * {@code row} with every colour code that falls under 4.5:1 on {@code face} turned into a reset to the line's
-     * base ink.
-     * Item lines carry the game's colours, chosen for its dark tooltip (white names, grey lore); on a pale popup
-     * they vanish, while a rarity colour that still reads keeps its meaning.
+     * True when {@code tip} is plain coded lines, which the game's own tooltip draws as it always has; their
+     * non-blank lines are then in {@link #plain}.
      */
-    static String legible(String row, int face) {
-        if (row.indexOf('\u00a7') < 0) {
-            return row;
+    private boolean plainLines(Tip tip) {
+        if (tip == this.plainOf) {
+            return this.plain != null;
         }
-        StringBuilder out = new StringBuilder(row.length());
-        for (int i = 0; i < row.length(); i++) {
-            char c = row.charAt(i);
-            if (c == '\u00a7' && i + 1 < row.length()) {
-                int code = Character.digit(row.charAt(i + 1), 16);
-                if (code >= 0 && !ItemTipLook.reads(CODES[code], face)) {
-                    out.append('\u00a7').append('r');
-                    i++;
-                    continue;
-                }
+        this.plainOf = tip;
+        this.plain = null;
+        if (tip.icon() != null || tip.title() != null || tip.badge() != null) {
+            return false;
+        }
+        List<String> kept = new ArrayList<>();
+        for (Tip.Part part : tip.parts()) {
+            if (!(part instanceof Tip.Text t) || t.centred()) {
+                return false;
             }
-            out.append(c);
-        }
-        return out.toString();
-    }
-
-    /** The game's placement (12 px right of the pointer, 12 px up, kept on screen) in the theme's popup. */
-    private static void themed(Draw d, Theme theme, List<String> kept, int mx, int my, Box area) {
-        List<String> rows = new ArrayList<>();
-        List<Boolean> head = new ArrayList<>();
-        for (int i = 0; i < kept.size(); i++) {
-            for (String row : d.wrapAll(kept.get(i), Draw.TOOLTIP_WIDTH)) {
-                rows.add(row);
-                head.add(i == 0);
+            if (!t.text().isBlank()) {
+                kept.add(t.text());
             }
         }
-        int textW = 0;
-        for (String row : rows) {
-            textW = Math.max(textW, d.width(row));
-        }
-        int w = textW + 2 * PAD;
-        int h = rows.size() * 10 - 2 + 2 * PAD;
-        int[] at = place(mx, my, w, h, area, Platform.screens().guiWidth(), Platform.screens().guiHeight());
-        int x = at[0];
-        int y = at[1];
-        ItemTipLook look = new ItemTipLook(theme);
-        d.nextLayer();
-        look.frame(d, x + PAD, y + PAD, textW, h - 2 * PAD);
-        int ty = y + PAD;
-        for (int i = 0; i < rows.size(); i++) {
-            d.text(legible(rows.get(i), look.face()), x + PAD, ty, head.get(i) ? look.ink() : look.soft());
-            ty += 10;
-        }
+        this.plain = kept;
+        return true;
     }
 
     /**

@@ -532,4 +532,22 @@ public interface FrameStyle {
     default void toast(Draw d, Palette p, int x, int y, int w, int h) {
         panel(d, p, x, y, w, h);
     }
+
+    /** What a {@link TextFieldComponent#masked masked} field draws for each character; the default is a star. */
+    @Incubating
+    default String maskGlyph() {
+        return "*";
+    }
+
+    /** The {@link RichText} style flags of a heading level; the default is bold for a section, plain below. */
+    @Incubating
+    default int headingStyle(Heading level) {
+        return level == Heading.SECTION ? RichText.BOLD : 0;
+    }
+
+    /** The ink of a heading level; the default is the body text for a section, the soft text below. */
+    @Incubating
+    default int headingInk(Palette p, Heading level) {
+        return level == Heading.SECTION ? p.text() : p.textSoft();
+    }
 }

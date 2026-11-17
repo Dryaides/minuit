@@ -279,7 +279,7 @@ public final class LightboxComponent extends BaseComponent {
         if (lines.size() > max) {
             List<String> cut = new ArrayList<>(lines.subList(0, max));
             String last = cut.get(max - 1) + Draw.ELLIPSIS;
-            cut.set(max - 1, d == null ? last : d.ellipsize(last, room));
+            cut.set(max - 1, d == null ? last : d.ellipsize(last, room, caption));
             lines = cut;
         }
         captionLines = lines;

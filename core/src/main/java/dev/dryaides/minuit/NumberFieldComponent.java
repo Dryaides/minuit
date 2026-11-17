@@ -324,6 +324,23 @@ public class NumberFieldComponent extends BaseComponent {
     }
 
     @Override
+    @Incubating
+    public NumberFieldComponent disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return active(!on);
+    }
+
+    /**
+     * Draws the field in the error look, with {@code message} as its tip; {@code invalid()} with no message makes
+     * it valid again. Any value is still accepted: checking is the mod's, or a {@link FormFieldComponent}'s.
+     */
+    @Incubating
+    public NumberFieldComponent invalid(String... message) {
+        markInvalid(message);
+        return this;
+    }
+
+    @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
         lastTheme = t;
         sync();

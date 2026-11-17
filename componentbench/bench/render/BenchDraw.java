@@ -29,6 +29,7 @@ final class BenchDraw extends Draw {
     private final Deque<AffineTransform> poses = new ArrayDeque<>();
     private final Deque<Rectangle> clips = new ArrayDeque<>();
     private final List<Tip> tips = new ArrayList<>();
+    private final java.util.Map<String, BufferedImage> tinted = new java.util.HashMap<>();
 
     BenchDraw(BufferedImage image, int guiScale, BenchFont font, Textures textures) {
         this.g = image.createGraphics();
@@ -92,7 +93,7 @@ final class BenchDraw extends Draw {
         }
         float sx = img.getWidth() / (float) Math.max(1, texW);
         float sy = img.getHeight() / (float) Math.max(1, texH);
-        paint(img, x, y, w, h, Math.round(u * sx), Math.round(v * sy), Math.round((u + w) * sx), Math.round((v + h) * sy), alpha);
+        paint(img, x, y, w, h, Math.round(u * sx), Math.round(v * sy), Math.round((u + w) * sx), Math.round((v + h) * sy), faded(alpha));
     }
 
     @Override public void image(String texture, int x, int y, int w, int h, int texW, int texH, float alpha) {
@@ -101,7 +102,7 @@ final class BenchDraw extends Draw {
             missing(x, y, w, h);
             return;
         }
-        paint(img, x, y, w, h, 0, 0, img.getWidth(), img.getHeight(), alpha);
+        paint(img, x, y, w, h, 0, 0, img.getWidth(), img.getHeight(), faded(alpha));
     }
 
     /** As the game does: the region (u, v, rw, rh) of a texW x texH texture stretched over w x h. */
@@ -113,7 +114,40 @@ final class BenchDraw extends Draw {
         }
         float sx = img.getWidth() / (float) Math.max(1, texW);
         float sy = img.getHeight() / (float) Math.max(1, texH);
-        paint(img, x, y, w, h, Math.round(u * sx), Math.round(v * sy), Math.round((u + rw) * sx), Math.round((v + rh) * sy), alpha);
+        paint(img, x, y, w, h, Math.round(u * sx), Math.round(v * sy), Math.round((u + rw) * sx), Math.round((v + rh) * sy), faded(alpha));
+    }
+
+    @Override public boolean tints() { return true; }
+
+    /** Multiplies each texel by argb, as the game's vertex colour does; one tinted copy per texture and colour. */
+    @Override public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int rw, int rh, int texW, int texH, int argb) {
+        BufferedImage img = textures.get(texture);
+        if (img == null) {
+            missing(x, y, w, h);
+            return;
+        }
+        if ((argb | 0xFF000000) != 0xFFFFFFFF) {
+            img = tinted.computeIfAbsent(texture + '#' + Integer.toHexString(argb & 0xFFFFFF), k -> multiply(textures.get(texture), argb));
+        }
+        float sx = img.getWidth() / (float) Math.max(1, texW);
+        float sy = img.getHeight() / (float) Math.max(1, texH);
+        paint(img, x, y, w, h, Math.round(u * sx), Math.round(v * sy), Math.round((u + rw) * sx), Math.round((v + rh) * sy), faded((argb >>> 24) / 255F));
+    }
+
+    private static BufferedImage multiply(BufferedImage src, int argb) {
+        int mr = (argb >> 16) & 0xFF;
+        int mg = (argb >> 8) & 0xFF;
+        int mb = argb & 0xFF;
+        int w = src.getWidth();
+        int h = src.getHeight();
+        int[] px = src.getRGB(0, 0, w, h, null, 0, w);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            px[i] = (c & 0xFF000000) | ((((c >> 16) & 0xFF) * mr / 255) << 16) | ((((c >> 8) & 0xFF) * mg / 255) << 8) | ((c & 0xFF) * mb / 255);
+        }
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        out.setRGB(0, 0, w, h, px, 0, w);
+        return out;
     }
 
     private void paint(BufferedImage img, int x, int y, int w, int h, int u1, int v1, int u2, int v2, float alpha) {

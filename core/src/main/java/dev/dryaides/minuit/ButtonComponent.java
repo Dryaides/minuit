@@ -3,6 +3,9 @@ package dev.dryaides.minuit;
 import dev.dryaides.minuit.internal.Bounce;
 
 import dev.dryaides.minuit.internal.Maths;
+import dev.dryaides.minuit.internal.Redraw;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
@@ -14,8 +17,9 @@ public class ButtonComponent extends BaseComponent {
     public enum Style {
         /** The one action the screen exists for. */
         PRIMARY,
+        /** The family's full plate: {@link #relief} 1. */
         RAISED,
-        /** Drawn flat until hovered. */
+        /** Drawn flat until hovered: {@link #relief} 0. */
         GHOST
     }
 
@@ -67,10 +71,46 @@ public class ButtonComponent extends BaseComponent {
     private long releasedAt = -1;
     /** A face of its own over the role's, 0 for none. */
     private int tint;
+    /** Drawn with the icon-only frame (shallower lip) even with a label, for 16 px faces carrying 1-2 letters. */
+    private boolean compact;
+    /** Set by {@link #relief(float)}; NaN follows {@link #style}. */
+    private float relief = Float.NaN;
     /** 0 at rest, 1 sunk all the way, for a family with a press time. */
     private float pressAnim;
     private long pressTime;
     private final IntConsumer action;
+    private boolean loading;
+    private IconArt spinOf;
+    private Glyph[] spin;
+    private static final long SPIN_MS = 120;
+    /** The value set by {@link #progress(float)}; -1 when the button is not filling. */
+    private float target = -1F;
+    /** The value drawn, chasing {@link #target} at {@link #fillSpeed}. */
+    private float shown;
+    private boolean busy;
+    private float fillAngle;
+    private float fillSpeed = 1.5F;
+    private int fillStep = 1;
+    private int fillColor;
+    private boolean finished;
+    private boolean clickableWhileFilling;
+    private long fillTime;
+    /** Set by {@link #failed}: the face takes the palette's bad colour. */
+    private boolean failed;
+    private int holdMs;
+    /** When the current hold began, -1 when nothing holds the button. */
+    private long holdStart = -1;
+    /** The last Enter or Space of a keyboard hold, -1 for a mouse hold. */
+    private long keyHeldAt = -1;
+    private int holdButton;
+    /** The hold fill drawn, 0 to 1. */
+    private float holdShown;
+    private long holdTime;
+    /**
+     * A keyboard hold ends when no Enter or Space arrives for this long: the host sends no key release to a keyboard
+     * stop, only the key's repeats, which start after the system's repeat delay (500 ms by default).
+     */
+    static final long KEY_GAP_MS = 600;
 
     public ButtonComponent(Box box, String label, IntConsumer action) {
         super(box);
@@ -103,6 +143,281 @@ public class ButtonComponent extends BaseComponent {
         void draw(Draw d, int x, int y, int w, int h, int color);
     }
 
+    /**
+     * Turns the icon a quarter turn every {@value #SPIN_MS} ms while a job runs (a Refresh that fetches), at rest
+     * under reduced motion. Only a pixel {@link Glyph} turns; other art stays still. It does not disable the button.
+     */
+    @Incubating
+    public ButtonComponent loading(boolean loading) {
+        this.loading = loading;
+        return this;
+    }
+
+    @Incubating
+    public boolean loading() {
+        return this.loading;
+    }
+
+    /**
+     * Turns the face into a progress fill at {@code value}, 0 to 1 (a download): the drawn fill chases the value at
+     * {@link #fillSpeed}, so a jumpy job still grows smoothly, and jumps to it under reduced motion. The label stays
+     * the mod's to set ("Installing… 42%") and is drawn in two inks, one for the filled part and one for the rest.
+     * While filling the button takes no hover or click unless {@link #clickableWhileFilling} is on. End it with
+     * {@link #clearProgress} or {@link #done}.
+     */
+    @Incubating
+    public ButtonComponent progress(float value) {
+        if (!filling()) {
+            this.shown = 0F;
+            this.fillTime = 0;
+        }
+        this.busy = false;
+        this.failed = false;
+        this.target = Maths.clamp(value, 0F, 1F);
+        this.finished = false;
+        return this;
+    }
+
+    /** The value set by {@link #progress(float)}, or -1 when the button shows no determinate fill. */
+    @Incubating
+    public float progress() {
+        return this.busy ? -1F : this.target;
+    }
+
+    /**
+     * A job of unknown length: a band one third of the face sweeps along the fill direction, once per
+     * {@code 4 / (3 * speed)} seconds, and stands still in the middle under reduced motion. False ends it.
+     */
+    @Incubating
+    public ButtonComponent busy(boolean value) {
+        this.busy = value;
+        this.finished = false;
+        this.failed &= !value;
+        this.target = value ? 0F : -1F;
+        this.fillTime = 0;
+        return this;
+    }
+
+    @Incubating
+    public boolean filling() {
+        return this.busy || this.target >= 0F;
+    }
+
+    /** Back to a plain button, with the label and tint it has now. */
+    @Incubating
+    public ButtonComponent clearProgress() {
+        this.busy = false;
+        this.target = -1F;
+        this.failed = false;
+        this.finished = false;
+        return this;
+    }
+
+    /**
+     * Ends the fill on a finished state: {@code label} ("Installed") on a face of {@code tint}; with 0 the face stays
+     * full in the fill colour, as it was at 100 %. The button takes clicks again.
+     */
+    @Incubating
+    public ButtonComponent done(String label, int tint) {
+        clearProgress();
+        this.label = label;
+        this.tint = tint;
+        this.finished = tint == 0;
+        return this;
+    }
+
+    /**
+     * Ends the fill on an error ("Download failed"): {@code label} on a face of the palette's bad colour, with the
+     * deny sound. {@link #clearProgress}, {@link #progress(float)} or {@link #busy} take it back.
+     */
+    @Incubating
+    public ButtonComponent failed(String label) {
+        clearProgress();
+        this.label = label;
+        this.failed = true;
+        sound().deny();
+        return this;
+    }
+
+    /**
+     * The action runs only once the button is held for {@code ms} (a Delete, a Reset): the hold fills the face from
+     * 0 to 1 at the {@link #fillAngle} and {@link #fillStep}, and letting go earlier cancels it while the fill runs
+     * back. Enter or Space hold it the same way from the keyboard. The fill shows under reduced motion too, as it
+     * tells the player how long is left. 0, the default, runs the action on the click.
+     */
+    @Incubating
+    public ButtonComponent holdToConfirm(int ms) {
+        this.holdMs = Math.max(0, ms);
+        return this;
+    }
+
+    private void startHold(int button, boolean keyboard) {
+        long now = clock().getAsLong();
+        this.holdStart = now;
+        this.holdButton = button;
+        this.keyHeldAt = keyboard ? now : -1;
+    }
+
+    /** Advances a hold: runs the action once it has lasted {@link #holdToConfirm}, ends a keyboard hold whose key went up. */
+    /** The hold's fill now, 0 to 1: the held time over {@link #holdToConfirm}'s ms, with no easing while held. */
+    float holdFill() {
+        return this.holdShown;
+    }
+
+    void holdTick() {
+        long now = clock().getAsLong();
+        long dt = this.holdTime == 0 ? -1 : now - this.holdTime;
+        this.holdTime = now;
+        if (this.holdStart >= 0) {
+            if (this.keyHeldAt >= 0 && now - this.keyHeldAt > KEY_GAP_MS) {
+                this.holdStart = -1;
+                this.keyHeldAt = -1;
+            } else {
+                float held = (now - this.holdStart) / (float) this.holdMs;
+                if (held >= 1F) {
+                    this.holdStart = -1;
+                    this.keyHeldAt = -1;
+                    this.holdShown = 1F;
+                    this.action.accept(this.holdButton);
+                } else {
+                    this.holdShown = held;
+                }
+                Redraw.ask();
+                return;
+            }
+        }
+        if (this.holdShown > 0F) {
+            this.holdShown = reducedMotion() || dt < 0 ? 0F
+                    : Math.max(0F, this.holdShown - this.fillSpeed * Maths.clamp(dt, 0L, 250L) / 1000F);
+            Redraw.ask();
+        }
+    }
+
+    /**
+     * The direction the fill grows in, in degrees counter-clockwise: 0 left to right (the default), 90 bottom to
+     * top, 180 right to left; any other angle gives a stair-stepped front on the GUI grid.
+     */
+    @Incubating
+    public ButtonComponent fillAngle(float degrees) {
+        this.fillAngle = degrees;
+        return this;
+    }
+
+    /**
+     * How fast the drawn fill catches up with {@link #progress(float)}, in whole faces per second (default 1.5: an
+     * empty face fills in two thirds of a second); it also paces the {@link #busy} sweep.
+     */
+    @Incubating
+    public ButtonComponent fillSpeed(float facesPerSecond) {
+        this.fillSpeed = Math.max(0.01F, facesPerSecond);
+        return this;
+    }
+
+    /**
+     * The fill's granularity: its front moves in whole steps of {@code pixels} GUI pixels along the fill direction
+     * (default 1), so 10 on a 100 px face shows 40 % filled for any value from 0.40 to 0.49.
+     */
+    @Incubating
+    public ButtonComponent fillStep(int pixels) {
+        this.fillStep = Math.max(1, pixels);
+        return this;
+    }
+
+    /**
+     * The fill's colour; 0, the default, takes the palette's accent, the colour of every {@link ProgressComponent},
+     * so a button that fills reads as the theme's progress bar.
+     */
+    @Incubating
+    public ButtonComponent fillColor(int color) {
+        this.fillColor = color;
+        return this;
+    }
+
+    /** Lets the player hover and click the button while it fills, for a Cancel; off by default. */
+    @Incubating
+    public ButtonComponent clickableWhileFilling(boolean value) {
+        this.clickableWhileFilling = value;
+        return this;
+    }
+
+    private boolean held() {
+        return filling() && !this.clickableWhileFilling;
+    }
+
+    /** Moves {@link #shown} toward {@link #target} by the time since the last frame. */
+    private void chase() {
+        long now = clock().getAsLong();
+        long dt = this.fillTime == 0 ? -1 : now - this.fillTime;
+        this.fillTime = now;
+        if (this.busy) {
+            if (!reducedMotion()) {
+                Redraw.ask();
+            }
+            return;
+        }
+        if (reducedMotion()) {
+            this.shown = this.target;
+            return;
+        }
+        if (dt > 0) {
+            float stepBy = this.fillSpeed * Maths.clamp(dt, 0L, 250L) / 1000F;
+            this.shown = this.shown < this.target ? Math.min(this.target, this.shown + stepBy)
+                    : Math.max(this.target, this.shown - stepBy);
+        }
+        if (this.shown != this.target) {
+            Redraw.ask();
+        }
+    }
+
+    /**
+     * The covered columns of each face row, from {@code x0, y0}, {@code fw} x {@code fh}, cut to the face's rounded
+     * corners of radius {@code r}: {@code spans[row] = {a, b}} in screen columns, empty when {@code a >= b}.
+     */
+    private int[][] fillSpans(int x0, int fw, int fh, int outerH, float value) {
+        FillFront front = new FillFront(fw, fh, this.fillAngle);
+        double lo;
+        double hi;
+        if (this.busy && filling()) {
+            int band = Math.max(this.fillStep, (int) Math.round(front.length / 3D / this.fillStep) * this.fillStep);
+            double travel = front.length + band;
+            double at;
+            if (reducedMotion()) {
+                at = (front.length + band) / 2D;
+            } else {
+                long period = Math.max(1L, Math.round(1000D * (1D + 1D / 3D) / this.fillSpeed));
+                at = Math.floorMod(clock().getAsLong(), period) * travel / period;
+            }
+            hi = Math.floor(at / this.fillStep) * this.fillStep;
+            lo = hi - band;
+        } else {
+            lo = -1D;
+            hi = front.front(value, this.fillStep);
+        }
+        int[][] spans = new int[fh][];
+        for (int row = 0; row < fh; row++) {
+            int inset = Math.min(fw / 2, FillFront.faceInset(this.fillCorner, outerH, row + FACE_INSET, FACE_INSET) - FACE_INSET);
+            int[] s = front.span(row, inset, fw - inset, lo, hi);
+            spans[row] = new int[]{x0 + s[0], x0 + s[1]};
+        }
+        return spans;
+    }
+
+    /** How far the fill keeps from the button's box on every side: the outline and the bevel ring. */
+    private static final int FACE_INSET = 2;
+    /** The family's button corner, set by the draw for {@link #fillSpans}. */
+    private int fillCorner;
+
+    private IconArt spinning(IconArt art) {
+        if (!this.loading || !(art instanceof Glyph glyph) || reducedMotion()) {
+            return art;
+        }
+        if (this.spinOf != art) {
+            this.spin = new Glyph[]{glyph, glyph.turned(1), glyph.turned(2), glyph.turned(3)};
+            this.spinOf = art;
+        }
+        return this.spin[(int) (clock().getAsLong() / SPIN_MS % 4)];
+    }
+
     public ButtonComponent content(Content content) {
         this.content = content;
         return this;
@@ -122,9 +437,71 @@ public class ButtonComponent extends BaseComponent {
         return this;
     }
 
+    /** The standard height of a labelled button, in GUI pixels; a style whose lip needs more uses {@link #minLabelHeight}. */
+    public static final int CONTROL_HEIGHT = 20;
+
+    /**
+     * A small face (16 px square is the intended size) carrying one or two letters or an icon: it takes the
+     * frame family's icon-button plate, whose lip is shallower than a labelled button's, so the glyphs sit on the face.
+     */
+    @Incubating
+    public ButtonComponent compact(boolean value) {
+        this.compact = value;
+        return this;
+    }
+
+    @Incubating
+    public static ButtonComponent small(Box box, String label, Runnable action) {
+        return new ButtonComponent(box, label, action).compact(true);
+    }
+
+    /** One state of a {@link #modes} button: its label and the face colour it wears ({@link #tint}; 0 keeps the role's). */
+    @Incubating
+    public record Mode(String label, int tint) {
+    }
+
+    /**
+     * A button that cycles through {@code modes}, wearing each one's label and tint: a left click or the keyboard
+     * goes to the next, a right click to the previous, and {@code onChange} gets the new index.
+     */
+    @Incubating
+    public static ButtonComponent modes(Box box, List<Mode> modes, int index, IntConsumer onChange) {
+        int n = modes.size();
+        int[] at = {Math.floorMod(index, n)};
+        ButtonComponent[] self = new ButtonComponent[1];
+        self[0] = new ButtonComponent(box, modes.get(at[0]).label(), button -> {
+            at[0] = Math.floorMod(at[0] + (button == 1 ? -1 : 1), n);
+            Mode mode = modes.get(at[0]);
+            self[0].label = mode.label();
+            self[0].tint = mode.tint();
+            onChange.accept(at[0]);
+        });
+        self[0].tint = modes.get(at[0]).tint();
+        return self[0];
+    }
+
     public ButtonComponent role(Role role) {
         this.role = role;
         return this;
+    }
+
+    /**
+     * How much of the family's plate the button wears at rest, 0 to 1: 0 is flat, no face, edge or lip (a
+     * {@link Style#GHOST}), 1 the full plate (a {@link Style#RAISED}). In between, the whole plate (face, bevel,
+     * lip, outline) shows as one layer at that opacity over what lies under it, so 0.5 is half the family's own
+     * relief in every theme. Hover carries it to 1; layout and label place do not change with it. Once set, it
+     * wins over the style's 0 or 1; a {@link #role} other than destructive keeps 1.
+     */
+    @Incubating
+    public ButtonComponent relief(float value) {
+        this.relief = Maths.clamp(value, 0F, 1F);
+        return this;
+    }
+
+    /** The relief the button wears at rest: {@link #relief(float)}, else 0 for a ghost and 1 for the others. */
+    @Incubating
+    public float relief() {
+        return !Float.isNaN(this.relief) ? this.relief : this.style == Style.GHOST ? 0F : 1F;
     }
 
     public ButtonComponent selected(boolean value) {
@@ -138,11 +515,34 @@ public class ButtonComponent extends BaseComponent {
     }
 
     @Override
+    public ButtonComponent tooltip(String... lines) {
+        super.tooltip(lines);
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public ButtonComponent disabled(boolean on, String... reason) {
+        super.disabled(on, reason);
+        return this;
+    }
+
+    @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
+        if (filling()) {
+            chase();
+        }
+        if (this.holdMs > 0) {
+            holdTick();
+        }
+        // A held button shows no hover, as a disabled one, but keeps its colours.
+        float hov = held() ? 0F : this.hoverAnim;
         Role role = this.selected ? null : this.role;
         Style shown = this.selected ? Style.RAISED : role == Role.HERO || role == Role.PRIMARY ? Style.PRIMARY
                 : role == Role.SECONDARY ? Style.RAISED : this.style;
+        float rest = this.selected || role == Role.HERO || role == Role.PRIMARY || role == Role.SECONDARY ? 1F : relief();
+        float strength = rest + (1F - rest) * hov;
         int base;
         int hover;
         int textColor;
@@ -151,11 +551,6 @@ public class ButtonComponent extends BaseComponent {
                 base = p.primary();
                 hover = p.primaryHover();
                 textColor = p.primaryText();
-            }
-            case GHOST -> {
-                base = Shapes.alpha(p.raised(), 0);
-                hover = p.raised();
-                textColor = Shapes.textFor(p, p.text(), Shapes.mix(base, hover, this.hoverAnim));
             }
             default -> {
                 base = p.raised();
@@ -166,18 +561,20 @@ public class ButtonComponent extends BaseComponent {
         if (this.selected) {
             base = theme.frame().selectedFace(p, 0F);
             hover = theme.frame().selectedFace(p, 1F);
-            textColor = Shapes.textOn(p, theme.frame().selectedFace(p, this.hoverAnim));
+            textColor = Shapes.textOn(p, theme.frame().selectedFace(p, hov));
         }
         if (role == Role.DESTRUCTIVE) {
             base = p.destructive();
             hover = p.destructiveHover();
             textColor = p.destructiveText();
         }
-        if (this.tint != 0 && !this.selected) {
-            base = this.tint;
-            hover = Shapes.mix(this.tint, 0xFFFFFFFF, 0.10F);
-            textColor = Shapes.textOn(p, Shapes.mix(base, hover, this.hoverAnim));
+        int tint = this.failed ? p.bad() : this.tint;
+        if (tint != 0 && !this.selected) {
+            base = tint;
+            hover = Shapes.mix(tint, 0xFFFFFFFF, 0.10F);
+            textColor = Shapes.textOn(p, Shapes.mix(base, hover, hov));
         }
+        int color = Shapes.mix(base, hover, hov);
         boolean down = this.active && this.pressed && hovered;
         boolean bouncy = motion() == MotionStyle.BOUNCY;
         // Bouncy squashes the plate 1 px from the top while held, then pops it 1 px above rest.
@@ -186,7 +583,7 @@ public class ButtonComponent extends BaseComponent {
             long since = this.releasedAt < 0 ? -1 : clock().getAsLong() - this.releasedAt;
             squash = down ? 1 : since < 0 ? 0 : Bounce.pop(since);
         }
-        FrameStyle frame = this.label == null || this.label.isEmpty() ? theme.frame().iconStyle() : theme.frame();
+        FrameStyle frame = this.compact || this.label == null || this.label.isEmpty() ? theme.frame().iconStyle() : theme.frame();
         int lip = frame.buttonLip(this.h);
         // A face sinks at most into its own lip, so a small button's press is as deep as its lip.
         int travel = lip > 0 ? Math.min(lip, frame.pressTravel()) : frame.pressTravel();
@@ -204,30 +601,64 @@ public class ButtonComponent extends BaseComponent {
         }
         int py = this.y + squash;
         int ph = this.h - squash;
-        if (!this.active && (frame.buttonLip(this.h) > 0 || !FrameStyle.bleedOf(frame).equals(Insets.NONE))) {
-            frame.button(d, p, this.x, this.y, this.w, this.h, role, p.disabled(), Shapes.Relief.RAISED);
-            textColor = Ink.disabled(p, p.disabled());
-        } else if (!this.active) {
-            Shapes.rounded(d, this.x, this.y, this.w, this.h, 3, p.wellEdge());
-            Shapes.rounded(d, this.x + 1, this.y + 1, this.w - 2, this.h - 2, 2, p.disabled());
-            textColor = Ink.disabled(p, p.disabled());
-        } else if (sunk >= 0 && (shown != Style.GHOST || this.hoverAnim >= 0.05F)) {
-            frame.button(d, p, this.x, py, this.w, ph, role, Shapes.mix(base, hover, this.hoverAnim),
-                    Shapes.Relief.RAISED, sunk);
-        } else if (shown != Style.GHOST || this.hoverAnim >= 0.05F) {
-            frame.button(d, p, this.x, py, this.w, ph, role, Shapes.mix(base, hover, this.hoverAnim),
-                    down ? Shapes.Relief.PRESSED
-                            : this.selected ? theme.frame().selectedRelief() : Shapes.Relief.RAISED);
+        FrameStyle face = frame;
+        int w = this.w;
+        int h = this.h;
+        float shownAt = 1F;
+        if (!this.active) {
+            if (frame.buttonLip(h) > 0 || !FrameStyle.bleedOf(frame).equals(Insets.NONE)) {
+                if (rest >= 1F) {
+                    frame.button(d, p, this.x, this.y, w, h, role, p.disabled(), Shapes.Relief.RAISED);
+                } else {
+                    shownAt = Faded.draw(d, this.x, this.y, rest, Arrays.asList("off", frame, p, w, h, role),
+                            r -> face.button(r, p, 0, 0, w, h, role, p.disabled(), Shapes.Relief.RAISED));
+                }
+            } else if (rest >= 1F) {
+                Shapes.rounded(d, this.x, this.y, w, h, 3, p.wellEdge());
+                Shapes.rounded(d, this.x + 1, this.y + 1, w - 2, h - 2, 2, p.disabled());
+            } else {
+                shownAt = Faded.draw(d, this.x, this.y, rest, Arrays.asList("off-flat", p, w, h), r -> {
+                    Shapes.rounded(r, 0, 0, w, h, 3, p.wellEdge());
+                    Shapes.rounded(r, 1, 1, w - 2, h - 2, 2, p.disabled());
+                });
+            }
+            // Between flat and full the face is a blend no official palette checked its disabled ink on.
+            int under = Shapes.mix(p.surface() | 0xFF000000, p.disabled(), shownAt);
+            textColor = rest <= 0F ? Ink.disabled(p, p.surface()) : rest >= 1F ? Ink.disabled(p, p.disabled())
+                    : Ink.readable(p.disabledText(), under, Ink.MARK);
+        } else if (sunk >= 0) {
+            int depth = sunk;
+            if (strength >= 1F) {
+                frame.button(d, p, this.x, py, w, ph, role, color, Shapes.Relief.RAISED, depth);
+            } else {
+                shownAt = Faded.draw(d, this.x, py, strength, Arrays.asList("sunk", frame, p, w, ph, role, color, depth),
+                        r -> face.button(r, p, 0, 0, w, ph, role, color, Shapes.Relief.RAISED, depth));
+            }
+        } else {
+            Shapes.Relief relief = down ? Shapes.Relief.PRESSED
+                    : this.selected ? theme.frame().selectedRelief() : Shapes.Relief.RAISED;
+            if (strength >= 1F) {
+                frame.button(d, p, this.x, py, w, ph, role, color, relief);
+            } else {
+                shownAt = Faded.draw(d, this.x, py, strength, Arrays.asList("plate", frame, p, w, ph, role, color, relief),
+                        r -> face.button(r, p, 0, 0, w, ph, role, color, relief));
+            }
         }
+        if (this.active && shownAt < 1F) {
+            // The label sits on the surface showing through the faded face: it keeps the surface's ink while that reads.
+            textColor = Shapes.textFor(p, shownAt < 0.5F ? p.text() : textColor,
+                    Shapes.alpha(color, Math.round((color >>> 24) * shownAt)));
+        }
+        textColor = SkinStyle.buttonInk(frame, d, p, role, down || sunk > 0, this.active ? color : p.disabled(), textColor);
         if (this.selected && this.active && !down) {
-            frame.selectedMark(d, p, this.x, py, this.w, ph, Shapes.mix(base, hover, this.hoverAnim));
+            frame.selectedMark(d, p, this.x, py, this.w, ph, color);
         }
         int sink = bouncy ? squash : sunk >= 0 ? sunk : down ? travel : this.selected ? selectedTravel : 0;
         int shiftX = bouncy || !down ? 0 : frame.pressShiftX();
-        IconArt drawnIcon = this.themeIcon != null ? theme.icon(this.themeIcon) : this.icon;
+        IconArt drawnIcon = spinning(this.themeIcon != null ? theme.icon(this.themeIcon) : this.icon);
         // A 16 px item or sprite in a button under 20 px shrinks to fit inside the plate's rim.
         float iconScale = drawnIcon == null || drawnIcon.height() <= this.h - 4 ? 1F
-                : iconFit(d.guiScale(), Math.max(1, this.h - 2), drawnIcon.height());
+                : iconFit(d.pixelScale(), Math.max(1, this.h - 2), drawnIcon.height());
         int iconW = drawnIcon == null ? 0 : Math.round(drawnIcon.width() * iconScale);
         int iconH = drawnIcon == null ? 0 : Math.round(drawnIcon.height() * iconScale);
         int iconPart = drawnIcon == null ? 0 : iconW + (this.label != null && !this.label.isEmpty() ? 3 : 0);
@@ -248,6 +679,37 @@ public class ButtonComponent extends BaseComponent {
         int top = this.y + sink;
         // The face's height: icon and content centre on it and are clipped to it, so a sunk icon never leaves the plate.
         int faceH = this.h - lip;
+        int[][] spans = null;
+        int faceTop = top + FACE_INSET;
+        int fill = 0;
+        boolean holding = !filling() && this.holdShown > 0F;
+        if ((filling() || holding || this.finished) && this.active) {
+            // The fill sits inside the outline and the bevel ring of every family, and inside its rounded corners.
+            int faceBottom = Math.min(this.y + this.h, top + faceH) - FACE_INSET;
+            int fw = this.w - 2 * FACE_INSET;
+            int fh = faceBottom - faceTop;
+            if (fw > 0 && fh > 0) {
+                fill = this.fillColor != 0 ? this.fillColor : p.accent();
+                // A fill too close to the face moves away from the label ink, not toward it: mixing with a white
+                // label washed the accent out (Vanilla's green on its grey button).
+                int away = Shapes.luminance(textColor) >= 0.5D ? 0xFF000000 : 0xFFFFFFFF;
+                for (int step = 0; step < 5 && Shapes.contrast(fill | 0xFF000000, color | 0xFF000000) < 1.5D; step++) {
+                    fill = Shapes.mix(fill, away, 0.12F);
+                }
+                this.fillCorner = frame.buttonCorner();
+                spans = fillSpans(this.x + FACE_INSET, fw, fh, this.y + this.h - top, holding ? this.holdShown : this.finished && !filling() ? 1F : this.shown);
+                for (int row = 0; row < fh; row++) {
+                    int end = row + 1;
+                    while (end < fh && Arrays.equals(spans[end], spans[row])) {
+                        end++;
+                    }
+                    if (spans[row][0] < spans[row][1]) {
+                        d.fill(spans[row][0], faceTop + row, spans[row][1], faceTop + end, fill);
+                    }
+                    row = end - 1;
+                }
+            }
+        }
         d.scissor(this.x + 1, top + 1, this.x + this.w - 1, Math.min(this.y + this.h, top + faceH) - 1);
         if (drawnIcon != null) {
             int iconY = textWidth == 0 || iconScale < 1F ? top + (faceH - iconH) / 2
@@ -272,12 +734,10 @@ public class ButtonComponent extends BaseComponent {
             float glyphH = 8 * scale;
             float ty = top + (faceH - glyphH) / 2F - (scale < 1F ? 0.5F : 0F);
             ty = Math.max(this.y, Math.min(ty, this.y + this.h - glyphH));
-            if (scale < 1F) {
-                d.push(cx, ty, scale);
-                d.text(text, 0, 0, textColor);
-                d.pop();
+            if (spans == null) {
+                label(d, text, cx, ty, scale, textColor);
             } else {
-                d.text(text, cx, (int) Math.floor(ty), textColor);
+                labelOverFill(d, text, cx, ty, scale, faceInk(p, textColor, color), fillInk(p, textColor, fill, color), spans, faceTop);
             }
             d.endScissor();
         }
@@ -288,6 +748,93 @@ public class ButtonComponent extends BaseComponent {
      * one row above and below, so the whole label sits on the face. A shorter button still shows the whole
      * label (text is never clipped vertically), but it overlaps the rim or lip.
      */
+    /**
+     * The label's ink beside the fill: the button's own while it reads on the face at 3:1 (a family's light-on-grey
+     * label stays), else one that reaches 4.5:1 there.
+     */
+    private static int faceInk(Palette p, int ink, int face) {
+        return Shapes.contrast(ink, face | 0xFF000000) >= 3D ? ink : Shapes.textFor(p, ink, face);
+    }
+
+    /**
+     * The label's ink over the fill as it shows: a translucent fill (glass) blended over the face, itself blended over
+     * the surface. The button's ink moved in lightness to 4.5:1 ({@link Shapes#readable}), else the palette's text
+     * ink, else black or white: readable only darkens on a mid-tone fill and can stop short of 4.5:1.
+     */
+    private static int fillInk(Palette p, int ink, int fill, int face) {
+        int under = over(p.surface() | 0xFF000000, face);
+        int shown = over(under, fill);
+        int kept = Shapes.readable(ink, shown);
+        if (Shapes.contrast(kept, shown) >= 4.5D) {
+            return kept;
+        }
+        int text = Shapes.textOn(p, shown);
+        if (Shapes.contrast(text, shown) >= 4.5D) {
+            return text;
+        }
+        return Shapes.contrast(0xFFFFFFFF, shown) >= Shapes.contrast(0xFF000000, shown) ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    private static int over(int back, int color) {
+        return Shapes.mix(back, color | 0xFF000000, (color >>> 24) / 255F);
+    }
+
+    private static void label(Draw d, String text, int cx, float ty, float scale, int color) {
+        if (scale < 1F) {
+            d.push(cx, ty, scale);
+            d.text(text, 0, 0, color);
+            d.pop();
+        } else {
+            d.text(text, cx, (int) Math.floor(ty), color);
+        }
+    }
+
+    /**
+     * The label drawn once per run of face rows whose fill span is the same, each part cut to its own ink: {@code ink}
+     * outside the fill, {@code fillInk} over it. Rows above or below the face (a short face) take {@code ink}.
+     */
+    private void labelOverFill(Draw d, String text, int cx, float ty, float scale, int ink, int fillInk,
+                               int[][] spans, int faceTop) {
+        int left = this.x + 1;
+        int right = this.x + this.w - 1;
+        int from = (int) Math.floor(ty);
+        int to = (int) Math.ceil(ty + 9 * scale);
+        int row = from;
+        while (row < to) {
+            int[] span = spanAt(spans, row - faceTop);
+            int end = row + 1;
+            while (end < to && Arrays.equals(spanAt(spans, end - faceTop), span)) {
+                end++;
+            }
+            int a = Math.max(left, span[0]);
+            int b = Math.min(right, span[1]);
+            if (a < b) {
+                d.scissor(a, row, b, end);
+                label(d, text, cx, ty, scale, fillInk);
+                d.endScissor();
+                part(d, text, cx, ty, scale, ink, left, row, a, end);
+                part(d, text, cx, ty, scale, ink, b, row, right, end);
+            } else {
+                part(d, text, cx, ty, scale, ink, left, row, right, end);
+            }
+            row = end;
+        }
+    }
+
+    private static void part(Draw d, String text, int cx, float ty, float scale, int ink, int x0, int y0, int x1, int y1) {
+        if (x0 < x1) {
+            d.scissor(x0, y0, x1, y1);
+            label(d, text, cx, ty, scale, ink);
+            d.endScissor();
+        }
+    }
+
+    private static final int[] NO_SPAN = {0, 0};
+
+    private static int[] spanAt(int[][] spans, int row) {
+        return row >= 0 && row < spans.length ? spans[row] : NO_SPAN;
+    }
+
     public static int minLabelHeight(FrameStyle style) {
         int h = 9 + 2;
         while (h < 9 + 2 + style.buttonLip(h)) {
@@ -311,12 +858,16 @@ public class ButtonComponent extends BaseComponent {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (!this.active || !isOver(mx, my) || button > 1) {
+        if (!this.active || held() || !isOver(mx, my) || button > 1) {
             return false;
         }
         sound().press(this.role);
         this.pressed = true;
-        this.action.accept(button);
+        if (this.holdMs > 0) {
+            startHold(button, false);
+        } else {
+            this.action.accept(button);
+        }
         return true;
     }
 
@@ -324,6 +875,9 @@ public class ButtonComponent extends BaseComponent {
     public boolean mouseReleased(double mx, double my, int button) {
         if (this.pressed) {
             this.releasedAt = clock().getAsLong();
+        }
+        if (this.keyHeldAt < 0) {
+            this.holdStart = -1;
         }
         this.pressed = false;
         return false;
@@ -336,8 +890,17 @@ public class ButtonComponent extends BaseComponent {
 
     @Override
     protected boolean activate() {
-        if (!this.active) {
+        if (!this.active || held()) {
             return false;
+        }
+        if (this.holdMs > 0) {
+            if (this.holdStart >= 0 && this.keyHeldAt >= 0) {
+                this.keyHeldAt = clock().getAsLong();
+                return true;
+            }
+            sound().press(this.role);
+            startHold(0, true);
+            return true;
         }
         sound().press(this.role);
         this.releasedAt = clock().getAsLong();

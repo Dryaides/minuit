@@ -42,8 +42,14 @@ public final class PriceTag {
      * drawn.
      */
     public static int draw(Draw d, Theme t, Currency c, long amount, int x, int y, int h, int ink) {
+        return draw(d, t, c, amount, x, y, h, ink, ink);
+    }
+
+    /** As {@link #draw}, the glyph in {@code glyphInk}, which may sit lower in contrast than the digits. */
+    @Incubating
+    public static int draw(Draw d, Theme t, Currency c, long amount, int x, int y, int h, int ink, int glyphInk) {
         IconArt icon = c.icon(t);
-        icon.draw(d, x, y + (h - icon.height()) / 2, ink, 1F);
+        icon.draw(d, x, y + (h - icon.height()) / 2, glyphInk, 1F);
         int textX = x + icon.width() + GAP;
         String text = c.text(amount);
         d.text(text, textX, textY(y, h), ink);

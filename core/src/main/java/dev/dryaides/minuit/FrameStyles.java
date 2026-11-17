@@ -293,7 +293,7 @@ public final class FrameStyles {
             int k = h - lip >= 6 ? Math.max(0, Math.min(lip, sunk)) : 0;
             int top = y + k;
             int face = k > 0 ? scale(color, 1F - 0.1F * k / lip) : color;
-            int edge = off ? p.track() : Accent.dark(p) ? DARK_OUTLINE : scale(face, 0.6F);
+            int edge = off ? p.track() : Accent.dark(p) ? DARK_OUTLINE : scale(face, 0.3F);
             d.fill(x, top, x + w, y + h, edge);
             if (w < 4 || y + h - top < 6) {
                 d.fill(x + 1, top + 1, x + w - 1, y + h - 1, face);
@@ -302,7 +302,7 @@ public final class FrameStyles {
             int b = y + h - 1 - (lip - k);
             d.fill(x + 1, top + 1, x + w - 1, b, face);
             if (relief != Shapes.Relief.FLAT) {
-                int lit = hardLight(face, 101);
+                int lit = Shapes.mix(face, 0xFFFFFFFF, 0.47F);
                 int soft = hardLight(face, 51);
                 rims(d, x, top, w, b, lit, lit, soft, soft);
             }
@@ -442,7 +442,7 @@ public final class FrameStyles {
                 int a = x + 1 + inner * i / n;
                 int b = x + 1 + inner * (i + 1) / n - (notched && i + 1 < n ? 1 : 0);
                 if (end > a) {
-                    segment(d, a, top + 1, Math.min(b, end), top + tall - 1, active ? p.accent() : p.disabledText());
+                    segment(d, a, top + 1, Math.min(b, end), top + tall - 1, active ? p.primary() : p.disabledText());
                 }
                 if (b > end) {
                     segment(d, Math.max(a, end), top + 1, b, top + tall - 1, active ? p.track() : p.disabled());

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ListComponentTest {
 
@@ -30,5 +31,43 @@ class ListComponentTest {
         list.mouseClicked(100, 10 + 16 + 5, 0);
         assertEquals(List.of("c"), joined);
         assertEquals(1, rows.size());
+    }
+
+    /** Three 16 px rows in an 80 px box from y 10: y 70 is inside the box, below the last row. */
+    private static ListComponent<String> threeRows(List<String> events) {
+        ListComponent<String> list = new ListComponent<String>(new Box("l", 0, 10, 120, 80), 16,
+                (d, theme, item, row, hovered, selected) -> { }, item -> events.add("select " + item));
+        list.fit = false;
+        list.setItems(List.of("a", "b", "c"));
+        list.selected = "a";
+        list.onDeselect(() -> events.add("deselect"));
+        return list;
+    }
+
+    @Test
+    void clickOnEmptyListSpaceClearsTheSelectionOnce() {
+        List<String> events = new ArrayList<>();
+        ListComponent<String> list = threeRows(events);
+        list.mouseClicked(20, 70, 0);
+        assertNull(list.selected);
+        assertEquals(List.of("deselect"), events);
+    }
+
+    @Test
+    void clickOnAnotherRowSelectsItWithoutDeselecting() {
+        List<String> events = new ArrayList<>();
+        ListComponent<String> list = threeRows(events);
+        list.mouseClicked(20, 10 + 16 + 5, 0);
+        assertEquals("b", list.selected);
+        assertEquals(List.of("select b"), events);
+    }
+
+    @Test
+    void stickyListKeepsItsSelectionOnEmptySpace() {
+        List<String> events = new ArrayList<>();
+        ListComponent<String> list = threeRows(events).deselectOnEmpty(false);
+        list.mouseClicked(20, 70, 0);
+        assertEquals("a", list.selected);
+        assertEquals(List.of(), events);
     }
 }

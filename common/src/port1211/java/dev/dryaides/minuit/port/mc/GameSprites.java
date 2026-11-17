@@ -19,27 +19,28 @@ public final class GameSprites {
     private GameSprites() {
     }
 
-    /** {@code blitSprite} has no colour argument: alpha goes through the shader colour, with blending on. */
-    public static void gui(GuiGraphics g, ResourceLocation id, int x, int y, int w, int h, float alpha) {
+    /** {@code blitSprite} has no colour argument: the colour goes through the shader colour, with blending on. */
+    public static void gui(GuiGraphics g, ResourceLocation id, int x, int y, int w, int h, int argb) {
         if (id.getNamespace().equals("minecraft") && id.getPath().startsWith("container/slot/")) {
-            emptySlot(g, id.getPath().substring("container/slot/".length()), x, y, w, h, alpha);
+            emptySlot(g, id.getPath().substring("container/slot/".length()), x, y, w, h, argb);
             return;
         }
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.setColor(1F, 1F, 1F, alpha);
+        g.setColor((argb >> 16 & 0xFF) / 255F, (argb >> 8 & 0xFF) / 255F, (argb & 0xFF) / 255F, (argb >>> 24) / 255F);
         g.blitSprite(id, x, y, w, h);
         g.setColor(1F, 1F, 1F, 1F);
         RenderSystem.disableBlend();
     }
 
     public static void atlas(GuiGraphics g, ResourceLocation atlas, ResourceLocation id, int x, int y, int w, int h,
-                             float alpha) {
+                             int argb) {
         TextureAtlas found = atlasOf(atlas);
         if (found == null) {
             return;
         }
-        g.blit(x, y, 0, w, h, found.getSprite(id), 1F, 1F, 1F, alpha);
+        g.blit(x, y, 0, w, h, found.getSprite(id), (argb >> 16 & 0xFF) / 255F, (argb >> 8 & 0xFF) / 255F,
+                (argb & 0xFF) / 255F, (argb >>> 24) / 255F);
     }
 
     /** Marker files are in the 1.21.1 jar: nothing to stand in for. */
@@ -63,7 +64,7 @@ public final class GameSprites {
         if (id == null) {
             return false;
         }
-        gui(g, id, x, y, w, h, alpha);
+        gui(g, id, x, y, w, h, NineSlice.white(alpha));
         return true;
     }
 
@@ -72,10 +73,10 @@ public final class GameSprites {
      * {@code item/empty_armor_slot_*} in the blocks atlas, and the others do not exist (drawn as nothing,
      * not as the missing texture).
      */
-    private static void emptySlot(GuiGraphics g, String name, int x, int y, int w, int h, float alpha) {
+    private static void emptySlot(GuiGraphics g, String name, int x, int y, int w, int h, int argb) {
         switch (name) {
             case "helmet", "chestplate", "leggings", "boots", "shield" -> atlas(g, TextureAtlas.LOCATION_BLOCKS,
-                    ResourceLocation.withDefaultNamespace("item/empty_armor_slot_" + name), x, y, w, h, alpha);
+                    ResourceLocation.withDefaultNamespace("item/empty_armor_slot_" + name), x, y, w, h, argb);
             default -> {
             }
         }

@@ -16,7 +16,8 @@ import java.util.List;
  *
  * <p>The terms take one column, as wide as the longest term up to {@link #termShare(float)} of the box; a cut term
  * or value ends in dots and shows whole as a tooltip. A box of height 0 takes the rows' height. {@link #lines(boolean)}
- * draws a rule between rows.
+ * draws a rule between rows. A value holding a link (a raw URL or {@code [label](https://...)}) draws it as
+ * {@link RichTextComponent} does: short, underlined, the URL as tooltip, opened on a click.
  */
 public class DescriptionListComponent extends BaseComponent {
 
@@ -26,12 +27,24 @@ public class DescriptionListComponent extends BaseComponent {
 
     private static final int GAP = 6;
 
-    private record Row(String term, String value) { }
+    /** {@code linked} is the value's runs when it holds a link, else null: plain values keep the plain path. */
+    private record Row(String term, String value, RichText linked) {
+        static Row of(String term, String value) {
+            RichText rich = RichText.parse(value);
+            for (RichText.Run run : rich.runs()) {
+                if (run.link() != null) {
+                    return new Row(term, value, rich);
+                }
+            }
+            return new Row(term, value, null);
+        }
+    }
 
     private final int givenH;
     private final List<Row> rows = new ArrayList<>();
     private float termShare = 0.5F;
     private boolean lines;
+    private final LinkAreas links = new LinkAreas();
 
     public DescriptionListComponent(Box box) {
         super(box);
@@ -41,7 +54,7 @@ public class DescriptionListComponent extends BaseComponent {
 
     /** Adds a line; a null value reads as an empty one. */
     public DescriptionListComponent row(String term, String value) {
-        this.rows.add(new Row(term == null ? "" : term, value == null ? "" : value));
+        this.rows.add(Row.of(term == null ? "" : term, value == null ? "" : value));
         fit();
         return this;
     }
@@ -50,7 +63,7 @@ public class DescriptionListComponent extends BaseComponent {
     public DescriptionListComponent value(String term, String value) {
         for (int i = 0; i < this.rows.size(); i++) {
             if (this.rows.get(i).term().equals(term)) {
-                this.rows.set(i, new Row(term, value == null ? "" : value));
+                this.rows.set(i, Row.of(term, value == null ? "" : value));
                 return this;
             }
         }
@@ -124,12 +137,18 @@ public class DescriptionListComponent extends BaseComponent {
         int valueW = this.x + this.w - valueX;
         int rowH = rowH();
         int shown = Math.min(this.rows.size(), this.h / rowH);
+        this.links.clear();
         for (int i = 0; i < shown; i++) {
             Row row = this.rows.get(i);
             int ry = this.y + i * rowH;
             int textY = RowLook.textY(this.lines ? ry + 1 : ry, ROW) + ROW % 2;
             d.textFit(row.term(), this.x, textY, termW + 1, termInk);
-            d.textFit(row.value(), valueX, textY, valueW + 1, valueInk);
+            if (row.linked() == null) {
+                d.textFit(row.value(), valueX, textY, valueW + 1, valueInk);
+            } else {
+                int linkInk = this.active ? p.linkInk() : p.disabledText();
+                this.links.line(d, row.linked(), valueX, textY, valueInk, linkInk, 0, mx, my, hovered && this.active);
+            }
             if (this.lines && i < shown - 1) {
                 d.fill(this.x, ry + rowH - 1, this.x + this.w, ry + rowH, rule);
             }
@@ -141,6 +160,10 @@ public class DescriptionListComponent extends BaseComponent {
         if (!isOver(mx, my)) {
             return null;
         }
+        String url = this.links.at(mx, my);
+        if (url != null) {
+            return List.of(url);
+        }
         if (this.tooltip != null) {
             return this.tooltip;
         }
@@ -150,8 +173,13 @@ public class DescriptionListComponent extends BaseComponent {
         }
         Row row = this.rows.get(i);
         boolean onTerm = mx < valueLeft();
-        String text = onTerm ? row.term() : row.value();
+        String text = onTerm ? row.term() : row.linked() != null ? row.linked().plain() : row.value();
         int room = onTerm ? termWidth() : this.x + this.w - valueLeft();
         return TextMeasure.width(text) - 1 > room ? List.of(text) : null;
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        return this.active && button == 0 && isOver(mx, my) && this.links.open(mx, my);
     }
 }

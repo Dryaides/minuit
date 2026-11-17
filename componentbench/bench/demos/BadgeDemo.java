@@ -102,5 +102,11 @@ public final class BadgeDemo implements Demo {
             s.add(new BadgeComponent(new Box("a", 52, 8, 0, H), "Beta").variant(Variant.WARN));
             s.add(new BadgeComponent(new Box("b", 84, 8, 0, H), "1.2.0").variant(Variant.OUTLINE));
         });
+        stage.state("multiplier, pulse off", W, 40, s -> {
+            s.add(new BadgeComponent(new Box("a", 8, 8, 0, H), "").multiplier(8).variant(Variant.GOOD).pulse(false));
+            s.add(new BadgeComponent(new Box("b", 40, 8, 0, H), "").multiplier(1.5).pulse(false));
+            s.add(new BadgeComponent(new Box("c", 80, 8, 0, H), "").multiplier(2500).variant(Variant.WARN).pulse(false));
+            s.add(new BadgeComponent(new Box("d", 130, 8, 0, H), "").multiplier(-3).variant(Variant.BAD).pulse(false));
+        });
     }
 }

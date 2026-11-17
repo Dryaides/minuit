@@ -43,6 +43,18 @@ public final class CardDemo implements Demo {
             CardComponent c = s.add(full(new Box("c", 8, 8, 184, 118)));
         });
 
+        stage.state("reward cards: claimed, claimable, locked", 456, 92, s -> {
+            Box[] at = CardComponent.grid(new Box("p", 8, 8, 440, 0), 3, 8, 76, 3);
+            s.add(new CardComponent(at[0]).title("Tier 4").subtitle("Claimed").icon(s.theme().icon(Icon.CHECK))
+                    .footerButton("Claimed", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { })
+                    .footerButtonActive(0, false).active(false));
+            s.add(new CardComponent(at[1]).title("Tier 5").subtitle("300 coins")
+                    .footerButton("Claim", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { }).claimable(true));
+            s.add(new CardComponent(at[2]).title("Tier 6").subtitle("Locked").icon(s.theme().icon(Icon.LOCK))
+                    .footerButton("Tier 6", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { })
+                    .footerButtonActive(0, false).active(false));
+        });
+
         stage.state("header and text only", W, 62, s -> {
             CardComponent c = s.add(new CardComponent(new Box("c", 8, 8, 184, 0)).title("Settings").subtitle("Saved a minute ago").icon(s.theme().icon(Icon.FOLDER)).fit());
         });

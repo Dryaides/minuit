@@ -28,7 +28,7 @@ public class CartComponent extends BaseComponent {
     private static final int STEPPER_W = 46;
     private static final int STEPPER_H = 16;
     private static final int REMOVE_W = 16;
-    private static final int BUTTON_H = 16;
+    private static final int BUTTON_H = ButtonComponent.CONTROL_HEIGHT;
     private static final int LINE = SurfaceLook.LINE;
     private static final int FONT_H = SurfaceLook.FONT_H;
 

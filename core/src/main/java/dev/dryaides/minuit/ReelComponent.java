@@ -231,18 +231,16 @@ public class ReelComponent<T> extends BaseComponent {
         int half = this.w / 2 - 2;
 
         d.scissor(this.x + 2, this.y + 2, this.x + this.w - 2, this.y + this.h - 2);
-        // At rest the strip has not been dealt yet: the cards repeat both ways, so the marker never sits on an empty half.
-        boolean rest = this.start < 0;
+        // Outside the dealt strip (at rest, or left of its first card once it spins) the pool repeats both ways, the
+        // same cards the reel showed at rest, so the window never has an empty half and the spin starts without a jump.
         int first = (int) Math.floor((offset - half) / step()) - 1;
         int last = (int) Math.ceil((offset + half) / step()) + 1;
-        if (!rest) {
-            first = Math.max(0, first);
-            last = Math.min(this.strip.size() - 1, last);
-        }
+        boolean dealt = this.start >= 0;
         for (int i = first; i <= last; i++) {
             int sx = (int) Math.round(cx - this.cardW / 2.0 + i * step() - offset);
-            boolean prize = this.landed && i == this.landing;
-            T card = this.cards.get(rest ? Math.floorMod(i, this.cards.size()) : this.strip.get(i));
+            boolean inStrip = dealt && i >= 0 && i < this.strip.size();
+            boolean prize = this.landed && inStrip && i == this.landing;
+            T card = this.cards.get(inStrip ? this.strip.get(i) : Math.floorMod(i, this.cards.size()));
             f.section(d, p, sx, top, this.cardW, this.cardH);
             if (prize) {
                 Shapes.ring(d, sx - 1, top - 1, this.cardW + 2, this.cardH + 2, f.corner() + 1,

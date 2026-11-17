@@ -35,20 +35,21 @@ public final class GameSprites {
     }
 
     /** No GUI atlas here: a GUI sprite id names nothing, so nothing is drawn. */
-    public static void gui(GuiGraphics g, ResourceLocation id, int x, int y, int w, int h, float alpha) {
+    public static void gui(GuiGraphics g, ResourceLocation id, int x, int y, int w, int h, int argb) {
     }
 
     public static void atlas(GuiGraphics g, ResourceLocation atlas, ResourceLocation id, int x, int y, int w, int h,
-                             float alpha) {
+                             int argb) {
         if (atlas.getNamespace().equals("minecraft") && atlas.getPath().equals("map_decorations")) {
-            marker(g, id.getPath(), x, y, w, h, alpha);
+            marker(g, id.getPath(), x, y, w, h, argb);
             return;
         }
         TextureAtlas found = atlasOf(atlas);
         if (found == null) {
             return;
         }
-        g.blit(x, y, 0, w, h, found.getSprite(id), 1F, 1F, 1F, alpha);
+        g.blit(x, y, 0, w, h, found.getSprite(id), (argb >> 16 & 0xFF) / 255F, (argb >> 8 & 0xFF) / 255F,
+                (argb & 0xFF) / 255F, (argb >>> 24) / 255F);
     }
 
     /**
@@ -59,14 +60,14 @@ public final class GameSprites {
         if (!texture.startsWith(MARKER_FILES) || !texture.endsWith(".png")) {
             return false;
         }
-        marker(g, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, alpha);
+        marker(g, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, NineSlice.white(alpha));
         return true;
     }
 
-    private static void marker(GuiGraphics g, String name, int x, int y, int w, int h, float alpha) {
+    private static void marker(GuiGraphics g, String name, int x, int y, int w, int h, int argb) {
         int i = MARKERS.indexOf(name);
         if (i >= 0) {
-            new GuiDraw(g).blitRegion(MAP_ICONS, x, y, w, h, i % 16 * 8, i / 16 * 8, 8, 8, 128, 128, alpha);
+            new GuiDraw(g).blitTinted(MAP_ICONS, x, y, w, h, i % 16 * 8, i / 16 * 8, 8, 8, 128, 128, argb);
         }
     }
 

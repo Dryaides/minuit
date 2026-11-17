@@ -7,11 +7,17 @@
   "mixins": [],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.ButtonLabelMixin",
     "client.ClientTextTooltipMixin",
     "client.GuiGraphicsAccessor",
+    "client.GameRendererFovMixin",
     "client.GuiGraphicsMixin",
     "client.MinecraftMixin",
-    "client.TooltipRenderUtilMixin"
+    "client.PackRepositoryMixin",
+    "client.PanelTextMixin",
+    "client.SliderLabelMixin",
+    "client.TooltipRenderUtilMixin",
+    "client.WorldTagInputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

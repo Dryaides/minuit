@@ -1,6 +1,10 @@
 package dev.dryaides.minuit.internal;
 
+import dev.dryaides.minuit.FullScreen;
+import dev.dryaides.minuit.FullScreenPanel;
 import dev.dryaides.minuit.ScreenBackground;
+import dev.dryaides.minuit.SettingsPanel;
+import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.Glide;
@@ -12,9 +16,11 @@ import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.ScreenAreas;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.TabsComponent;
+import dev.dryaides.minuit.ThemeTab;
 import dev.dryaides.minuit.internal.port.KeyStroke;
 import dev.dryaides.minuit.internal.port.Platform;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,6 +37,8 @@ public final class ScreenLogic {
     /** The mouse at the last frame, in the panel's coordinates. */
     private double mouseX = -1;
     private double mouseY = -1;
+    /** The player's UI scale over the game's GUI scale, read at the screen's {@code init}; 1 draws at the game's. */
+    private float scale = 1F;
 
     public ScreenLogic(HostCore host) {
         this.host = host;
@@ -43,14 +51,85 @@ public final class ScreenLogic {
         this.slideDrawn = false;
     }
 
-    /** Tab, panel, then the tooltips once the panel has landed. */
-    /** {@link #draw(Draw, PanelComponent, int, int)} over {@code behind}, painted across the whole screen first. */
+    /**
+     * Reads the player's UI scale for a screen of the game's {@code screenWidth} by {@code screenHeight} at
+     * {@code gameGuiScale}; {@code follows} false keeps the game's scale. The panel is then built for
+     * {@link #logical} sizes.
+     */
+    public void scale(boolean follows, int gameGuiScale, int screenWidth, int screenHeight) {
+        this.scale = follows
+                ? UiScale.factor(gameGuiScale, HostState.uiScaleSteps(), screenWidth, screenHeight)
+                : 1F;
+    }
+
+    public float scale() {
+        return this.scale;
+    }
+
+    /** A game GUI size in the panel's coordinates. */
+    public int logical(int size) {
+        return (int) (size / this.scale);
+    }
+
+    /**
+     * {@link #draw(Draw, PanelComponent, int, int)} over {@code behind}, painted across the whole screen first. A
+     * full-screen panel gets minuit's flat dim first, then the background its {@link FullScreen.Look} resolves to
+     * (the player's {@code behind} unless the screen's look decides otherwise). A null {@code behind} draws neither.
+     */
     public void draw(Draw d, PanelComponent current, int mouseX, int mouseY, ScreenBackground behind, int screenWidth,
                      int screenHeight) {
-        if (current != null && behind != null && !behind.id().equals(ScreenBackground.NONE)) {
-            behind.paint(d, current.theme().palette(), screenWidth, screenHeight);
+        this.subtitlesDue = this.subtitles != null && current != null && behind != null && current.fullScreen();
+        if (current != null && behind != null) {
+            if (current.fullScreen()) {
+                FullScreen.Look own = look(current);
+                FullScreen.Look.Resolved look = own.resolve();
+                int dim = Math.round(255 * look.dim() / 100F);
+                if (dim > 0) {
+                    d.fill(0, 0, screenWidth, screenHeight, dim << 24);
+                }
+                behind = own.backgroundOf(look.background());
+            }
+            if (!behind.id().equals(ScreenBackground.NONE)) {
+                behind.paint(d, current.theme().palette(), screenWidth, screenHeight);
+            }
         }
         draw(d, current, mouseX, mouseY);
+    }
+
+    private Runnable subtitles;
+    private boolean subtitlesDue;
+
+    /**
+     * The game's deferred subtitles, drawn over a full-screen panel's dim, background and face and under its popups
+     * and tooltips; a port whose game defers them (26.x) passes its call and leaves it out of its own background.
+     */
+    public void subtitles(Runnable draw) {
+        this.subtitles = draw;
+    }
+
+    /** The screen's own defaults: a full-screen panel's {@link FullScreen.Look}, {@link FullScreen.Look#NONE} for the rest. */
+    static FullScreen.Look look(PanelComponent current) {
+        if (current instanceof FullScreenPanel panel) {
+            return panel.look();
+        }
+        if (current instanceof SettingsPanel panel && panel.fullScreen()) {
+            return panel.look();
+        }
+        return FullScreen.Look.NONE;
+    }
+
+    /**
+     * True when the game's own background (its dim, menu tile or gradient) must not be drawn under {@code current}:
+     * minuit dims a full-screen panel itself.
+     */
+    public static boolean ownsBackdrop(PanelComponent current) {
+        return current != null && current.fullScreen();
+    }
+
+    /** True when the game's blur stays under the full-screen {@code current}: its blur resolves on and its face is not opaque. */
+    public static boolean keepsBlur(PanelComponent current) {
+        FullScreen.Look.Resolved look = look(current).resolve();
+        return look.blur() && (look.faceOpacity() < 100 || look.barsOnly());
     }
 
     public void draw(Draw d, PanelComponent current, int mouseX, int mouseY) {
@@ -67,6 +146,20 @@ public final class ScreenLogic {
     }
 
     private void drawPanel(Draw d, PanelComponent current, int mouseX, int mouseY) {
+        boolean scaled = this.scale != 1F;
+        if (scaled) {
+            d.push(0, 0, this.scale);
+            mouseX = (int) Math.floor(mouseX / this.scale);
+            mouseY = (int) Math.floor(mouseY / this.scale);
+        }
+        drawLanded(d, current, mouseX, mouseY);
+        if (scaled) {
+            d.pop();
+        }
+    }
+
+    /** Tab, panel, then the tooltips once the panel has landed. */
+    private void drawLanded(Draw d, PanelComponent current, int mouseX, int mouseY) {
         int[] off = slideOffset(current);
         boolean moved = off[0] != 0 || off[1] != 0;
         if (moved) {
@@ -76,8 +169,20 @@ public final class ScreenLogic {
         }
         this.mouseX = mouseX;
         this.mouseY = mouseY;
-        this.host.drawTab(d, current.theme(), current.bounds(), mouseX, mouseY);
-        current.draw(d, mouseX, mouseY, this.host.frame());
+        // A tab inside the panel's header goes over the face, or the face would hide it.
+        boolean inHeader = ThemeTab.inHeader(current.bounds());
+        if (!inHeader) {
+            this.host.drawTab(d, current.theme(), current.bounds(), mouseX, mouseY);
+        }
+        current.drawBase(d, mouseX, mouseY, this.host.frame());
+        if (this.subtitlesDue) {
+            this.subtitlesDue = false;
+            this.subtitles.run();
+        }
+        current.drawOverlay(d, mouseX, mouseY, this.host.frame());
+        if (inHeader) {
+            this.host.drawTab(d, current.theme(), current.bounds(), mouseX, mouseY);
+        }
         if (moved) {
             d.pop();
             return;
@@ -99,8 +204,10 @@ public final class ScreenLogic {
         return off;
     }
 
-    /** A mouse point moved by the glide still under way, without ending it; as is once landed. */
+    /** A mouse point in the panel's coordinates: unscaled, then moved by the glide still under way without ending it. */
     public double[] toPanel(PanelComponent current, double mx, double my) {
+        mx /= this.scale;
+        my /= this.scale;
         if (this.slide == null || !this.slideDrawn || current == null) {
             return new double[]{mx, my};
         }
@@ -119,11 +226,45 @@ public final class ScreenLogic {
     }
 
     public List<Box> extraAreas(PanelComponent current) {
-        return current == null ? List.of() : ScreenAreas.outside(current, null);
+        if (current == null) {
+            return List.of();
+        }
+        List<Box> areas = ScreenAreas.outside(current, null);
+        if (this.scale == 1F) {
+            return areas;
+        }
+        List<Box> out = new ArrayList<>(areas.size());
+        for (Box b : areas) {
+            out.add(toScreen(b));
+        }
+        return out;
     }
 
     public List<ItemDropTarget.Drop> dropTargets(PanelComponent current) {
-        return current == null ? List.of() : ItemDropTarget.all(current);
+        if (current == null) {
+            return List.of();
+        }
+        List<ItemDropTarget.Drop> drops = ItemDropTarget.all(current);
+        if (this.scale == 1F) {
+            return drops;
+        }
+        float s = this.scale;
+        List<ItemDropTarget.Drop> out = new ArrayList<>(drops.size());
+        for (ItemDropTarget.Drop drop : drops) {
+            out.add(new ItemDropTarget.Drop(toScreen(drop.area()),
+                    (x, y) -> drop.contains((int) Math.floor(x / s), (int) Math.floor(y / s)),
+                    drop::fits, drop::acceptDrop));
+        }
+        return out;
+    }
+
+    /** A panel box in the game's GUI coordinates, grown to whole pixels. */
+    private Box toScreen(Box b) {
+        int x = (int) Math.floor(b.x() * this.scale);
+        int y = (int) Math.floor(b.y() * this.scale);
+        int right = (int) Math.ceil((b.x() + b.w()) * this.scale);
+        int bottom = (int) Math.ceil((b.y() + b.h()) * this.scale);
+        return new Box(b.name(), x, y, right - x, bottom - y);
     }
 
     public void tick(PanelComponent current) {
@@ -158,7 +299,8 @@ public final class ScreenLogic {
     public boolean mouseDragged(PanelComponent current, double mx, double my, int gameButton, double dx, double dy) {
         int button = KeyRouter.button(gameButton, Platform.keyCodes());
         double[] at = toPanel(current, mx, my);
-        return current != null && button >= 0 && current.mouseDragged(at[0], at[1], button, dx, dy);
+        return current != null && button >= 0
+                && current.mouseDragged(at[0], at[1], button, dx / this.scale, dy / this.scale);
     }
 
     public boolean mouseScrolled(PanelComponent current, double mx, double my, double scrollY) {

@@ -197,7 +197,7 @@ public final class ThemeFiles {
     }
 
     /** Roles a chroma may leave out; they stay 0, which {@link Palette} reads as its fallback. */
-    private static final Set<String> OPTIONAL = Set.of("link", "backdrop", "line", "mark", "slot");
+    private static final Set<String> OPTIONAL = Set.of("link", "backdrop", "line", "mark", "slot", "value");
 
     /** The roles of {@link Palette} by their record names, every one required but {@link #OPTIONAL}. */
     public static Palette palette(JsonElement element, String where) throws BadFile {
@@ -529,11 +529,25 @@ public final class ThemeFiles {
         }
     }
 
-    /** One background file: a tile texture, see {@link ScreenBackground}. */
+    /** One background file: a tile texture or a whole-screen image, see {@link ScreenBackground}. */
     private static ScreenBackground background(String id, JsonObject root) throws BadFile {
+        if (root.has("image")) {
+            for (String key : root.keySet()) {
+                if (!Set.of("image", "width", "height", "order").contains(key)) {
+                    throw new BadFile(key, "unknown field, an image takes image, width, height and order");
+                }
+            }
+            int width = number(root, "width", 0);
+            int height = number(root, "height", 0);
+            if (width < 1 || width > 8192 || height < 1 || height > 8192) {
+                throw new BadFile("width", "width and height 1 to 8192, the picture's size in pixels");
+            }
+            return new ScreenBackground(id, "minuit.background." + id, order(root),
+                    ScreenBackground.image(string(root, "image"), width, height));
+        }
         for (String key : root.keySet()) {
             if (!Set.of("texture", "size", "scale", "tint", "order").contains(key)) {
-                throw new BadFile(key, "unknown field, use texture, size, scale, tint and order");
+                throw new BadFile(key, "unknown field, use texture, size, scale, tint and order, or image, width, height and order");
             }
         }
         String texture = string(root, "texture");

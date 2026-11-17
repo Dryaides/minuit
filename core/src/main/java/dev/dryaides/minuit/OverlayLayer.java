@@ -279,6 +279,18 @@ public final class OverlayLayer {
         return lines == null && e.keys ? List.of() : lines;
     }
 
+    /** As {@link #tooltipAt}, the popup's {@link BaseComponent#tipAt}; an empty tip where a keyed popup hides the rest. */
+    Tip tipAt(double mx, double my) {
+        Entry e = top();
+        if (e == null) {
+            return null;
+        }
+        double x = e.inX(mx);
+        double y = e.inY(my);
+        Tip tip = e.target.isOver(x, y) || e.keys ? e.target.tipAt(x, y) : null;
+        return tip == null && e.keys ? Tip.lines(List.of()) : tip;
+    }
+
     /** The height the topmost popup lays its tip from, in the root's coordinates; {@code my} with none open. */
     public int tooltipY(double mx, double my) {
         Entry e = top();

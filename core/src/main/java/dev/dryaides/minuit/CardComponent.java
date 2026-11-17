@@ -30,7 +30,7 @@ public class CardComponent extends BaseComponent {
     private static final int FONT_H = SurfaceLook.FONT_H;
     private static final int MEDIA_INSET = 3;
     private static final int ICON_GAP = 4;
-    private static final int BUTTON_H = 16;
+    private static final int BUTTON_H = ButtonComponent.CONTROL_HEIGHT;
     private static final int BUTTON_MIN = 40;
     private static final int BUTTON_PAD = 12;
     private static final int BUTTON_GAP = 4;
@@ -57,6 +57,7 @@ public class CardComponent extends BaseComponent {
     private Runnable onClick;
     private boolean lift = true;
     private boolean selected;
+    private boolean claimable;
 
     private List<String> lines = List.of();
     private String laidText;
@@ -172,6 +173,16 @@ public class CardComponent extends BaseComponent {
     /** Marks the card as the chosen one, with a ring in the primary colour. */
     public CardComponent selected(boolean selected) {
         this.selected = selected;
+        return this;
+    }
+
+    /**
+     * Marks the card as ready to take (a reward at its tier): a ring in the good colour, while the card is active.
+     * Claimed and locked cards are the same card with {@link #footerButtonActive} off or {@link #active} false.
+     */
+    @Incubating
+    public CardComponent claimable(boolean claimable) {
+        this.claimable = claimable;
         return this;
     }
 
@@ -380,11 +391,11 @@ public class CardComponent extends BaseComponent {
             int color = active ? p.primary() : p.disabledText();
             frame.panelEdge(d, p, x, cy, w, h, 2, color);
         }
+        if (claimable && active && !selected) {
+            frame.panelEdge(d, p, x, cy, w, h, 2, p.good());
+        }
         for (int i = 0; i < buttons.size(); i++) {
             buttons.get(i).draw(d, t, mx, my, delta);
-        }
-        if (hoveredItem != null && tooltip == null) {
-            d.itemTooltip(hoveredItem, mx, my); // the game's own item tooltip: the item is the content here
         }
     }
 
@@ -460,7 +471,7 @@ public class CardComponent extends BaseComponent {
         for (int i = 0; i < count; i++) {
             String row = lines.get(i);
             if (i == count - 1 && count < lines.size()) {
-                row = d.ellipsize(row + Draw.ELLIPSIS, inner);
+                row = d.ellipsize(row + Draw.ELLIPSIS, inner, text);
             }
             d.text(row, left, line, soft);
             line += LINE;
@@ -506,7 +517,7 @@ public class CardComponent extends BaseComponent {
             return tooltip;
         }
         if (hoveredItem != null) {
-            return List.of(); // the item's own tooltip is drawn instead
+            return ItemArt.nameTip(hoveredItem);
         }
         return titleCut ? List.of(title) : null;
     }

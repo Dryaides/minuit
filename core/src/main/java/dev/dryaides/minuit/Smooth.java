@@ -43,7 +43,7 @@ final class Smooth {
 
     /** The GUI scale to work at, 1 to 8. */
     static int scale(Draw d) {
-        return scaleOf(d.guiScale());
+        return scaleOf(d.pixelScale());
     }
 
     static int scaleOf(int gs) {

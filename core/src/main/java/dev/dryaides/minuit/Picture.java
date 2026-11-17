@@ -19,10 +19,16 @@ import java.util.function.Function;
  * {@link Fit#CONTAIN} shows all of it, with bands of the letterbox colour; {@link Fit#COVER} fills the box
  * and crops around the {@link #focus(float, float) focal point}; {@link Fit#STRETCH} fills and distorts;
  * {@link Fit#SCALE_DOWN} is contain, but never larger than the natural size; {@link Fit#NATURAL} is the
- * natural size, centred and cut; {@link Fit#INTEGER} scales by whole screen pixels only, for pixel art.
+ * natural size, centred and cut; {@link Fit#INTEGER} scales by whole screen pixels only, for pixel art;
+ * {@link Fit#TILE} repeats the picture over the box at its own size.
  * The natural size of a loaded image is one image pixel per <b>screen</b> pixel; of a texture, one texel
  * per GUI unit, as the game draws its own; of an item or sprite, its usual size (16 for an item).
  * Images and textures default to {@code CONTAIN}, items, sprites and icons to {@code INTEGER}.
+ *
+ * <h2>Textures as skins</h2>
+ * A texture picture can be a cell of a sheet ({@link #region}), nine-sliced ({@link #slice(int)}), tiled
+ * ({@link Fit#TILE}) and multiplied by a colour ({@link #tint}): the one value a decoration or a skin takes.
+ * {@link #fill} draws it over a box with no letterbox. A sliced or tiled picture always fills its box.
  *
  * <h2>Quality</h2>
  * The game samples these textures to the nearest pixel, without mipmaps. A picture drawn much smaller than
@@ -39,10 +45,20 @@ public final class Picture implements IconArt {
     public enum Kind { IMAGE, TEXTURE, ITEM, SPRITE, ICON }
 
     /** How the picture fills its box. */
-    public enum Fit { CONTAIN, COVER, STRETCH, SCALE_DOWN, NATURAL, INTEGER }
+    public enum Fit {
+        CONTAIN, COVER, STRETCH, SCALE_DOWN, NATURAL, INTEGER,
+        /** Incubating. The region repeated over the box at its own size, or nine-sliced and tiled with a {@link Picture#slice slice}. */
+        TILE
+    }
 
     /** The letterbox colour of the theme: its well. */
     public static final int THEME = 1;
+
+    /**
+     * Incubating. The {@link #tint} that follows the colour the picture is drawn with: the part's colour in
+     * {@link #fill}, the colour given to an icon, white otherwise.
+     */
+    public static final int FACE = 2;
 
     private final Kind kind;
     private final AsyncImage image;
@@ -60,6 +76,15 @@ public final class Picture implements IconArt {
     private int letterbox = THEME;
     private boolean smooth;
     private Picture large;
+    private int regionU;
+    private int regionV;
+    private int regionW;
+    private int regionH;
+    private int sliceLeft;
+    private int sliceTop;
+    private int sliceRight;
+    private int sliceBottom;
+    private int tint = 0xFFFFFFFF;
 
     private Picture(Kind kind, AsyncImage image, String texture, int textureW, int textureH, IconArt art) {
         this.kind = kind;
@@ -84,6 +109,15 @@ public final class Picture implements IconArt {
         p.letterbox = letterbox;
         p.smooth = smooth;
         p.large = large;
+        p.regionU = regionU;
+        p.regionV = regionV;
+        p.regionW = regionW;
+        p.regionH = regionH;
+        p.sliceLeft = sliceLeft;
+        p.sliceTop = sliceTop;
+        p.sliceRight = sliceRight;
+        p.sliceBottom = sliceBottom;
+        p.tint = tint;
         return p;
     }
 
@@ -198,6 +232,63 @@ public final class Picture implements IconArt {
         return p;
     }
 
+    /**
+     * Incubating. A cell of the sheet, for an image or a texture: the {@code w} by {@code h} part at
+     * ({@code u}, {@code v}) of the file, in its pixels. It becomes the source size.
+     */
+    @Incubating
+    public Picture region(int u, int v, int w, int h) {
+        Picture p = copy();
+        p.regionU = Math.max(0, u);
+        p.regionV = Math.max(0, v);
+        p.regionW = Math.max(0, w);
+        p.regionH = Math.max(0, h);
+        return p.checkSlice();
+    }
+
+    /**
+     * Incubating. Nine-slice borders of {@code border} texels on every side, kept at 1:1 when the picture
+     * fills a box: corners as they are, edges stretched along their length, the centre both ways, or all
+     * tiled with {@link Fit#TILE}. Zero removes the slice.
+     */
+    @Incubating
+    public Picture slice(int border) {
+        return slice(new Insets(border, border, border, border));
+    }
+
+    /** Incubating. {@link #slice(int)} with a width for each side, in texels. */
+    @Incubating
+    public Picture slice(Insets borders) {
+        Picture p = copy();
+        Insets b = borders == null ? Insets.NONE : borders;
+        p.sliceLeft = Math.max(0, b.left());
+        p.sliceTop = Math.max(0, b.top());
+        p.sliceRight = Math.max(0, b.right());
+        p.sliceBottom = Math.max(0, b.bottom());
+        return p.checkSlice();
+    }
+
+    /**
+     * Incubating. The colour that multiplies the texels, as ARGB: {@code 0xFFFFFFFF} (the default) draws the
+     * file as it is, the alpha is the opacity, and {@link #FACE} follows the colour of the part it dresses.
+     * For an icon (not an item or a sprite) the colour replaces the theme's ink.
+     */
+    @Incubating
+    public Picture tint(int argb) {
+        Picture p = copy();
+        p.tint = argb;
+        return p;
+    }
+
+    /** Borders that overlap inside the region leave no middle to draw, a hole in the box: refused here. */
+    private Picture checkSlice() {
+        if (hasRegion() && (sliceLeft + sliceRight > regionW || sliceTop + sliceBottom > regionH)) {
+            throw new IllegalArgumentException("slice " + sliceLeft + "," + sliceTop + "," + sliceRight + ","
+                    + sliceBottom + " is wider than the region " + regionW + "x" + regionH);
+        }
+        return this;
+    }
+
     // ---- reading ----
 
     public Kind kind() { return kind; }
@@ -207,6 +298,14 @@ public final class Picture implements IconArt {
     public String caption() { return caption; }
     public String alt() { return alt; }
     public boolean smooth() { return smooth; }
+    @Incubating
+    public int tint() { return tint; }
+    /** True when a slice is set. */
+    @Incubating
+    public boolean sliced() { return sliceLeft + sliceTop + sliceRight + sliceBottom > 0; }
+    /** True when a {@link #region} is set. */
+    @Incubating
+    public boolean hasRegion() { return regionW > 0 && regionH > 0; }
     public int letterbox() { return letterbox; }
     /** The bigger file, or null. */
     public Picture large() { return large; }
@@ -238,21 +337,31 @@ public final class Picture implements IconArt {
     /** Width of the source: pixels of an image or texture, GUI units of an item or icon. 0 before an image loads. */
     public int sourceWidth() {
         return switch (kind) {
-            case IMAGE -> image.state() == AsyncImage.State.READY ? image.width() : 0;
-            case TEXTURE -> textureW;
+            case IMAGE -> image.state() == AsyncImage.State.READY ? hasRegion() ? regionW : image.width() : 0;
+            case TEXTURE -> hasRegion() ? regionW : textureW;
             default -> art.width();
         };
     }
 
     public int sourceHeight() {
         return switch (kind) {
-            case IMAGE -> image.state() == AsyncImage.State.READY ? image.height() : 0;
-            case TEXTURE -> textureH;
+            case IMAGE -> image.state() == AsyncImage.State.READY ? hasRegion() ? regionH : image.height() : 0;
+            case TEXTURE -> hasRegion() ? regionH : textureH;
             default -> art.height();
         };
     }
 
     // ---- drawing ----
+
+    /**
+     * Incubating. Fills the box with the picture and nothing else: no letterbox, no loading look. A region,
+     * slice and tile apply; a plain texture is stretched. {@code argb} multiplies the {@link #tint}, which
+     * {@link #FACE} replaces: pass the part's colour. An item, sprite or icon is scaled to the box.
+     */
+    @Incubating
+    public void fill(Draw d, int x, int y, int w, int h, int argb) {
+        PictureLook.fill(d, this, x, y, w, h, argb);
+    }
 
     /** Draws it in a box with the theme: letterbox, picture, and the loading or failed look. */
     public void draw(Draw d, Theme t, int x, int y, int w, int h) {
@@ -326,6 +435,15 @@ public final class Picture implements IconArt {
     public void draw(Draw d, int x, int y, int color, float alpha) {
         PictureLook.paintBare(d, this, x, y, width(), height(), color, alpha);
     }
+
+    int regionU() { return regionU; }
+    int regionV() { return regionV; }
+    int sliceLeft() { return sliceLeft; }
+    int sliceTop() { return sliceTop; }
+    int sliceRight() { return sliceRight; }
+    int sliceBottom() { return sliceBottom; }
+    int fileW() { return kind == Kind.IMAGE ? image.width() : textureW; }
+    int fileH() { return kind == Kind.IMAGE ? image.height() : textureH; }
 
     private static float clamp01(float v) {
         return Float.isNaN(v) ? 0.5F : Math.max(0F, Math.min(1F, v));

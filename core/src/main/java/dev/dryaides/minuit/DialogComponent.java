@@ -43,8 +43,6 @@ import java.util.Objects;
  * <ul>
  * <li>Widgets beneath still show their hover under the dim, because a panel gives them the real
  * pointer position. They take no click, key or tooltip.</li>
- * <li>A panel's {@code drawForeground} and its own overlay draw above the dialog, and
- * {@link #open(PanelComponent)} closes that overlay for this reason.</li>
  * <li>A container screen draws its slot items over the panel's widgets, so they show above the
  * dialog there.</li>
  * <li>The screen's theme tab is not part of the panel: override {@code showsThemeTab()} to return
@@ -66,7 +64,7 @@ public final class DialogComponent extends BaseComponent {
     private static final int GAP = 6;
     private static final int LINE = 10;
     private static final int TITLE_LINES = 2;
-    private static final int BUTTON_H = 20;
+    private static final int BUTTON_H = ButtonComponent.CONTROL_HEIGHT;
     private static final int BUTTON_MIN = 56;
     private static final int BUTTON_PAD = 16;
     private static final int MARGIN = 8;
@@ -88,6 +86,8 @@ public final class DialogComponent extends BaseComponent {
     private boolean closeOnBackdrop;
 
     private PanelComponent host;
+    /** The panel that added this dialog, for {@link #open()}. */
+    PanelComponent home;
     private BaseComponent focusBefore;
     private Body body;
     private ScrollComponent scroll;
@@ -160,7 +160,8 @@ public final class DialogComponent extends BaseComponent {
     }
 
     /**
-     * Adds a button, left to right. Pressing it closes the dialog, then runs the callback.
+     * Adds a button, left to right. Pressing it closes the dialog, then runs the callback, unless
+     * {@link #keepOpen(int, boolean)} marks it.
      *
      * @param onPress may be null
      * @throws IllegalStateException past the third action
@@ -211,6 +212,15 @@ public final class DialogComponent extends BaseComponent {
     /** True to cancel on a left click on the dim. Off by default. */
     public DialogComponent closeOnBackdrop(boolean closeOnBackdrop) {
         this.closeOnBackdrop = closeOnBackdrop;
+        return this;
+    }
+
+    /**
+     * True keeps the dialog open when this action is pressed: the callback runs and the dialog stays, for an
+     * action the player repeats ("Add bot"). Escape and the dim still close it, and still run the cancel action.
+     */
+    public DialogComponent keepOpen(int index, boolean on) {
+        actions.get(checked(index)).keepOpen = on;
         return this;
     }
 
@@ -265,6 +275,20 @@ public final class DialogComponent extends BaseComponent {
      * @throws IllegalStateException with no action, if the panel does not hold it, or if another
      *         kind of widget comes after it
      */
+    /**
+     * Opens over the panel this dialog was added to, for a page or card inside a shell that holds the dialog but
+     * not the shell.
+     *
+     * @throws IllegalStateException if no panel added it, and as {@link #open(PanelComponent)}
+     */
+    @Incubating
+    public void open() {
+        if (home == null) {
+            throw new IllegalStateException("Add the dialog to a panel before opening it");
+        }
+        open(home);
+    }
+
     public void open(PanelComponent panel) {
         if (actions.isEmpty()) {
             throw new IllegalStateException("A dialog needs at least one action");
@@ -378,7 +402,9 @@ public final class DialogComponent extends BaseComponent {
     }
 
     private void press(Action action) {
-        close();
+        if (!action.keepOpen) {
+            close();
+        }
         if (action.onPress != null) {
             action.onPress.run();
         }
@@ -521,7 +547,7 @@ public final class DialogComponent extends BaseComponent {
         }
         List<String> kept = new ArrayList<>(all.subList(0, TITLE_LINES));
         String rest = String.join(" ", all.subList(TITLE_LINES - 1, all.size()));
-        kept.set(TITLE_LINES - 1, TextMeasure.draw().ellipsize(rest, width));
+        kept.set(TITLE_LINES - 1, TextMeasure.draw().ellipsize(rest, width, title));
         return kept;
     }
 
@@ -545,6 +571,10 @@ public final class DialogComponent extends BaseComponent {
 
     /** Lays out if needed and tells if input may go in. The caller swallows the input either way. */
     private boolean ready() {
+        // The body is made by the first open: a dialog added at screen init and never opened takes no input yet.
+        if (body == null) {
+            return false;
+        }
         layout();
         syncActive();
         return open;
@@ -840,6 +870,7 @@ public final class DialogComponent extends BaseComponent {
         final ButtonComponent.Role role;
         final Runnable onPress;
         boolean active = true;
+        boolean keepOpen;
         String[] tooltip;
 
         Action(String label, ButtonComponent.Role role, Runnable onPress) {

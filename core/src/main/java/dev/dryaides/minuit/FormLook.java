@@ -56,6 +56,11 @@ final class FormLook {
         return Shapes.mix(surface(p), solid(p.disabledText()), 0.3F);
     }
 
+    /** The red ring of a field that holds a wrong value: a form field's error, a text entry's {@code invalid}. */
+    static void invalidRing(Draw d, Theme t, int x, int y, int w, int h) {
+        t.frame().ringAround(d, t.palette(), x, y, w, h, 1, alertEdge(t.palette()));
+    }
+
     /** The error colour for a line round something, which needs less contrast than text: pure red where it shows at all. */
     static int alertEdge(Palette p) {
         int bad = solid(p.bad());

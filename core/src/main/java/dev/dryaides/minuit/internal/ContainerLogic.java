@@ -49,6 +49,11 @@ public final class ContainerLogic {
             return null;
         }
 
+        /** The stack in the menu slot with this number, null when it is empty or out of range. */
+        default ItemView slotItem(int slot) {
+            return null;
+        }
+
         /** The stack on the cursor, null for none. */
         default ItemView carried() {
             return null;
@@ -282,8 +287,30 @@ public final class ContainerLogic {
         if (current == null) {
             return;
         }
+        menuItems(current);
         this.host.drawTab(d, current.theme(), current.bounds(), mx, my);
         current.drawBase(d, mx, my, this.host.frame());
+    }
+
+    /** Gives each slot part over a menu slot the stack the game draws there, topmost part first as the placement finds it. */
+    private void menuItems(PanelComponent current) {
+        List<BaseComponent> widgets = current.widgets();
+        for (BaseComponent widget : widgets) {
+            if (widget instanceof SlotComponent) {
+                ((SlotComponent) widget).menuItem = null;
+            }
+        }
+        for (SlotLayout.Cell slot : this.slots) {
+            Box item = new Box("item", slot.x(), slot.y(), 16, 16);
+            for (int i = widgets.size() - 1; i >= 0; i--) {
+                BaseComponent widget = widgets.get(i);
+                if (widget.visible && widget instanceof SlotComponent && ((SlotComponent) widget).holdsMenu()
+                        && widget.box().contains(item)) {
+                    ((SlotComponent) widget).menuItem = this.menu.slotItem(slot.index());
+                    break;
+                }
+            }
+        }
     }
 
     /** After the items, each popup a layer up, so an open dropdown covers them; the carried item still comes after it. */

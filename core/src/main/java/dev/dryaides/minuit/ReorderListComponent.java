@@ -48,7 +48,7 @@ import java.util.function.Predicate;
  * the key itself. Rows are matched by {@code equals} only across {@link #setItems}: equal rows stay
  * separate rows, and an open drag ends there without a callback.
  */
-public class ReorderListComponent<T> extends BaseComponent implements ItemSource {
+public class ReorderListComponent<T> extends BaseComponent implements ItemSource, Deselectable {
     /** Draws what sits between the handle and the delete button; the list has drawn the row's background. */
     @FunctionalInterface
     public interface RowRenderer<T> {
@@ -147,9 +147,9 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
     public int max;
     private boolean rowHeightSet;
     private boolean itemTooltips = true;
-    private boolean itemTipShown;
 
     private Entry<T> selected;
+    private final Deselectable.State deselection = new Deselectable.State();
     private Entry<T> cursor;
     private final ScrollBar bar = new ScrollBar();
     private Box[] rowBoxes = new Box[0];
@@ -355,6 +355,26 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
 
     int rowCount() {
         return rows.size();
+    }
+
+    /** False keeps the selection when the player clicks the list's empty space or the panel clears ({@link Deselectable}). */
+    @Incubating
+    public ReorderListComponent<T> deselectOnEmpty(boolean on) {
+        this.deselection.on = on;
+        return this;
+    }
+
+    /** Runs when the player clears the selection ({@link Deselectable}); {@link #onSelect} does not run. */
+    @Incubating
+    public ReorderListComponent<T> onDeselect(Runnable callback) {
+        this.deselection.onDeselect = callback;
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public boolean deselect() {
+        return this.deselection.clear(selected != null, () -> select(null));
     }
 
     public T selected() {
@@ -824,7 +844,6 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         lastTheme = theme;
-        itemTipShown = false;
         fitHeight();
         Palette p = theme.palette();
         if (!active) {
@@ -857,9 +876,6 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
         d.scissor(vx, vy, vx + vw, vy + vh);
         drawRows(d, theme, mx, hoverIndex, now);
         d.endScissor();
-        if (hoverIndex >= 0 && hoverIndex < rows.size() && !overHandle(mx) && !overDelete(rows.get(hoverIndex), mx)) {
-            itemTipShown = showItemTip(d, rows.get(hoverIndex).item, mx, my);
-        }
         if (overflows() && RowLook.barFits(w, h, BAR)) {
             bar.draw(d, theme, barX(), trackY(), trackH(), active && hovered && dragged == null && overBar(mx, my));
             if (!active) {
@@ -1082,24 +1098,6 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
         return ItemArt.isItem(art) ? Math.min(art.height(), rowHeight) : art.width();
     }
 
-    /** The game's tooltip for an item row, when no tooltip of yours is set. */
-    private boolean showItemTip(Draw d, T item, int mx, int my) {
-        if (!itemTooltips || renderer != null || iconArt == null || hasOwnTip(item)) {
-            return false;
-        }
-        return ItemArt.hoverTooltip(d, iconArt.apply(item), mx, my);
-    }
-
-    private boolean hasOwnTip(T item) {
-        if (rowTooltip != null) {
-            List<String> lines = rowTooltip.apply(item);
-            if (lines != null && !lines.isEmpty()) {
-                return true;
-            }
-        }
-        return tooltip != null && !tooltip.isEmpty();
-    }
-
     /** The item of the row under the pointer, for the recipe keys of JEI, REI or EMI. */
     @Override
     public ItemView itemAt(double mx, double my) {
@@ -1202,7 +1200,7 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
             return base;
         }
         if (itemTooltips && renderer == null && iconArt != null && iconArt.apply(row.item) instanceof ItemView view) {
-            return itemTipShown ? List.of() : ItemArt.nameTip(view);
+            return ItemArt.nameTip(view);
         }
         if (renderer == null && isCut(row)) {
             return List.of(textOf(row.item));
@@ -1248,6 +1246,7 @@ public class ReorderListComponent<T> extends BaseComponent implements ItemSource
         }
         int i = indexAt(mx, my);
         if (i < 0) {
+            deselect();
             return true;
         }
         Entry<T> row = rows.get(i);

@@ -86,7 +86,6 @@ public class TimelineComponent<T> extends ListComponent<T> {
     /** Rows made for 16 px item markers: 3 taller, the marker column wider. */
     private final boolean itemRows;
     private T tipItem;
-    private boolean tipDrawn;
     private int lastMx = Integer.MIN_VALUE;
     private int lastMy = Integer.MIN_VALUE;
     private int cachedW = -1;
@@ -257,7 +256,7 @@ public class TimelineComponent<T> extends ListComponent<T> {
             words.lines = new String[count];
             for (int i = 0; i < count; i++) {
                 boolean last = i == count - 1 && count < all.size();
-                words.lines[i] = last ? measure.ellipsize(all.get(i) + Draw.ELLIPSIS, room) : all.get(i);
+                words.lines[i] = last ? measure.ellipsize(all.get(i) + Draw.ELLIPSIS, room, bodyText) : all.get(i);
             }
             cut |= count < all.size();
         }
@@ -294,7 +293,6 @@ public class TimelineComponent<T> extends ListComponent<T> {
             restSoft = active ? RowLook.softInk(p, restInk) : restInk;
         }
         tipItem = null;
-        tipDrawn = false;
         lastMx = mx;
         lastMy = my;
         if (w < MIN_W || h < rowHeightFor(bodyLines, itemRows) + 2) {
@@ -306,10 +304,6 @@ public class TimelineComponent<T> extends ListComponent<T> {
         hoverInk.step(overRow);
         overRow = -1;
         super.render(d, t, mx, my, hovered);
-        if (tipItem != null && iconArt != null) {
-            // The game's own tooltip for the item marker under the pointer; tooltipAt names it where that fails.
-            tipDrawn = ItemArt.hoverTooltip(d, iconArt.apply(tipItem), mx, my);
-        }
         if (rows.isEmpty()) {
             RowLook.drawEmpty(d, p, emptyText, active, x + 1, y + 1, w - 2, h - 2);
         }
@@ -419,8 +413,7 @@ public class TimelineComponent<T> extends ListComponent<T> {
             return null;
         }
         if (tipItem != null && iconArt != null && iconArt.apply(tipItem) instanceof ItemView view) {
-            // The item marker under the pointer: the game drew its tooltip, or its name stands in (the bench).
-            return tipDrawn ? null : ItemArt.nameTip(view);
+            return ItemArt.nameTip(view);
         }
         if (active && cachedW >= 0) {
             T item = rowAt(mx, my);

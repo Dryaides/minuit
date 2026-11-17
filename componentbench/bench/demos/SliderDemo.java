@@ -32,5 +32,11 @@ public final class SliderDemo implements Demo {
                 s.key(InputKey.RIGHT);
             }
         });
+        stage.state("notches", 200, 44, s ->
+                s.add(new SliderComponent(new Box("v", 8, 8, 184, 28), 0, 100, 50, v -> { })
+                        .step(25).notches(v -> v + "%")));
+        stage.state("notches crowded", 120, 44, s ->
+                s.add(new SliderComponent(new Box("v", 8, 8, 104, 28), 0, 100, 20, v -> { })
+                        .step(10).notches(v -> v + " blocks")));
     }
 }

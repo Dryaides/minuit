@@ -77,8 +77,40 @@ public abstract class MinuitScreen extends GuiScreen {
         return true;
     }
 
+    /**
+     * False keeps the world in view behind the panel, whatever background the player picked: no minuit
+     * background, no dim, no blur. Read on every frame.
+     */
+    @dev.dryaides.minuit.Incubating
+    protected boolean drawsBackground() {
+        return true;
+    }
+
+    /** The scale the panel draws at over the game's GUI scale; 1 when the screen draws at the game's. */
+    @dev.dryaides.minuit.Incubating
+    protected float uiScale() {
+        return this.logic.scale();
+    }
+
+    /** A game mouse x in the panel's coordinates, with the scale and the slide in offset the panel uses. */
+    @dev.dryaides.minuit.Incubating
+    protected double panelX(double gameX) {
+        return this.logic.toPanel(this.panel, gameX, 0)[0];
+    }
+
+    /** A game mouse y in the panel's coordinates, with the scale and the slide in offset the panel uses. */
+    @dev.dryaides.minuit.Incubating
+    protected double panelY(double gameY) {
+        return this.logic.toPanel(this.panel, 0, gameY)[1];
+    }
+
     /** Called on every {@code initGui}, which the game runs again on a resize. */
     protected abstract PanelComponent build(int screenWidth, int screenHeight);
+
+    /** Builds the panel again at the current size, as {@code init} does: call it after a change the panel shows. */
+    protected final void rebuildPanel() {
+        this.panel = build(this.width, this.height);
+    }
 
     @Override
     public void initGui() {
@@ -90,10 +122,12 @@ public abstract class MinuitScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partial) {
-        drawDefaultBackground();
+        if (drawsBackground() && !ScreenLogic.ownsBackdrop(this.panel)) {
+            drawDefaultBackground();
+        }
         super.drawScreen(mouseX, mouseY, partial);
         if (this.panel != null) {
-            this.logic.draw(new GuiDraw(), this.panel, mouseX, mouseY, MinuitClient.background(), this.width, this.height);
+            this.logic.draw(new GuiDraw(), this.panel, mouseX, mouseY, drawsBackground() ? MinuitClient.background() : null, this.width, this.height);
         }
     }
 

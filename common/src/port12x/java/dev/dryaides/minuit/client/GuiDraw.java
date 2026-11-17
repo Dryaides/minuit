@@ -1,13 +1,16 @@
 package dev.dryaides.minuit.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
 import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
-import dev.dryaides.minuit.internal.Maths;
+import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
 import dev.dryaides.minuit.port.mc.GameSprites;
@@ -51,6 +54,21 @@ public final class GuiDraw extends Draw {
         this.font = Minecraft.getInstance().font;
     }
 
+    /**
+     * The game's draw context under this Draw, for drawing minuit has no op for yet. Version-specific: the type
+     * changes between Minecraft versions and only exists in the matching port, so code calling it is
+     * per-version code; null on a Draw that only measures text.
+     */
+    @dev.dryaides.minuit.Incubating
+    public GuiGraphics game() {
+        return this.g;
+    }
+
+    /** Measures text only: for tooltip parts the game sizes before it hands them a renderer. */
+    static GuiDraw measure() {
+        return new GuiDraw(null);
+    }
+
     public int guiWidth() {
         return this.g.guiWidth();
     }
@@ -76,7 +94,7 @@ public final class GuiDraw extends Draw {
     }
 
     /** The view's own stack, else one of its id with its count. */
-    private static ItemStack stack(ItemView item) {
+    static ItemStack stack(ItemView item) {
         if (item.stack() instanceof ItemStack own) {
             return own;
         }
@@ -115,11 +133,16 @@ public final class GuiDraw extends Draw {
         if (stack.isEmpty()) {
             return false;
         }
-        if (itemTooltipLines(item) == null) {
-            return true;
-        }
-        this.g.renderTooltip(this.font, stack, mx, my);
+        unscaled(() -> TipPipe.item(this.g, this.font, stack, screenX(mx), screenY(my)));
         return true;
+    }
+
+    /** The game places the tip on screen; {@code area} is not used here. */
+    @Override
+    public boolean tip(Tip tip, int mx, int my, Theme theme, Box area) {
+        boolean[] drawn = new boolean[1];
+        unscaled(() -> drawn[0] = TipPipe.render(this.g, this.font, tip, screenX(mx), screenY(my), theme));
+        return drawn[0];
     }
 
     /** The lines of the game's item tooltip, each style's colour and format as section codes; null when all are blank. */
@@ -157,22 +180,27 @@ public final class GuiDraw extends Draw {
     /** Through the atlas, so a sprite of any pixel size fills the box and an animated one moves. */
     @Override
     public void sprite(String atlas, String sprite, int x, int y, int w, int h, float alpha) {
+        spriteTinted(atlas, sprite, x, y, w, h, NineSlice.white(alpha));
+    }
+
+    @Override
+    public void spriteTinted(String atlas, String sprite, int x, int y, int w, int h, int argb) {
         ResourceLocation id = GameIds.id(sprite);
         ResourceLocation atlasId = GameIds.id(atlas);
         if (id == null || atlasId == null) {
             return;
         }
         if (SpriteIcon.GUI.equals(atlas)) {
-            GameSprites.gui(this.g, id, x, y, w, h, alpha);
+            GameSprites.gui(this.g, id, x, y, w, h, faded(argb));
             return;
         }
-        GameSprites.atlas(this.g, atlasId, id, x, y, w, h, alpha);
+        GameSprites.atlas(this.g, atlasId, id, x, y, w, h, faded(argb));
     }
 
     /** Through the GUI atlas, whose .mcmeta nine-slices the sprite, so resource packs restyle it. */
     @Override
     public boolean guiPart(GuiPart part, int x, int y, int w, int h, float alpha) {
-        return GameSprites.part(this.g, part, x, y, w, h, alpha);
+        return GameSprites.part(this.g, part, x, y, w, h, faded(alpha));
     }
 
     @Override
@@ -224,42 +252,60 @@ public final class GuiDraw extends Draw {
         return this.font.plainSubstrByWidth(text, maxWidth);
     }
 
-    /** The texture blits take no colour: alpha goes through the shader colour, with blending on. */
-    private void textured(float alpha, Runnable blit) {
+    /** The texture blits take no colour: it goes through the shader colour, with blending on. */
+    private void textured(int tint, Runnable blit) {
+        int argb = faded(tint);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        this.g.setColor(1F, 1F, 1F, Maths.clamp(alpha, 0F, 1F));
+        this.g.setColor((argb >> 16 & 0xFF) / 255F, (argb >> 8 & 0xFF) / 255F, (argb & 0xFF) / 255F,
+                (argb >>> 24) / 255F);
         blit.run();
         this.g.setColor(1F, 1F, 1F, 1F);
         RenderSystem.disableBlend();
     }
 
     @Override
+    public boolean hasTexture(String texture) {
+        return ThemeReload.hasTexture(texture);
+    }
+
+    @Override
     public void blit(String texture, int x, int y, int u, int v, int w, int h, int texW, int texH, float alpha) {
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(alpha, () -> this.g.blit(id, x, y, (float) u, (float) v, w, h, texW, texH));
+            textured(NineSlice.white(alpha), () -> this.g.blit(id, x, y, (float) u, (float) v, w, h, texW, texH));
         }
     }
 
     @Override
     public void image(String texture, int x, int y, int w, int h, int texW, int texH, float alpha) {
-        if (GameSprites.markerFile(this.g, texture, x, y, w, h, alpha)) {
+        if (GameSprites.markerFile(this.g, texture, x, y, w, h, faded(alpha))) {
             return;
         }
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(alpha, () -> this.g.blit(id, x, y, w, h, 0F, 0F, texW, texH, texW, texH));
+            textured(NineSlice.white(alpha), () -> this.g.blit(id, x, y, w, h, 0F, 0F, texW, texH, texW, texH));
         }
     }
 
     @Override
     public void blitRegion(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
                            int texW, int texH, float alpha) {
+        blitTinted(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, NineSlice.white(alpha));
+    }
+
+    @Override
+    public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, int argb) {
         ResourceLocation id = GameIds.id(texture);
         if (id != null) {
-            textured(alpha, () -> this.g.blit(id, x, y, w, h, (float) u, (float) v, regionW, regionH, texW, texH));
+            textured(argb, () -> this.g.blit(id, x, y, w, h, (float) u, (float) v, regionW, regionH, texW, texH));
         }
+    }
+
+    @Override
+    public boolean tints() {
+        return true;
     }
 
     @Override
@@ -309,6 +355,6 @@ public final class GuiDraw extends Draw {
                     .withStyle(i == 0 ? ChatFormatting.WHITE : ChatFormatting.GRAY);
             wrapped.addAll(this.font.split(line, TOOLTIP_WIDTH));
         }
-        this.g.renderTooltip(this.font, wrapped, x, y);
+        unscaled(() -> this.g.renderTooltip(this.font, wrapped, screenX(x), screenY(y)));
     }
 }

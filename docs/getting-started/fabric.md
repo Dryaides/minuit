@@ -1,17 +1,17 @@
 # Fabric
 
-Add the Modrinth Maven to `build.gradle`:
+Add the Dryaides Maven to `build.gradle`:
 
 ```groovy
 repositories {
     exclusiveContent {
         forRepository {
             maven {
-                name = "Modrinth"
-                url = "https://api.modrinth.com/maven"
+                name = "Dryaides"
+                url = "https://maven.dryaides.com/releases"
             }
         }
-        filter { includeGroup "maven.modrinth" }
+        filter { includeGroup "dev.dryaides" }
     }
 }
 ```
@@ -21,9 +21,9 @@ Depend on the build for your game version:
 ```groovy
 dependencies {
     // 1.21.1 and older (Loom remaps the jar)
-    modImplementation "maven.modrinth:minuit:2.0.1+1.21.1-fabric"
+    modImplementation "dev.dryaides:minuit-fabric-1.21.1:2.0.0"
     // 26.x
-    implementation "maven.modrinth:minuit:2.0.1+26.1.2-fabric"
+    implementation "dev.dryaides:minuit-fabric-26.1.2:2.0.0"
 }
 ```
 

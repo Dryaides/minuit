@@ -12,26 +12,26 @@
 ![minuit](docs/images/og.png)
 
 minuit lets you build your mod's screens from ready components: panels, buttons, toggles, sliders,
-dropdowns, lists, tabs and more. Players choose one look for every mod that uses it, among five
+dropdowns, lists, tabs and more. Players choose one look for every mod that uses it, among six
 theme families, light or dark.
 
-![The same menu in Vanilla, Bedrock, Slate, Bubbly and Soft](docs/images/families.gif)
+![One window in five families, light above and dark below](docs/images/themes.png)
 
 ## Use it in your mod
 
 ```groovy
 repositories {
     exclusiveContent {
-        forRepository { maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" } }
-        filter { includeGroup "maven.modrinth" }
+        forRepository { maven { name = "Dryaides"; url = "https://maven.dryaides.com/releases" } }
+        filter { includeGroup "dev.dryaides" }
     }
 }
 dependencies {
-    implementation "maven.modrinth:minuit:2.0.1+26.1.2-neoforge" // 2.0.1+<mc>-<loader>
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.0.0" // minuit-<loader>-<mc>
 }
 ```
 
-Paper plugins take `dev.dryaides:minuit-paper-<mc>:2.0.1` from `<MINUIT_MAVEN_URL>` (not published yet).
+Paper plugins take `dev.dryaides:minuit-paper-<mc>:2.0.0` from `https://maven.dryaides.com/releases`.
 Per-loader setup: [docs/getting-started](docs/getting-started/README.md). Code assistants: [llms.txt](llms.txt).
 
 ## Contributing
@@ -40,8 +40,6 @@ Issues and pull requests are welcome.
 
 ## License
 
-minuit 2.0.0 and later: [PolyForm Shield 1.0.0](LICENSE). Use it, change it and ship it with your project; the one thing
-it does not allow is a product that competes with minuit. minuit 1.x stays under the MIT licence
-([LICENSE-MIT-1.x](LICENSE-MIT-1.x)). The first widgets were inspired by the mod
+MIT, see [LICENSE](LICENSE). The first widgets were inspired by the mod
 [Laura](https://www.curseforge.com/minecraft/mc-mods/laura-compagne) by Vyrriox (MIT). The Kawaii chroma is
 Laura's palette, used with Vyrriox's agreement.

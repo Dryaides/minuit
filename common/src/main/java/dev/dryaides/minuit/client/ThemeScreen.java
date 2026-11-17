@@ -1,10 +1,13 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.ItemTipLook;
 import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.SettingsModel;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.ThemePickerPanel;
 import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.internal.ClientConfigFile;
+import dev.dryaides.minuit.internal.ContainerTab;
+import dev.dryaides.minuit.internal.WholeGame;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +24,8 @@ public final class ThemeScreen extends MinuitScreen {
 
     private final @Nullable Screen parent;
     private final String ownThemeId;
+    /** Kept across the pages built after each pick: same tab, same scroll, one "Undo changes". */
+    private final SettingsModel model = new SettingsModel();
 
     /** @param ownThemeId the id the opening mod's screens use with {@code Themes.byId}: the mod whose look the page sets */
     public ThemeScreen(@Nullable Screen parent, String ownThemeId) {
@@ -37,23 +42,39 @@ public final class ThemeScreen extends MinuitScreen {
     @Override
     protected PanelComponent build(int screenWidth, int screenHeight) {
         Theme own = Themes.registered(this.ownThemeId);
-        boolean tips = ItemTipLook.hooked();
+        // The game's own screens wear the look of minuit's page, the one the theme tab on them opens.
+        boolean wholeGame = WholeGame.supported() && ContainerTab.THEME_ID.equals(this.ownThemeId);
         ThemePickerPanel page = new ThemePickerPanel(words(), ThemePickerPanel.left(screenWidth),
-                ThemePickerPanel.top(screenHeight, tips ? 3 : 2),
+                ThemePickerPanel.top(screenHeight),
                 own, MinuitClient.themeChoices().forMod(own.id()), picked -> {
             MinuitClient.themeChoice(own.id(), picked);
-            this.panel = build(this.width, this.height);
+            rebuildPanel();
         }, picked -> {
             MinuitClient.themeChoiceEveryMod(picked);
-            this.panel = build(this.width, this.height);
-        }, this::closeAll, this.parent == null ? null : this::onClose, () -> show(new DemoScreen(this, this.ownThemeId)));
-        if (tips) {
-            page.itemTips(MinuitClient.themedItemTips(), MinuitClient::themedItemTips);
+            rebuildPanel();
+        }, this::closeAll, this.parent == null ? null : this::onClose, () -> show(new DemoScreen(this, this.ownThemeId)),
+                this.model);
+        page.itemTips(MinuitClient.itemTips(), MinuitClient::itemTips);
+        if (wholeGame) {
+            page.wholeGame(MinuitClient.wholeGame(), MinuitClient::wholeGame);
         }
-        return page.background(MinuitClient.background().id(), MinuitClient::background);
+        page.background(MinuitClient.background().id(), MinuitClient::background);
+        page.faceOpacity(MinuitClient.faceOpacity(), ClientConfigFile.Settings.FACE_OPACITY_MIN,
+                ClientConfigFile.Settings.FACE_OPACITY_MAX, ClientConfigFile.Settings.FACE_OPACITY_DEFAULT,
+                MinuitClient::faceOpacity);
+        page.fullScreenBlur(MinuitClient.fullScreenBlur(), MinuitClient::fullScreenBlur);
+        page.fullScreenDim(MinuitClient.fullScreenDim(), ClientConfigFile.Settings.FULL_SCREEN_DIM_MIN,
+                ClientConfigFile.Settings.FULL_SCREEN_DIM_MAX, ClientConfigFile.Settings.FULL_SCREEN_DIM_DEFAULT,
+                MinuitClient::fullScreenDim);
+        // A new scale changes the screen's size in panel pixels: init runs again, on the same model.
+        return page.uiScale(MinuitClient.uiScaleSteps(), steps -> {
+            MinuitClient.uiScaleSteps(steps);
+            show(this);
+        });
     }
 
     private void closeAll() {
+        WholeGame.refresh();
         if (this.parent instanceof AbstractContainerScreen<?>) {
             show(this.parent);
         } else {
@@ -66,6 +87,7 @@ public final class ThemeScreen extends MinuitScreen {
         if (this.panel != null && this.panel.closeOverlay()) {
             return;
         }
+        WholeGame.refresh();
         show(this.parent);
     }
 }

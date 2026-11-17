@@ -5,6 +5,8 @@ import dev.dryaides.minuit.internal.ContainerTab;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.client.MinuitTooltip;
+import dev.dryaides.minuit.client.TipPipe;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.port.mc.Bridges;
 import dev.dryaides.minuit.port.mc.BubbleLayer;
@@ -13,6 +15,7 @@ import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
 import dev.dryaides.minuit.port.mc.WirePayload;
+import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -24,6 +27,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -40,10 +44,15 @@ public final class MinuitNeoForgeClient {
 
     public MinuitNeoForgeClient(IEventBus modBus, ModContainer container) {
         Bridges.install();
+        TipPipe.install((g, font, elements, stack, mx, my, style) ->
+                g.setComponentTooltipFromElementsForNextFrame(font, elements, mx, my, stack, style));
+        WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLLoader.getCurrent().isProduction());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
+        modBus.addListener(RegisterClientTooltipComponentFactoriesEvent.class,
+                event -> event.register(MinuitTooltip.class, MinuitTooltip::client));
         modBus.addListener(AddClientReloadListenersEvent.class, event -> event.addListener(
                 Identifier.fromNamespaceAndPath("minuit", ThemeReload.ID), new ThemeReload()));
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerBelow(VanillaGuiLayers.CHAT,

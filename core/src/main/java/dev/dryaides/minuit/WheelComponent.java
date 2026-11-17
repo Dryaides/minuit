@@ -753,6 +753,11 @@ public class WheelComponent extends BaseComponent {
         int many = (int) Math.round(live * 2.2D / (2D * Math.PI));
         hubR = radius < 10 ? 0 : Math.max(5, Math.max(Math.round(radius * 0.22F), Math.min(Math.round(radius * 0.4F), many)));
         String wanted = text(hubText, words, "minuit.wheel.spin", "Spin");
+        if (hubR > 0 && !wanted.isEmpty()) {
+            double half = (measure.width(wanted) + 3) / 2D;
+            int holds = (int) Math.ceil(Math.sqrt(half * half + 25));
+            hubR = Math.max(hubR, Math.min(Math.round(radius * 0.4F), holds));
+        }
         hubShown = "";
         if (hubR > 0 && !wanted.isEmpty()) {
             int fit = (int) Math.floor(2D * Math.sqrt(Math.max(0, hubR * hubR - 25))) - 2;
@@ -1370,7 +1375,7 @@ public class WheelComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
-        int gs = Math.max(1, d.guiScale());
+        int gs = Math.max(1, d.pixelScale());
         if (gs != laidGs) {
             laidGs = gs;
             dirty = true;

@@ -218,7 +218,7 @@ public class PictureComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
-        gs = Math.max(1, d.guiScale());
+        gs = Math.max(1, d.pixelScale());
         Box b = pictureBox();
         if (picture == null || b.w() <= 0 || b.h() <= 0) {
             return;

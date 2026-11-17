@@ -1,0 +1,194 @@
+package dev.dryaides.minuit.client;
+
+import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.Box;
+import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.Incubating;
+import dev.dryaides.minuit.Theme;
+
+import java.util.function.Predicate;
+
+/**
+ * A minuit component pinned to a place in the world, facing the camera, drawn on minuit's HUD layer at the
+ * projected point of its {@link WorldAnchor}: the player's theme, the GUI font, a constant size on screen by
+ * default. The tag under the crosshair is {@link WorldTags#aimed() aimed}: its content gets the crosshair as its
+ * mouse point (hover frames and tooltips work), its {@link #hint} shows, and the attack and use keys go to
+ * {@link #onClick} before the game.
+ *
+ * <pre>{@code
+ * WorldTags.add(new WorldTag("mymod", "door", WorldAnchor.face(x, y, z, WorldAnchor.Face.NORTH), badge)
+ *     .range(6).hint("Open").onClick(click -> click.use() && Doors.open(x, y, z)));
+ * }</pre>
+ *
+ * Setters return this. Hidden behind blocks unless {@link #seeThrough}.
+ */
+@Incubating
+public class WorldTag {
+
+    /** How the tag is drawn; 2.1.0 has the camera-facing mode only. */
+    @Incubating
+    public enum Mode { FACING }
+
+    /** Free content in a {@code w} x {@code h} box at (0, 0). */
+    @Incubating
+    @FunctionalInterface
+    public interface Painter {
+        void paint(Draw d, Theme theme, Box box, boolean aimed);
+    }
+
+    public final String modId;
+    public final String id;
+
+    volatile WorldAnchor anchor;
+    volatile BaseComponent content;
+    final Painter painter;
+    final Box painterBox;
+    double range = 8;
+    double fade = 1;
+    boolean seeThrough;
+    boolean backFace;
+    float size = 1F;
+    double worldWidth;
+    int life = -1;
+    Predicate<WorldClick> onClick;
+    String hint;
+
+    int age;
+    volatile boolean clear = true;
+    Theme theme;
+    double distance;
+    float screenX;
+    float screenY;
+    float scale;
+    float alpha;
+
+    @Incubating
+    public WorldTag(String modId, String id, WorldAnchor anchor, BaseComponent content) {
+        this.modId = modId;
+        this.id = id;
+        this.anchor = anchor;
+        this.content = content;
+        this.painter = null;
+        this.painterBox = null;
+    }
+
+    @Incubating
+    public WorldTag(String modId, String id, WorldAnchor anchor, int w, int h, Painter painter) {
+        this.modId = modId;
+        this.id = id;
+        this.anchor = anchor;
+        this.content = null;
+        this.painter = painter;
+        this.painterBox = new Box(id, 0, 0, w, h);
+    }
+
+    /** Moves the tag. */
+    @Incubating
+    public WorldTag anchor(WorldAnchor anchor) {
+        this.anchor = anchor;
+        return this;
+    }
+
+    @Incubating
+    public WorldAnchor anchor() {
+        return this.anchor;
+    }
+
+    /** Swaps the component; component tags only. */
+    @Incubating
+    public WorldTag content(BaseComponent content) {
+        if (this.painter != null) {
+            throw new IllegalStateException("painter tag");
+        }
+        this.content = content;
+        return this;
+    }
+
+    /** Null for a painter tag. */
+    @Incubating
+    public BaseComponent content() {
+        return this.content;
+    }
+
+    /** Hidden past this many blocks from the camera; 8 by default. */
+    @Incubating
+    public WorldTag range(double blocks) {
+        this.range = blocks;
+        return this;
+    }
+
+    /** Fades out over the last {@code blocks} of the range; 1 by default, 0 for a hard edge. */
+    @Incubating
+    public WorldTag fade(double blocks) {
+        this.fade = Math.max(0, blocks);
+        return this;
+    }
+
+    /** Drawn through blocks too; off by default. */
+    @Incubating
+    public WorldTag seeThrough(boolean on) {
+        this.seeThrough = on;
+        return this;
+    }
+
+    /** A face tag stays drawn when the eye is behind its face; off by default. */
+    @Incubating
+    public WorldTag backFace(boolean on) {
+        this.backFace = on;
+        return this;
+    }
+
+    /** A constant size on screen, as a multiple of the GUI scale; 1 by default. Clears {@link #worldWidth}. */
+    @Incubating
+    public WorldTag size(float guiScale) {
+        this.size = guiScale;
+        this.worldWidth = 0;
+        return this;
+    }
+
+    /** As wide as {@code blocks} in the world, so it shrinks with distance like an object, never under half the GUI size. */
+    @Incubating
+    public WorldTag worldWidth(double blocks) {
+        this.worldWidth = blocks;
+        return this;
+    }
+
+    /** Removed after this many client ticks; forever by default. */
+    @Incubating
+    public WorldTag life(int ticks) {
+        this.life = ticks;
+        this.age = 0;
+        return this;
+    }
+
+    /** Gets the attack and use keys while aimed; returning true consumes the key, so the game does not act on it. */
+    @Incubating
+    public WorldTag onClick(Predicate<WorldClick> handler) {
+        this.onClick = handler;
+        return this;
+    }
+
+    /** One line under the tag while it is aimed; null for none. */
+    @Incubating
+    public WorldTag hint(String line) {
+        this.hint = line;
+        return this;
+    }
+
+    /** {@link Mode#FACING} is the only mode in 2.1.0. */
+    @Incubating
+    public WorldTag mode(Mode mode) {
+        if (mode != Mode.FACING) {
+            throw new IllegalArgumentException(String.valueOf(mode));
+        }
+        return this;
+    }
+
+    int width() {
+        return this.painter != null ? this.painterBox.w() : this.content.w;
+    }
+
+    int height() {
+        return this.painter != null ? this.painterBox.h() : this.content.h;
+    }
+}

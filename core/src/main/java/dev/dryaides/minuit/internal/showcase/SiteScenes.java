@@ -520,6 +520,7 @@ public final class SiteScenes {
 
         @Override
         protected void drawBackground(Draw d, int mx, int my) {
+            this.theme.frame().shadow(d, this.theme.palette(), this.left + 2, this.top + 2, this.cw, this.ch, this.theme.palette().shadow());
             this.theme.frame().panel(d, this.theme.palette(), this.left, this.top, this.cw, this.ch);
         }
     }
@@ -550,6 +551,7 @@ public final class SiteScenes {
         @Override
         protected void drawBackground(Draw d, int mx, int my) {
             if (this.title != null) {
+                this.theme.frame().shadow(d, this.theme.palette(), this.left + 2, this.top + 2, this.pw, this.ph, this.theme.palette().shadow());
                 this.theme.frame().panel(d, this.theme.palette(), this.left, this.top, this.pw, this.ph);
                 d.text(this.title, this.left + 8, this.top + 8, this.theme.palette().text());
             }
@@ -575,6 +577,8 @@ public final class SiteScenes {
     public static Stage stage(String id, Theme t) {
         switch (id) {
             case "button/roles": return bench(id, t, rolesScene(t), 60, 34);
+            case ScreenScenes.BUTTONS: return ScreenScenes.buttons(id, t);
+            case ScreenScenes.TAGS: return ScreenScenes.tagsCard(id, t);
             case "slots/display": return bench(id, t, SlotScenes.slotsScene(t), -1, -1);
             case "slots/hud": return bench(id, t, SlotScenes.hudScene(t), -1, -1);
             case "button/tooltip": return bench(id, t, tooltipScene(t), 126, 42);

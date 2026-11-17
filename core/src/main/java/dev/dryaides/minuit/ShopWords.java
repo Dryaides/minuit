@@ -17,6 +17,16 @@ final class ShopWords {
         return withArgs(words, "minuit.shop.left", stock + " left", stock);
     }
 
+    /** "Stock 14". */
+    static String stock(Words words, int stock) {
+        return withArgs(words, "minuit.shop.stock", "Stock " + stock, stock);
+    }
+
+    /** "{mouse} Add 1": {@code key} is the hint template's key. */
+    static String add(Words words, String key, int count) {
+        return key + " " + withArgs(words, "minuit.shop.add_n", "Add " + count, count);
+    }
+
     /** "3 x Bread, 36 Coins". */
     static String bought(Words words, int quantity, String name, String total, String currency) {
         return withArgs(words, "minuit.shop.bought", (quantity + " x " + name + ", " + total + " " + currency).trim(),

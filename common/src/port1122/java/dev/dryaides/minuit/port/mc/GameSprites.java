@@ -90,11 +90,11 @@ public final class GameSprites {
 
     /** A sprite of the 1.20.5 {@code map_decorations} atlas drawn from the sheet; false for any other atlas. */
     public static boolean atlasMarker(GuiDraw d, String atlas, String sprite, int x, int y, int w, int h,
-                                      float alpha) {
+                                      int argb) {
         if (!MAP_DECORATIONS.equals(atlas)) {
             return false;
         }
-        marker(d, sprite.substring(sprite.indexOf(':') + 1), x, y, w, h, alpha);
+        marker(d, sprite.substring(sprite.indexOf(':') + 1), x, y, w, h, argb);
         return true;
     }
 
@@ -106,15 +106,15 @@ public final class GameSprites {
         if (!texture.startsWith(MARKER_FILES) || !texture.endsWith(".png")) {
             return false;
         }
-        marker(d, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, alpha);
+        marker(d, texture.substring(MARKER_FILES.length(), texture.length() - 4), x, y, w, h, NineSlice.white(alpha));
         return true;
     }
 
     /** Cells as fractions of the sheet, as MapItemRenderer reads them, so a pack's larger sheet still fits. */
-    private static void marker(GuiDraw d, String name, int x, int y, int w, int h, float alpha) {
+    private static void marker(GuiDraw d, String name, int x, int y, int w, int h, int argb) {
         int i = MARKERS.indexOf(name);
         if (i >= 0) {
-            d.blitRegion(MAP_ICONS, x, y, w, h, i % 4 * 8, i / 4 * 8, 8, 8, 32, 32, alpha);
+            d.blitTinted(MAP_ICONS, x, y, w, h, i % 4 * 8, i / 4 * 8, 8, 8, 32, 32, argb);
         }
     }
 }

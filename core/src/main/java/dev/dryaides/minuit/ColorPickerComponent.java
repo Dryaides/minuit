@@ -39,8 +39,20 @@ public final class ColorPickerComponent extends BaseComponent {
     private int alphaValue = 255;
     private Drag drag = Drag.NONE;
     private final TextFieldComponent hex;
+    private boolean addsToRecent = true;
+    private SwatchDrop swatchDrop;
+    private int carried;
+    private boolean carriedOut;
 
-    private enum Drag { NONE, SV, HUE, ALPHA }
+    private enum Drag { NONE, SV, HUE, ALPHA, SWATCH }
+
+    /** Where a swatch dragged out of the picker lands; see {@link #onSwatchDrop}. */
+    @Incubating
+    @FunctionalInterface
+    public interface SwatchDrop {
+        /** @param x the release point, in the same coordinates as the picker's box */
+        void drop(int argb, double x, double y);
+    }
 
     /** @param onChange each change while the player drags */
     public ColorPickerComponent(Box box, int initialArgb, IntConsumer onChange) {
@@ -92,6 +104,30 @@ public final class ColorPickerComponent extends BaseComponent {
     /** On the release of a drag or a click on a recent colour; the colour also joins the recent ones. */
     public ColorPickerComponent onCommit(IntConsumer action) {
         this.onCommit = action;
+        return this;
+    }
+
+    /** False keeps commits out of the recent list, for a colour applied by the caller rather than picked. On by default. */
+    @Incubating
+    public ColorPickerComponent addsToRecent(boolean on) {
+        this.addsToRecent = on;
+        return this;
+    }
+
+    /** True while the player types in the hex field, so the screen leaves its own keys to it. */
+    @Incubating
+    public boolean hexEditing() {
+        return this.hex.focused;
+    }
+
+    /**
+     * Lets the player drag the current colour or a recent one out of the picker: a release outside its box
+     * hands the colour to {@code target}, which hit-tests its own components. A press on a recent colour still
+     * picks it.
+     */
+    @Incubating
+    public ColorPickerComponent onSwatchDrop(SwatchDrop target) {
+        this.swatchDrop = target;
         return this;
     }
 
@@ -215,6 +251,16 @@ public final class ColorPickerComponent extends BaseComponent {
             d.fill(b.x(), b.y(), b.right(), b.bottom(), over ? p.text() : p.surfaceEdge());
             d.fill(b.x() + 1, b.y() + 1, b.right() - 1, b.bottom() - 1, this.recent.get(i));
         }
+        if (this.drag == Drag.SWATCH && this.carriedOut) {
+            d.push(0, 0, 1F);
+            d.nextLayer();
+            d.fill(mx + 4, my + 4, mx + 4 + SWATCH, my + 4 + SWATCH, p.surfaceEdge());
+            if (this.carried >>> 24 != 0xFF) {
+                checker(d, mx + 5, my + 5, mx + 3 + SWATCH, my + 3 + SWATCH);
+            }
+            d.fill(mx + 5, my + 5, mx + 3 + SWATCH, my + 3 + SWATCH, this.carried);
+            d.pop();
+        }
     }
 
     private static void checker(Draw d, int x0, int y0, int x1, int y1) {
@@ -244,9 +290,11 @@ public final class ColorPickerComponent extends BaseComponent {
 
     private void commit() {
         int c = color();
-        this.recent.remove((Integer) c);
-        this.recent.add(0, c);
-        trimRecent();
+        if (this.addsToRecent) {
+            this.recent.remove((Integer) c);
+            this.recent.add(0, c);
+            trimRecent();
+        }
         this.onCommit.accept(c);
     }
 
@@ -266,11 +314,19 @@ public final class ColorPickerComponent extends BaseComponent {
         } else if (this.alpha && new Box("alpha", this.x, alphaY(), SV, 8).contains(mx, my)) {
             this.drag = Drag.ALPHA;
         } else {
+            if (this.swatchDrop != null && new Box("swatch", this.x, swatchY(), SWATCH, SWATCH).contains(mx, my)) {
+                carry(color());
+                return true;
+            }
             for (int i = 0; i < Math.min(this.recent.size(), maxRecent()); i++) {
                 if (recentBox(i).contains(mx, my)) {
-                    setColor(this.recent.get(i));
+                    int c = this.recent.get(i);
+                    setColor(c);
                     this.onChange.accept(color());
                     commit();
+                    if (this.swatchDrop != null) {
+                        carry(c);
+                    }
                     return true;
                 }
             }
@@ -278,6 +334,12 @@ public final class ColorPickerComponent extends BaseComponent {
         }
         update(mx, my);
         return true;
+    }
+
+    private void carry(int argb) {
+        this.drag = Drag.SWATCH;
+        this.carried = argb;
+        this.carriedOut = false;
     }
 
     @Override
@@ -303,6 +365,10 @@ public final class ColorPickerComponent extends BaseComponent {
         if (this.drag == Drag.NONE) {
             return false;
         }
+        if (this.drag == Drag.SWATCH) {
+            this.carriedOut |= !isOver(mx, my);
+            return true;
+        }
         update(mx, my);
         return true;
     }
@@ -314,6 +380,13 @@ public final class ColorPickerComponent extends BaseComponent {
         }
         if (this.drag == Drag.NONE) {
             return false;
+        }
+        if (this.drag == Drag.SWATCH) {
+            this.drag = Drag.NONE;
+            if (!isOver(mx, my)) {
+                this.swatchDrop.drop(this.carried, mx, my);
+            }
+            return true;
         }
         this.drag = Drag.NONE;
         commit();

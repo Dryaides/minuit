@@ -284,7 +284,7 @@ public class MapComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
-        int gs = Math.max(1, d.guiScale());
+        int gs = Math.max(1, d.pixelScale());
         layout(gs);
         Palette p = t.palette();
         if (paper) {

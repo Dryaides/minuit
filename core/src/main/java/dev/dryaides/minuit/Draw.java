@@ -4,6 +4,8 @@ import dev.dryaides.minuit.internal.ImageSource;
 import dev.dryaides.minuit.internal.DrawStats;
 import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.Inspector;
+import dev.dryaides.minuit.internal.LayoutFindings;
+import dev.dryaides.minuit.internal.Masks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,27 @@ public abstract class Draw {
         return before;
     }
 
+    /** The hover glow and the active flag of the component being drawn, for a skin's per-state pictures. */
+    float partHover;
+    boolean partActive = true;
+    Skin cascadeSkin;
+
+    /** Full text of each recent cut, by the cut string: a cut made at layout time is still known when drawn. */
+    private static final java.util.Map<String, String> CUTS = new java.util.LinkedHashMap<>(64, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+            return size() > 512;
+        }
+    };
+
+    /** Where cut texts drawn now are recorded for hover tips; set by the root panel, null elsewhere (HUD, toasts). */
+    CutTips cuts;
+    /** Above zero while drawing in a space the open pushes do not describe, or inside a tooltip. */
+    int cutsMuted;
+    /** Set by a component drawn with {@link BaseComponent#cutTip(boolean) cutTip(false)}, and for its children. */
+    boolean cutsOff;
+    BaseComponent cutComponent;
+
     protected abstract void rect(int x0, int y0, int x1, int y1, int argb);
 
     protected abstract void string(String text, int x, int y, int argb);
@@ -74,8 +97,12 @@ public abstract class Draw {
             return;
         }
         int left = x + 17 - width(count);
-        string(count, left + 1, y + 10, 0xFF3F3F3F);
-        string(count, left, y + 9, 0xFFFFFFFF);
+        int shadow = faded(0xFF3F3F3F);
+        if (!readable(shadow)) {
+            return;
+        }
+        string(count, left + 1, y + 10, shadow);
+        string(count, left, y + 9, faded(0xFFFFFFFF));
     }
 
     /**
@@ -92,6 +119,26 @@ public abstract class Draw {
      * formats as section codes. Null when this renderer has none or every line is blank.
      */
     public List<String> itemTooltipLines(ItemView item) {
+        return null;
+    }
+
+    /**
+     * Hands {@code tip} to the game's own tooltip pipeline for this frame, in {@code theme} (null: the game's box),
+     * kept inside {@code area}.
+     *
+     * @return false when this renderer has no such pipeline; the caller then lays the tip out itself
+     */
+    @Incubating
+    public boolean tip(Tip tip, int mx, int my, Theme theme, Box area) {
+        return false;
+    }
+
+    /**
+     * The game's item tooltip as lines of runs, colours kept, for a tip minuit lays out itself. Null when this
+     * renderer has none.
+     */
+    @Incubating
+    public List<List<Span>> itemTip(ItemView item) {
         return null;
     }
 
@@ -161,6 +208,18 @@ public abstract class Draw {
         }
     }
 
+    /** One run in {@code style}, for minuit's own tooltip layout. */
+    final void styled(String text, int x, int y, int color, int style) {
+        if (style == 0) {
+            text(text, x, y, color);
+        } else {
+            int argb = faded(textColor(color));
+            if (readable(argb)) {
+                styledString(text, x, y, argb, style);
+            }
+        }
+    }
+
     /** The width of {@code text} drawn in {@code style}: one more pixel per glyph when bold. */
     public int styledWidth(String text, int style) {
         int w = width(text);
@@ -209,12 +268,20 @@ public abstract class Draw {
      * and link colours are the caller's and stay as given.
      */
     public final void rich(RichText text, int x, int y, int defaultColor, int linkColor, int under) {
+        rich(text, x, y, defaultColor, linkColor, under, null, linkColor);
+    }
+
+    /** Same, the runs of link {@code hot} (the one under the pointer) in {@code hotColor}. */
+    final void rich(RichText text, int x, int y, int defaultColor, int linkColor, int under, String hot, int hotColor) {
         int pen = x;
         for (RichText.Run run : text.runs()) {
-            int color = run.link() != null ? linkColor : run.color() == 0 ? defaultColor
+            int color = run.link() != null ? (run.link().equals(hot) ? hotColor : linkColor) : run.color() == 0 ? defaultColor
                     : under == 0 ? run.color() : Ink.readable(run.color(), under, Ink.TEXT);
             int style = run.link() != null ? run.style() | RichText.UNDERLINE : run.style();
-            styledString(run.text(), pen, y, textColor(color), style);
+            int argb = faded(textColor(color));
+            if (readable(argb)) {
+                styledString(run.text(), pen, y, argb, style);
+            }
             pen += styledWidth(run.text(), run.style());
         }
     }
@@ -231,11 +298,33 @@ public abstract class Draw {
                               float alpha);
 
     /**
+     * Whether the game or a resource pack has {@code texture}, written as for {@link #blit}. True where the
+     * port cannot tell; a port answers from a cache, so asking every frame costs nothing.
+     */
+    @Incubating
+    public boolean hasTexture(String texture) {
+        return true;
+    }
+
+    /**
      * A whole texture of {@code texW} by {@code texH} stretched to {@code w} by {@code h}: a thumbnail.
      * The default draws it unscaled, cropped to the box; a renderer that can scale overrides this.
      */
     public void image(String texture, int x, int y, int w, int h, int texW, int texH, float alpha) {
         blit(texture, x, y, 0, 0, Math.min(w, texW), Math.min(h, texH), texW, texH, alpha);
+    }
+
+    /**
+     * {@link #image} multiplied by {@code argb}: the rgb multiplies each texel, the alpha its opacity. A white
+     * {@code argb} goes through {@link #image}, so a renderer's own image path (map marker files) still applies.
+     */
+    @Incubating
+    public void imageTinted(String texture, int x, int y, int w, int h, int texW, int texH, int argb) {
+        if ((argb & 0xFFFFFF) == 0xFFFFFF) {
+            image(texture, x, y, w, h, texW, texH, (argb >>> 24) / 255F);
+        } else {
+            blitTinted(texture, x, y, w, h, 0, 0, texW, texH, texW, texH, argb);
+        }
     }
 
     /**
@@ -250,9 +339,58 @@ public abstract class Draw {
         pop();
     }
 
+    /**
+     * The {@code regionW} by {@code regionH} part of a texture at ({@code u}, {@code v}) stretched into a
+     * {@code w} by {@code h} box, multiplied by {@code argb}: the rgb multiplies each texel, the alpha its opacity.
+     * {@code 0xFFFFFFFF} draws it as is. The default keeps the alpha and drops the colour; a renderer that tints
+     * overrides it and {@link #tints()} says so.
+     */
+    @Incubating
+    public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, int argb) {
+        blitRegion(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, (argb >>> 24) / 255F);
+    }
+
+    /**
+     * A sprite of the game's atlas {@code atlas} stretched to {@code w} by {@code h}, multiplied by {@code argb}.
+     * The default draws {@link #sprite} with the alpha of {@code argb}.
+     */
+    @Incubating
+    public void spriteTinted(String atlas, String sprite, int x, int y, int w, int h, int argb) {
+        sprite(atlas, sprite, x, y, w, h, (argb >>> 24) / 255F);
+    }
+
+    /** True when {@link #blitTinted} and {@link #spriteTinted} honour the colour. False in the base. */
+    @Incubating
+    public boolean tints() {
+        return false;
+    }
+
+    /**
+     * A copy of {@code texture} whose texels are white and keep their alpha, for a silhouette tinted by
+     * {@link #blitTinted}; null when this renderer cannot make one (not {@link #tints()}, or the pixels are not
+     * readable yet). The base bakes it once per texture through the installed {@link ImageSource} and forgets it
+     * on a resource reload.
+     */
+    @Incubating
+    protected String maskOf(String texture) {
+        return tints() ? Masks.of(texture) : null;
+    }
+
     /** Screen pixels per GUI pixel, for {@link #crispScale}; 0 when this renderer does not know it. */
     public int guiScale() {
         return 0;
+    }
+
+    /**
+     * Screen pixels per pixel drawn now: {@link #guiScale()} times the scale of the open {@link #push}es,
+     * rounded; 0 when the renderer does not know its GUI scale. Feed {@link #crispScale} and {@link #snap} with
+     * this, not with {@code guiScale()}, so text inside a scaled frame snaps to whole screen pixels.
+     */
+    @Incubating
+    public final int pixelScale() {
+        int gs = guiScale();
+        return gs <= 0 ? 0 : Math.max(1, Math.round(gs * this.atScale));
     }
 
     /**
@@ -270,6 +408,56 @@ public abstract class Draw {
      * drawn in between. No-op where draws already land in call order.
      */
     public void nextLayer() {
+    }
+
+    private float alpha = 1F;
+    private float[] alphas = new float[8];
+    private int alphaDepth;
+
+    /**
+     * Multiplies the opacity of every fill, gradient, text, texture and sprite drawn after it by {@code alpha}
+     * (0 to 1), until {@link #popAlpha}; nested calls multiply. Items and entities draw opaque: the game renders
+     * their models without a colour to fade. Text whose faded alpha falls under 4 of 255 is not drawn.
+     */
+    @Incubating
+    public final void pushAlpha(float alpha) {
+        if (this.alphaDepth == this.alphas.length) {
+            this.alphas = java.util.Arrays.copyOf(this.alphas, this.alphas.length * 2);
+        }
+        this.alphas[this.alphaDepth++] = this.alpha;
+        this.alpha *= Math.max(0F, Math.min(1F, alpha));
+    }
+
+    @Incubating
+    public final void popAlpha() {
+        if (this.alphaDepth > 0) {
+            this.alpha = this.alphas[--this.alphaDepth];
+        }
+    }
+
+    /** The product of the open {@link #pushAlpha} calls; 1 with none open. */
+    @Incubating
+    public final float alpha() {
+        return this.alpha;
+    }
+
+    /**
+     * {@code argb} with its alpha multiplied by {@link #alpha()}. Draw applies it to fills, gradients and text; a
+     * renderer applies it where it sends a texture or sprite colour to the game, once per draw.
+     */
+    @Incubating
+    protected final int faded(int argb) {
+        if (this.alpha >= 1F) {
+            return argb;
+        }
+        int a = Math.round((argb >>> 24) * this.alpha);
+        return (a << 24) | (argb & 0xFFFFFF);
+    }
+
+    /** An opacity of 0 to 1 multiplied by {@link #alpha()}. */
+    @Incubating
+    protected final float faded(float alpha) {
+        return alpha * this.alpha;
     }
 
     private float atX;
@@ -325,6 +513,40 @@ public abstract class Draw {
         return this.atScale;
     }
 
+    /**
+     * Where {@code x}, given here under the open pushes, lands on the game's screen: the place a game tooltip,
+     * drawn at the game's own size, is handed.
+     */
+    protected final int screenX(int x) {
+        return Math.round(this.atX + this.atScale * x);
+    }
+
+    protected final int screenY(int y) {
+        return Math.round(this.atY + this.atScale * y);
+    }
+
+    /**
+     * Runs {@code draw} with the open pushes undone, for a game tooltip drawn at once: it then takes
+     * {@link #screenX}/{@link #screenY} places and keeps to the game's screen edges at the game's size.
+     */
+    protected final void unscaled(Runnable draw) {
+        this.cutsMuted++;
+        try {
+            if (this.atX == 0F && this.atY == 0F && this.atScale == 1F) {
+                draw.run();
+                return;
+            }
+            pushPose(-this.atX / this.atScale, -this.atY / this.atScale, 1F / this.atScale);
+            try {
+                draw.run();
+            } finally {
+                popPose();
+            }
+        } finally {
+            this.cutsMuted--;
+        }
+    }
+
     final OverlayLayer layer() {
         return this.layer;
     }
@@ -367,7 +589,7 @@ public abstract class Draw {
             if (Inspector.ENABLED && Inspector.inks != null && Inspector.target == this) {
                 Inspector.inks.add(argb);
             }
-            rect(x0, y0, x1, y1, argb);
+            rect(x0, y0, x1, y1, faded(argb));
         }
     }
 
@@ -382,7 +604,7 @@ public abstract class Draw {
             if (DrawStats.ENABLED && DrawStats.target == this) {
                 DrawStats.gradients++;
             }
-            shaded(x0, y0, x1, y1, topLeft, topRight, bottomLeft, bottomRight);
+            shaded(x0, y0, x1, y1, faded(topLeft), faded(topRight), faded(bottomLeft), faded(bottomRight));
         }
     }
 
@@ -418,6 +640,17 @@ public abstract class Draw {
         return (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
     }
 
+    /**
+     * Text with the game's drop shadow one pixel down and right, for HUD text over the world: the shadow is the
+     * ink at a quarter brightness, as the game draws it, so white gets 0x3F3F3F.
+     */
+    @Incubating
+    public final void shadowText(String text, int x, int y, int color) {
+        int ink = textColor(color);
+        text(text, x + 1, y + 1, (ink & 0xFF000000) | (ink & 0xFCFCFC) >> 2);
+        text(text, x, y, ink);
+    }
+
     public final void text(String text, int x, int y, int color) {
         if (DrawStats.ENABLED && DrawStats.target == this) {
             DrawStats.texts++;
@@ -425,7 +658,36 @@ public abstract class Draw {
         if (Inspector.ENABLED && Inspector.inks != null && Inspector.target == this) {
             Inspector.inks.add(color);
         }
-        string(text, x, y, textColor(color));
+        int argb = faded(textColor(color));
+        if (readable(argb)) {
+            string(text, x, y, argb);
+            if (this.cutsMuted == 0 && text.endsWith(ELLIPSIS)) {
+                String full = fullOf(text);
+                if (full != null) {
+                    if (this.cuts != null && !this.cutsOff) {
+                        this.cuts.add(this, x, y, width(text), text, full);
+                    } else if (LayoutFindings.enabled()) {
+                        if (this.cuts != null) {
+                            this.cuts.note(this, x, y, width(text), text, full);
+                        } else {
+                            CutTips.loose(this, x, y, width(text), text, full);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The full text {@code cut} was made from by {@link #ellipsize}, or null when it is not a known cut. */
+    static String fullOf(String cut) {
+        synchronized (CUTS) {
+            return CUTS.get(cut);
+        }
+    }
+
+    /** The game's fonts draw a colour whose alpha is under 4 opaque, so such text is skipped. */
+    private static boolean readable(int argb) {
+        return (argb & 0xFC000000) != 0;
     }
 
     public final void centered(String text, int cx, int y, int color) {
@@ -462,13 +724,25 @@ public abstract class Draw {
 
     /** The text cut to fit {@code maxWidth} pixels, with "..." when it was too long. */
     public final String ellipsize(String text, int maxWidth) {
+        return ellipsize(text, maxWidth, text);
+    }
+
+    /** {@link #ellipsize(String, int)} for a part of {@code full}, such as a wrapped paragraph's last line. */
+    final String ellipsize(String text, int maxWidth, String full) {
+        String shown;
         if (width(text) <= maxWidth) {
-            return text;
+            shown = text;
+        } else if (width(ELLIPSIS) > maxWidth) {
+            shown = "";
+        } else {
+            shown = cut(text, Math.max(0, maxWidth - width(ELLIPSIS))).stripTrailing() + ELLIPSIS;
         }
-        if (width(ELLIPSIS) > maxWidth) {
-            return "";
+        if (!shown.isEmpty() && !shown.equals(full)) {
+            synchronized (CUTS) {
+                CUTS.put(shown, full);
+            }
         }
-        return cut(text, Math.max(0, maxWidth - width(ELLIPSIS))).stripTrailing() + ELLIPSIS;
+        return shown;
     }
 
     /**
@@ -488,7 +762,7 @@ public abstract class Draw {
             text(shown, x, y + (height - 8) / 2, color);
             return;
         }
-        int gs = guiScale();
+        int gs = pixelScale();
         if (gs > 2) {
             // whole screen pixels per font pixel, rounded down so the text still fits
             scale = Math.max(Math.round(floor * gs) / (float) gs, (float) Math.floor(scale * gs) / gs);
@@ -619,7 +893,7 @@ public abstract class Draw {
         for (int i = 0; i < drawn; i++) {
             String line = lines.get(i);
             if (i == drawn - 1 && lines.size() > maxLines) {
-                line = ellipsize(line + ELLIPSIS, maxWidth);
+                line = ellipsize(line + ELLIPSIS, maxWidth, text);
             }
             text(line, x, y + i * lineHeight, color);
         }

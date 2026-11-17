@@ -1,5 +1,7 @@
 package dev.dryaides.minuit.internal;
 
+import dev.dryaides.minuit.HudMode;
+
 import dev.dryaides.minuit.HeldKeys;
 import dev.dryaides.minuit.ItemPickerComponent;
 import dev.dryaides.minuit.MotionStyle;
@@ -16,6 +18,10 @@ public final class HostState {
     private static volatile UiSound sound = UiSound.NONE;
     private static volatile LongSupplier clock = System::currentTimeMillis;
     private static volatile boolean reducedMotion;
+    private static volatile int uiScaleSteps;
+    private static volatile String language = "en_us";
+    private static volatile HudMode hudMode = HudMode.FULL;
+    private static volatile ItemTips itemTips = ItemTips.THEMED;
     private static volatile MotionStyle screenMotion = MotionStyle.SUBTLE;
     private static volatile MotionStyle playerMotion;
     private static volatile HeldKeys keys = HeldKeys.NONE;
@@ -47,6 +53,40 @@ public final class HostState {
 
     public static void reducedMotion(boolean now) {
         reducedMotion = now;
+    }
+
+    public static int uiScaleSteps() {
+        return uiScaleSteps;
+    }
+
+    public static void uiScaleSteps(int now) {
+        uiScaleSteps = now;
+    }
+
+    /** The game's language code (en_us, fr_fr), for layout findings; the game host sets it. */
+    public static String language() {
+        return language;
+    }
+
+    public static void language(String now) {
+        language = now == null ? "en_us" : now;
+    }
+
+    public static HudMode hudMode() {
+        return hudMode;
+    }
+
+    public static void hudMode(HudMode now) {
+        hudMode = now == null || now == HudMode.HIDDEN ? HudMode.FULL : now;
+    }
+
+    /** Who draws tooltips; benches keep the theme's popup, the game host sets the player's choice. */
+    public static ItemTips itemTips() {
+        return itemTips;
+    }
+
+    public static void itemTips(ItemTips now) {
+        itemTips = now == null ? ItemTips.THEMED : now;
     }
 
     public static MotionStyle screenMotion() {

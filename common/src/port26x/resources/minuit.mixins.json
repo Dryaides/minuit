@@ -9,10 +9,16 @@
   "client": [
     "client.AbstractContainerScreenMixin",
     "client.ClientTextTooltipMixin",
+    "client.GuiGraphicsExtractorInvoker",
     "client.GuiGraphicsExtractorMixin",
     "client.GuiMixin",
     "client.MinecraftMixin",
-    "client.TooltipRenderUtilMixin"
+    "client.MinecraftWorldTagMixin",
+    "client.PackRepositoryMixin",
+    "client.PanelTextMixin",
+    "client.TooltipRenderUtilMixin",
+    "client.WidgetLabelInkMixin",
+    "client.WidgetLabelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

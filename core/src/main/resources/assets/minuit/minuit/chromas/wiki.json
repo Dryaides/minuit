@@ -3,14 +3,14 @@
   "variants": {
     "light": {
       "frame": "#FFF6F9FA",
-      "frameDark": "#FFBBBBBB",
+      "frameDark": "#FF202122",
       "frameLight": "#FFF6F9FA",
       "trim": "#FFE7EAEB",
       "surface": "#FFF6F9FA",
       "surfaceEdge": "#FFBBBBBB",
       "section": "#FFF6F9FA",
-      "well": "#FFC8CACB",
-      "wellEdge": "#FF797A7A",
+      "well": "#FFD0D1D4",
+      "wellEdge": "#FF3A3A3C",
       "text": "#FF202122",
       "textSoft": "#FF54595D",
       "textFaint": "#FF72777D",
@@ -31,7 +31,7 @@
       "track": "#FF8C8D90",
       "disabled": "#FFD9DADD",
       "disabledText": "#FF6F7073",
-      "shadow": "#00000000",
+      "shadow": "#28000000",
       "link": "#FF3366BB",
       "backdrop": "#FFE6EFF4"
     },
@@ -65,7 +65,7 @@
       "track": "#FF8C8D90",
       "disabled": "#FFD9DADD",
       "disabledText": "#FF8C8D90",
-      "shadow": "#00000000",
+      "shadow": "#40000000",
       "link": "#FF90C0FE",
       "backdrop": "#FF2B2F39"
     }

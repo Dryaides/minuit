@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Placement against the 26.1.2 HUD: hotbar at H-22, hearts from H-39, harmful effects down to y 51. */
 class HudLayerTest {
 
-    private static final class Blank extends Draw {
+    private static class Blank extends Draw {
         @Override
         protected void rect(int x0, int y0, int x1, int y1, int argb) {
         }
@@ -115,11 +115,20 @@ class HudLayerTest {
         Plain first = layer.add(new Plain("a", HudAnchor.TOP_LEFT, 40, 20));
         first.visibleWhen(() -> shown[0]);
         Plain second = layer.add(new Plain("b", HudAnchor.TOP_LEFT, 40, 20));
-        layer.render(new Blank(), hud, 0F);
-        assertTrue(second.y() > first.y());
-        shown[0] = false;
-        layer.render(new Blank(), hud, 0F);
-        assertEquals(HudAnchor.MARGIN, second.y());
+        long[] now = {0L};
+        java.util.function.LongSupplier was = HostState.clock();
+        HostState.clock(() -> now[0]);
+        try {
+            layer.render(new Blank(), hud, 0F);
+            assertTrue(second.y() > first.y());
+            shown[0] = false;
+            // The hidden part keeps its place while it slides out; one frame past the slide frees it.
+            now[0] += HudPart.SLIDE_MS;
+            layer.render(new Blank(), hud, 0F);
+            assertEquals(HudAnchor.MARGIN, second.y());
+        } finally {
+            HostState.clock(was);
+        }
     }
 
     private static final class Ticks extends BaseComponent {
@@ -165,6 +174,29 @@ class HudLayerTest {
             assertEquals(1F, ticks.seen);
         } finally {
             HostState.clock(was);
+        }
+    }
+
+    @Test
+    void atOneStepUpTheHotbarRoundsOutwardAndABottomPartClearsIt() {
+        VanillaHud hud = survival(640, 360);
+        hud.statusBars = false;
+        hud.contextualBar = false;
+        HudLayer layer = new HudLayer();
+        Plain bar = layer.add(new Plain("bar", HudAnchor.BOTTOM_CENTER, 81, 12));
+        int was = HostState.uiScaleSteps();
+        HostState.uiScaleSteps(1);
+        try {
+            // GUI Scale 3 on 1920x1080 allows 4, so s = 4/3: the hotbar top (H-22 = 338) sits at 253.5 logical pixels.
+            layer.render(new Blank() {
+                @Override
+                public int guiScale() {
+                    return 3;
+                }
+            }, hud, 0F);
+            assertEquals(253 - 2 - 12, bar.y());
+        } finally {
+            HostState.uiScaleSteps(was);
         }
     }
 }

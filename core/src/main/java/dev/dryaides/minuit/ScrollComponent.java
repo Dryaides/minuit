@@ -277,6 +277,31 @@ public class ScrollComponent extends BaseComponent {
     }
 
     @Override
+    protected boolean capturesKeys() {
+        return this.children.stream().anyMatch(child -> child.focused && child.capturesKeys());
+    }
+
+    @Override
+    public boolean keyCaptured(KeyPress key) {
+        for (BaseComponent child : this.children) {
+            if (child.focused && child.capturesKeys() && child.keyCaptured(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean keyReleasedCaptured(KeyPress key) {
+        for (BaseComponent child : this.children) {
+            if (child.focused && child.keyReleasedCaptured(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public boolean charTyped(int codepoint) {
         for (BaseComponent child : this.children) {
             if (child.focused && child.charTyped(codepoint)) {

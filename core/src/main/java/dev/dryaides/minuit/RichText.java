@@ -8,7 +8,9 @@ import java.util.Objects;
  * Text written with the game's formatting codes, split into runs of one colour and style. A code is
  * a section sign or an {@code &} followed by {@code 0-9 a-f} (a colour, which also clears the style,
  * as in the game), {@code k l m n o} (obfuscated, bold, strikethrough, underline, italic) or
- * {@code r} (reset); any other letter stays as written. {@code [label](https://...)} is a link.
+ * {@code r} (reset); any other letter stays as written. {@code [label](https://...)} is a link. A raw
+ * {@code http://} or {@code https://} URL is a link too, shown by its host ({@code planetminecraft.com/…});
+ * {@link #parse(String, boolean)} keeps it as written.
  * A backslash keeps the next {@code &}, section sign, {@code [} or backslash as a plain character.
  */
 public final class RichText {
@@ -40,7 +42,18 @@ public final class RichText {
         this.runs = List.copyOf(runs);
     }
 
+    /** Runs as given: colours already resolved (hex kept), no codes read. */
+    static RichText ofRuns(List<Run> runs) {
+        return new RichText(runs);
+    }
+
     public static RichText parse(String text) {
+        return parse(text, true);
+    }
+
+    /** @param shortUrls false keeps a raw URL as plain text, as written */
+    @Incubating
+    public static RichText parse(String text, boolean shortUrls) {
         Builder out = new Builder();
         int color = 0;
         int style = 0;
@@ -91,6 +104,18 @@ public final class RichText {
                     }
                 }
             }
+            // An escaped link, \[label](url), is literal text: its URL stays as written.
+            boolean escapedLink = i >= 2 && text.charAt(i - 1) == '(' && text.charAt(i - 2) == ']';
+            int urlEnd = shortUrls && !escapedLink ? urlEnd(text, i) : -1;
+            if (urlEnd > 0) {
+                String url = text.substring(i, urlEnd);
+                String label = shortLabel(url);
+                for (int k = 0; k < label.length(); k++) {
+                    out.add(label.charAt(k), color, style, url);
+                }
+                i = urlEnd;
+                continue;
+            }
             out.add(c, color, style, null);
             i++;
         }
@@ -100,6 +125,56 @@ public final class RichText {
     /** Only web links open; anything else stays plain text. */
     private static boolean isWeb(String url) {
         return (url.startsWith("https://") || url.startsWith("http://")) && url.indexOf(' ') < 0;
+    }
+
+    /**
+     * Where a raw web URL starting at {@code i} ends, or -1. It runs to a space or a section sign; closing
+     * punctuation and a bracket it did not open stay outside.
+     */
+    static int urlEnd(String text, int i) {
+        int body = text.startsWith("https://", i) ? i + 8 : text.startsWith("http://", i) ? i + 7 : -1;
+        if (body < 0 || i > 0 && Character.isLetterOrDigit(text.charAt(i - 1))) {
+            return -1;
+        }
+        int end = body;
+        while (end < text.length() && !Character.isWhitespace(text.charAt(end)) && text.charAt(end) != SECTION) {
+            end++;
+        }
+        while (end > body) {
+            char last = text.charAt(end - 1);
+            if (".,;:!?".indexOf(last) >= 0
+                    || last == ')' && unopened(text, body, end, '(', ')')
+                    || last == ']' && unopened(text, body, end, '[', ']')) {
+                end--;
+            } else {
+                break;
+            }
+        }
+        return end > body ? end : -1;
+    }
+
+    private static boolean unopened(String text, int from, int to, char open, char close) {
+        int depth = 0;
+        for (int k = from; k < to; k++) {
+            char c = text.charAt(k);
+            depth += c == open ? 1 : c == close ? -1 : 0;
+        }
+        return depth < 0;
+    }
+
+    /** A raw URL's label: its host without "www.", then "/…" when more follows. */
+    static String shortLabel(String url) {
+        int body = url.indexOf("://") + 3;
+        int hostEnd = body;
+        while (hostEnd < url.length() && "/?#".indexOf(url.charAt(hostEnd)) < 0) {
+            hostEnd++;
+        }
+        String host = url.substring(body, hostEnd);
+        if (host.startsWith("www.")) {
+            host = host.substring(4);
+        }
+        String rest = url.substring(hostEnd);
+        return rest.isEmpty() || rest.equals("/") ? host : host + "/…";
     }
 
     public List<Run> runs() {

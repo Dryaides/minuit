@@ -27,14 +27,14 @@ public final class DemoScreen extends MinuitScreen {
 
     @Override
     protected boolean showsThemeTab() {
-        return false;
+        return this.panel != null && this.panel.fullScreen();
     }
 
     @Override
     protected PanelComponent build(int screenWidth, int screenHeight) {
-        return new ShowcasePanel(words(), Themes.byId(this.ownThemeId), screenWidth, screenHeight, this.place, next -> {
+        return ShowcasePanel.page(words(), Themes.byId(this.ownThemeId), screenWidth, screenHeight, this.place, next -> {
             this.place = next;
-            this.panel = build(this.width, this.height);
+            rebuildPanel();
         }, this::onClose);
     }
 

@@ -27,7 +27,7 @@ final class ItemArt {
         if (artH <= 0 || artH <= room) {
             return 1F;
         }
-        int gs = Math.max(1, d.guiScale());
+        int gs = Math.max(1, d.pixelScale());
         int n = Math.max(1, Math.min(gs, (int) Math.floor(gs * (float) room / artH)));
         return n / (float) gs;
     }
@@ -126,15 +126,9 @@ final class ItemArt {
         d.itemDecorations(item, x, y, item.count() > 1 ? SlotComponent.shortCount(item.count()) : null);
     }
 
-    /** The game's own tooltip for an item under the mouse, during render. False for other art. */
-    static boolean hoverTooltip(Draw d, IconArt art, int mx, int my) {
-        return art instanceof ItemView item && d.itemTooltip(item, mx, my);
-    }
-
-    /** A tooltip that works where the game's cannot: the item's name. */
+    /** The item's tooltip for {@link BaseComponent#tooltipAt}: the game's own through tipAt, its name for plain readers. */
     static List<String> nameTip(ItemView item) {
-        String n = name(item);
-        return n.isEmpty() ? List.of() : List.of(n);
+        return TipLines.item(item, name(item));
     }
 
     /** The item's display name through the game's {@link ItemLookup}, or a name made from its id. */

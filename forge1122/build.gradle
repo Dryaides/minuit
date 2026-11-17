@@ -4,6 +4,7 @@
 
 plugins {
     id 'java'
+    id 'maven-publish'
     id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
 }
 
@@ -127,4 +128,19 @@ tasks.named('test', Test) {
     useJUnitPlatform()
     systemProperty 'minuit.clientJar',
             new File(gradle.gradleUserHomeDir, "caches/retro_futura_gradle/mc-vanilla/${versionProps.minecraft_version}/client.jar").path
+}
+
+java { withSourcesJar() }
+
+// Same coordinates as the other loaders (minuit-<loader>-<mc>, plain semver), the reobfuscated jar as Forge loads it.
+publishing {
+    publications {
+        register('mod', MavenPublication) {
+            groupId = 'dev.dryaides'
+            artifactId = "${mod_id}-forge-${versionProps.minecraft_version}"
+            version = rootProject.version
+            artifact tasks.named('reobfJar')
+            artifact tasks.named('sourcesJar')
+        }
+    }
 }

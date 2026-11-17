@@ -37,6 +37,7 @@ public class HudCounter extends HudPart {
     public HudCounter count(int n) {
         if (n != this.count) {
             this.count = n;
+            wake();
             rebuild();
         }
         return this;

@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.Redraw;
+
 import java.util.List;
 
 /**
@@ -14,6 +16,9 @@ import java.util.List;
  * <p>A box of width 0 takes the width of its content, and {@link #alignRight(boolean)} grows it to the left of
  * its box's right edge. In a box that is too narrow the text ends in dots and shows whole as a tooltip. To put a
  * count on another widget's corner, call {@link #drawCount} from that widget's or your panel's drawing.
+ *
+ * <p>{@link #multiplier(double)} writes "x8", and {@link #pulse(boolean)} makes a change of text or count flash a
+ * ring that grows and fades around the badge; it stays still under reduced motion.
  */
 public class BadgeComponent extends BaseComponent {
     /** The looks. They take the palette's colours, so they follow every theme. */
@@ -28,6 +33,9 @@ public class BadgeComponent extends BaseComponent {
     private static final int DEFAULT_MAX = 99;
     /** Below this, the badge has no room for its text: it shows as a plain dot. */
     private static final int MIN_TEXT_H = 9;
+    private static final int PULSE_MS = 450;
+    private static final int PULSE_REACH = 3;
+    private static final int PULSE_ALPHA = 0xC0;
 
     private final int givenW;
     private final int rightEdge;
@@ -40,6 +48,8 @@ public class BadgeComponent extends BaseComponent {
     private int max = DEFAULT_MAX;
     private int count = -1;
     private boolean cut;
+    private boolean pulse;
+    private long changedAt = -PULSE_MS;
 
     public BadgeComponent(Box box, String text) {
         super(box);
@@ -59,9 +69,42 @@ public class BadgeComponent extends BaseComponent {
     }
 
     public BadgeComponent text(String text) {
-        this.text = text == null ? "" : text;
+        String next = text == null ? "" : text;
+        boolean differs = !next.equals(this.text);
+        this.text = next;
         this.count = -1;
+        changed(differs);
         return this;
+    }
+
+    /**
+     * Shows a multiplier as "x8", "x1.5" or "x2.5K", the whole part written by {@link AmountFormat#compact}.
+     * Values under 0 read as 0; at most one decimal is kept below 1000.
+     */
+    @Incubating
+    public BadgeComponent multiplier(double factor) {
+        double v = Double.isNaN(factor) ? 0D : Math.max(0D, factor);
+        String body;
+        if (v < 1000D) {
+            long tenths = Math.round(v * 10D);
+            body = tenths % 10 == 0 ? Long.toString(tenths / 10) : (tenths / 10) + "." + (tenths % 10);
+        } else {
+            body = AmountFormat.compact((long) Math.min(v, Long.MAX_VALUE));
+        }
+        return text("x" + body);
+    }
+
+    /** True to flash a ring around the badge each time its text or count changes. Off by default. */
+    @Incubating
+    public BadgeComponent pulse(boolean pulse) {
+        this.pulse = pulse;
+        return this;
+    }
+
+    private void changed(boolean differs) {
+        if (pulse && differs && !gone()) {
+            changedAt = Redraw.quietClock();
+        }
     }
 
     public String text() {
@@ -70,8 +113,12 @@ public class BadgeComponent extends BaseComponent {
 
     /** Shows a number in place of the text, capped by {@link #max(int)}. At 0 the badge goes, unless {@link #showZero(boolean)}. */
     public BadgeComponent count(int count) {
-        this.count = Math.max(0, count);
-        this.text = capped(this.count, max);
+        int next = Math.max(0, count);
+        String shown = capped(next, max);
+        boolean differs = !shown.equals(this.text) || this.count != next;
+        this.count = next;
+        this.text = shown;
+        changed(differs);
         return this;
     }
 
@@ -180,6 +227,9 @@ public class BadgeComponent extends BaseComponent {
         } else if (!bare) {
             t.frame().plate(d, p, x, y, w, h, 0, Shapes.alpha(ink, 0xA0));
         }
+        if (pulse && !bare && filled) {
+            ring(d, face);
+        }
         int pad = bare ? 0 : PAD;
         int left = x + pad;
         if (dot) {
@@ -199,6 +249,25 @@ public class BadgeComponent extends BaseComponent {
                 d.textFit(text, left, RowLook.textY(y, h) + textNudge(h), cut ? room : room + 1, ink);
             }
         }
+    }
+
+    private void ring(Draw d, int color) {
+        if (reducedMotion()) {
+            return;
+        }
+        long age = Redraw.quietClock() - changedAt;
+        if (age < 0 || age >= PULSE_MS) {
+            return;
+        }
+        Redraw.ask();
+        float t = age / (float) PULSE_MS;
+        int reach = 1 + Math.round(t * (PULSE_REACH - 1));
+        int a = Math.round(PULSE_ALPHA * (1F - t));
+        int ink = Shapes.alpha(color, a);
+        d.fill(x - reach, y - reach, x + w + reach, y - reach + 1, ink);
+        d.fill(x - reach, y + h + reach - 1, x + w + reach, y + h + reach, ink);
+        d.fill(x - reach, y - reach + 1, x - reach + 1, y + h + reach - 1, ink);
+        d.fill(x + w + reach - 1, y - reach + 1, x + w + reach, y + h + reach - 1, ink);
     }
 
     /** The letters have a line under them for descenders: an odd height centres the capitals one pixel lower. */

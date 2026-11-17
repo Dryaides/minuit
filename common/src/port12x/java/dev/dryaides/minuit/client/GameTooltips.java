@@ -2,6 +2,7 @@ package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.ItemTipLook;
+import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.mixin.client.GuiGraphicsAccessor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -20,16 +21,25 @@ public final class GameTooltips {
     /** The depth the game draws its tooltip at, over the items of a screen. */
     public static final int DEPTH = 400;
 
+    private static Theme armed;
+
     private GameTooltips() {
+    }
+
+    /** The theme of the minuit tip the game draws during this call, or null; the game draws tooltips at once here. */
+    static void arm(Theme theme) {
+        armed = theme;
     }
 
     /**
      * Draws the box round tooltip lines that start at {@code x, y} and fill {@code w} by {@code h}, {@code z} deep,
-     * in {@link ItemTipLook}, and starts the tooltip's themed text. False, drawing nothing, while the player's option
-     * is off or {@code gameBox} is false (a mod or the item chose its own colours): the caller draws the game's box.
+     * in {@link ItemTipLook}, and starts the tooltip's themed text: the armed minuit tip's theme, else the player's
+     * when they theme the game's tooltips. False, drawing nothing, when neither applies or {@code gameBox} is false
+     * (a mod or the item chose its own colours): the caller draws the game's box.
      */
     public static boolean frame(GuiGraphics g, int x, int y, int w, int h, int z, boolean gameBox) {
-        ItemTipLook look = ItemTipLook.begin(gameBox && MinuitClient.themedItemTips());
+        ItemTipLook look = gameBox && armed != null ? ItemTipLook.begin(armed)
+                : ItemTipLook.begin(gameBox && MinuitClient.themedItemTips());
         if (look == null) {
             return false;
         }

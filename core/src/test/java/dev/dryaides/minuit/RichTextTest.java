@@ -104,4 +104,29 @@ class RichTextTest {
         assertEquals("red aa", lines.get(0).plain());
         assertEquals(run("bbb", GREEN, 0), lines.get(1).runs().get(0));
     }
+
+    /** The Meccha map description: the URL shows by its host, the link keeps the whole address. */
+    @Test
+    void rawUrlShowsHostAndKeepsFullLink() {
+        String url = "https://www.planetminecraft.com/project/some-map-name/";
+        List<RichText.Run> runs = RichText.parse("Source : " + url).runs();
+        assertEquals(List.of(new RichText.Run("Source : ", 0, 0, null),
+                new RichText.Run("planetminecraft.com/…", 0, 0, url)), runs);
+    }
+
+    @Test
+    void sentenceDotStaysOutsideTheLink() {
+        List<RichText.Run> runs = RichText.parse("See http://example.org.").runs();
+        assertEquals(new RichText.Run("example.org", 0, 0, "http://example.org"), runs.get(1));
+        assertEquals(new RichText.Run(".", 0, 0, null), runs.get(2));
+    }
+
+    @Test
+    void explicitLinkAndPlainTextUnchanged() {
+        assertEquals(List.of(new RichText.Run("map", 0, 0, "https://www.planetminecraft.com/project/x/")),
+                RichText.parse("[map](https://www.planetminecraft.com/project/x/)").runs());
+        assertEquals(List.of(new RichText.Run("a ", 0, 0, null), new RichText.Run("red", RED, 0, null)),
+                RichText.parse("a §cred").runs());
+        assertEquals("go https://a.b/c", RichText.parse("go https://a.b/c", false).plain());
+    }
 }

@@ -25,6 +25,11 @@ public class TabsComponent extends BaseComponent {
     /** A bar under the shown tab's label; null follows the family (on for Bedrock, whose tabs carry one). */
     private Boolean underline;
     private boolean separator;
+    private String[] badges = new String[0];
+    private final List<String> labels = new ArrayList<>();
+    private IconArt[] icons = new IconArt[0];
+    private int[] tints = new int[0];
+    private boolean labelOnShown;
     private int laidGap = GAP, laidX, laidY, laidW, laidH;
 
     /** @param onSelect the index of the tab clicked, after it is shown */
@@ -33,6 +38,7 @@ public class TabsComponent extends BaseComponent {
         Box[] cells = box.columns(labels.size(), GAP);
         for (int i = 0; i < labels.size(); i++) {
             int tab = i;
+            this.labels.add(labels.get(i));
             this.tabs.add(new ButtonComponent(cells[i], labels.get(i), () -> {
                 if (tab != this.index) {
                     this.page = new Glide(tab > this.index ? Slide.RIGHT : Slide.LEFT, SLIDE_MS);
@@ -60,12 +66,22 @@ public class TabsComponent extends BaseComponent {
         }
         int count = this.tabs.size();
         int width = (this.w - gap * (count - 1)) / Math.max(1, count);
+        int wide = width;
+        if (this.labelOnShown && count > 1 && this.index >= 0 && this.index < count) {
+            String label = this.labels.get(this.index);
+            int want = iconSpan(this.index, label, this.h) + TextMeasure.width(label) + 10;
+            wide = Math.max(width, Math.min(want, this.w - gap * (count - 1) - (count - 1) * this.h));
+            width = (this.w - gap * (count - 1) - wide) / (count - 1);
+        }
+        int at = this.x;
         for (int i = 0; i < count; i++) {
             ButtonComponent tab = this.tabs.get(i);
-            tab.x = this.x + i * (width + gap);
+            int cell = this.labelOnShown && count > 1 ? (i == this.index ? wide : width) : width;
+            tab.x = at;
             tab.y = this.y;
-            tab.w = i == count - 1 ? this.x + this.w - tab.x : width;
+            tab.w = i == count - 1 ? this.x + this.w - tab.x : cell;
             tab.h = this.h;
+            at += cell + gap;
         }
         this.laidGap = gap;
         this.laidX = this.x;
@@ -145,41 +161,113 @@ public class TabsComponent extends BaseComponent {
     public void select(int index) {
         this.index = index;
         for (int i = 0; i < this.tabs.size(); i++) {
-            this.tabs.get(i).selected(i == index);
+            ButtonComponent tab = this.tabs.get(i);
+            tab.selected(i == index);
+            tab.label = shownLabel(i, i == index);
         }
+        this.laidW = -1;
+    }
+
+    /**
+     * An icon before tab {@code index}'s label, an item ({@link ItemView}) or any {@link IconArt}; null removes it.
+     * A bad index is ignored. Drawn in the folder style ({@link PressStyle#SEPARATE}) and the joined styles.
+     */
+    @Incubating
+    public TabsComponent icon(int index, IconArt art) {
+        if (index < 0 || index >= this.tabs.size()) {
+            return this;
+        }
+        if (this.icons.length < this.tabs.size()) {
+            this.icons = java.util.Arrays.copyOf(this.icons, this.tabs.size());
+        }
+        this.icons[index] = art;
+        this.tabs.get(index).icon = art;
+        return this;
+    }
+
+    /**
+     * The accent tab {@code index} stands for (an era, a category): its face while shown in the joined styles, the
+     * bar under it in {@link PressStyle#LINE}, and the accent {@link #accented(Theme)} gives the page; 0 goes back to
+     * the theme's. A bad index is ignored.
+     */
+    @Incubating
+    public TabsComponent tint(int index, int color) {
+        if (index < 0 || index >= this.tabs.size()) {
+            return this;
+        }
+        if (this.tints.length < this.tabs.size()) {
+            this.tints = java.util.Arrays.copyOf(this.tints, this.tabs.size());
+        }
+        this.tints[index] = color == 0 ? 0 : color | 0xFF000000;
+        return this;
+    }
+
+    /** The {@link #tint} of the shown tab, or 0 when it has none. */
+    @Incubating
+    public int selectedTint() {
+        return this.index >= 0 && this.index < this.tints.length ? this.tints[this.index] : 0;
+    }
+
+    /**
+     * {@code base} with the shown tab's {@link #tint} as its accent (and as its mark when the chroma sets one), for the
+     * page under the tabs: {@code panel.retheme(tabs.accented(theme))} in the select callback. {@code base} itself when
+     * the shown tab has no tint.
+     */
+    @Incubating
+    public Theme accented(Theme base) {
+        int c = selectedTint();
+        if (c == 0) {
+            return base;
+        }
+        Palette.Builder b = Palette.builder(base.palette()).set(Palette.Role.ACCENT, c)
+                .set(Palette.Role.ACCENT_DEEP, Shapes.mix(c, 0xFF000000, 0.25F));
+        if (base.palette().mark() != 0) {
+            b.set(Palette.Role.MARK, c);
+        }
+        return new Theme(base.id(), b.build(), base.frame(), base.icons());
+    }
+
+    /**
+     * True to write a label on the shown tab only, so the others stay icon-only squares of the creative inventory;
+     * a tab without an icon keeps its label. The shown tab widens to hold its label. Off by default.
+     */
+    @Incubating
+    public TabsComponent labelOnShown(boolean value) {
+        this.labelOnShown = value;
+        select(this.index);
+        return this;
+    }
+
+    private String shownLabel(int i, boolean shown) {
+        return this.labelOnShown && !shown && iconOf(i) != null ? "" : this.labels.get(i);
+    }
+
+    private IconArt iconOf(int i) {
+        return i < this.icons.length ? this.icons[i] : null;
+    }
+
+    private int iconSpan(int i, String label, int h) {
+        IconArt art = iconOf(i);
+        return art == null ? 0 : ItemArt.sideFor(art, h - 4) + (label.isEmpty() ? 0 : 3);
     }
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         FrameStyle style = theme.frame();
-        if (this.press != PressStyle.SEPARATE) {
+        if (this.press == PressStyle.LINE) {
+            layout(0);
+            line(d, theme, mx, my);
+            return;
+        }
+        if (this.press != PressStyle.SEPARATE && !SkinStyle.skinsTabs(style)) {
             layout(0);
             joined(d, theme, style, mx, my);
             return;
         }
         int gap = style.tabGap();
         layout(gap);
-        if (style.gameWidgets()) {
-            Palette p = theme.palette();
-            int n = this.tabs.size();
-            for (int k = 0; k < n; k++) {
-                // Overlapping tabs: the shown one is drawn last, over its neighbours' edges.
-                int i = gap >= 0 || this.index < 0 || this.index >= n ? k
-                        : k == n - 1 ? this.index : k >= this.index ? k + 1 : k;
-                ButtonComponent tab = this.tabs.get(i);
-                boolean shown = i == this.index;
-                boolean lit = tab.active && (tab.focused || tab.isOver(mx, my));
-                style.tab(d, p, tab.x, tab.y, tab.w, tab.h, shown, lit);
-                int top = tab.y + style.tabInset(tab.h, shown) + (shown ? 2 : 1);
-                int bottom = tab.y + tab.h - (shown ? 2 : 3);
-                int fit = Math.min(d.width(tab.label), tab.w - 6);
-                d.textIn(tab.label, new Box("", tab.x + (tab.w - fit) / 2, top, tab.w - 6, bottom - top),
-                        style.tabText(p, shown, tab.active));
-                if (i + 1 < n && gap > 0) {
-                    int left = tab.x + tab.w;
-                    style.tabRule(d, p, left, tab.y, this.tabs.get(i + 1).x - left, tab.h);
-                }
-            }
+        if (style.gameWidgets() || SkinStyle.skinsTabs(style)) {
+            partTabs(d, theme, style, mx, my, gap);
             return;
         }
         for (int i = 0; i < this.tabs.size(); i++) {
@@ -195,6 +283,34 @@ public class TabsComponent extends BaseComponent {
         }
     }
 
+    /** Each tab drawn by the frame's tab part, the shown one last when they overlap. */
+    private void partTabs(Draw d, Theme theme, FrameStyle style, int mx, int my, int gap) {
+        Palette p = theme.palette();
+        int n = this.tabs.size();
+        for (int k = 0; k < n; k++) {
+            // Overlapping tabs: the shown one is drawn last, over its neighbours' edges.
+            int i = gap >= 0 || this.index < 0 || this.index >= n ? k
+                    : k == n - 1 ? this.index : k >= this.index ? k + 1 : k;
+            ButtonComponent tab = this.tabs.get(i);
+            boolean shown = i == this.index;
+            boolean lit = tab.active && (tab.focused || tab.isOver(mx, my));
+            style.tab(d, p, tab.x, tab.y, tab.w, tab.h, shown, lit);
+            int top = tab.y + style.tabInset(tab.h, shown) + (shown ? 2 : 1);
+            int bottom = tab.y + tab.h - (shown ? 2 : 3);
+            String label = shownLabel(i, shown);
+            int icon = iconSpan(i, label, bottom - top);
+            int fit = Math.min(d.width(label), tab.w - 6 - icon);
+            int left = tab.x + (tab.w - fit - icon) / 2;
+            int ink = shown && tab.active ? Shapes.textOn(p, style.selectedFace(p, 0F)) : style.tabText(p, shown, tab.active);
+            ItemArt.inRow(d, p, iconOf(i), left, top, bottom - top, bottom - top, ink, tab.active);
+            d.textIn(label, new Box("", left + icon, top, tab.w - 6 - icon, bottom - top), ink);
+            if (i + 1 < n && gap > 0) {
+                int edge = tab.x + tab.w;
+                style.tabRule(d, p, edge, tab.y, this.tabs.get(i + 1).x - edge, tab.h);
+            }
+        }
+    }
+
     /** The tabs as one joined row in {@link #press}, labels on the faces, and the optional bar under the shown one. */
     private void joined(Draw d, Theme theme, FrameStyle style, int mx, int my) {
         Palette p = theme.palette();
@@ -207,7 +323,9 @@ public class TabsComponent extends BaseComponent {
             xs[i] = tab.x;
             shown[i] = tab.active && i == this.index;
             float hover = tab.active && (tab.focused || tab.isOver(mx, my)) ? 1F : 0F;
-            faces[i] = !tab.active ? p.disabled() : shown[i] ? style.selectedFace(p, hover)
+            int tint = i < this.tints.length ? this.tints[i] : 0;
+            faces[i] = !tab.active ? p.disabled() : shown[i] && tint != 0 ? tint
+                    : shown[i] ? style.selectedFace(p, hover)
                     : Shapes.mix(p.raised(), p.raisedHover(), hover);
         }
         xs[n] = this.x + this.w;
@@ -217,10 +335,16 @@ public class TabsComponent extends BaseComponent {
         for (int i = 0; i < n; i++) {
             ButtonComponent tab = this.tabs.get(i);
             int ink = !tab.active ? p.disabledText() : shown[i] ? Shapes.textOn(p, faces[i]) : p.raisedText();
-            int room = tab.w - 6;
-            int fit = Math.min(room, d.width(tab.label));
-            int lx = tab.x + (tab.w - fit) / 2;
-            d.textShrink(tab.label, lx, this.y + shift[i], room, faceH, 0.75F, ink);
+            String label = shownLabel(i, shown[i]);
+            int icon = iconSpan(i, label, faceH);
+            int extra = badgeWidth(i);
+            int room = tab.w - 6 - extra - icon;
+            int fit = Math.min(room, d.width(label));
+            int lx = tab.x + (tab.w - fit - extra - icon) / 2;
+            ItemArt.inRow(d, p, iconOf(i), lx, this.y + shift[i], faceH, faceH - 4, ink, tab.active);
+            lx += icon;
+            d.textShrink(label, lx, this.y + shift[i], room, faceH, 0.75F, ink);
+            drawBadge(d, theme, i, lx + fit + BADGE_GAP, this.y + shift[i] + (faceH - BadgeComponent.HEIGHT) / 2);
             if (bar && shown[i]) {
                 // Bedrock's own tab rule runs under the middle of the label, not its whole width.
                 int by = this.y + shift[i] + (faceH + 9) / 2 + 1;
@@ -232,6 +356,75 @@ public class TabsComponent extends BaseComponent {
         }
         if (this.separator) {
             d.fill(this.x, this.y + this.h + 2, this.x + this.w, this.y + this.h + 3, p.surfaceEdge());
+        }
+    }
+
+    private static final int BADGE_GAP = 3;
+    private static final int LINE_BAR = 2;
+
+    /**
+     * A count badge after tab {@code index}'s label ("Online 45"); null or empty removes it. Drawn in the
+     * joined and {@link PressStyle#LINE} styles.
+     */
+    @Incubating
+    public TabsComponent badge(int index, String text) {
+        if (index < 0 || index >= this.tabs.size()) {
+            return this;
+        }
+        if (this.badges.length < this.tabs.size()) {
+            this.badges = java.util.Arrays.copyOf(this.badges, this.tabs.size());
+        }
+        this.badges[index] = text == null || text.isEmpty() ? null : text;
+        return this;
+    }
+
+    @Incubating
+    public TabsComponent badge(int index, int count) {
+        return badge(index, count > 0 ? BadgeComponent.capped(count, 99) : null);
+    }
+
+    private String badgeText(int i) {
+        return i < this.badges.length ? this.badges[i] : null;
+    }
+
+    private int badgeWidth(int i) {
+        String text = badgeText(i);
+        return text == null ? 0 : BADGE_GAP + TextMeasure.width(text) + 3;
+    }
+
+    private void drawBadge(Draw d, Theme theme, int i, int x, int y) {
+        String text = badgeText(i);
+        if (text == null) {
+            return;
+        }
+        Palette p = theme.palette();
+        int w = TextMeasure.width(text) + 3;
+        theme.frame().plate(d, p, x, y, w, BadgeComponent.HEIGHT, p.section(), p.surfaceEdge());
+        d.text(text, x + 2, y + 2, p.textSoft());
+    }
+
+    /** {@link PressStyle#LINE}: flat labels, a rule under the row and a bar in the mark colour under the shown tab. */
+    private void line(Draw d, Theme theme, int mx, int my) {
+        Palette p = theme.palette();
+        d.fill(this.x, this.y + this.h - 1, this.x + this.w, this.y + this.h, p.surfaceEdge());
+        for (int i = 0; i < this.tabs.size(); i++) {
+            ButtonComponent tab = this.tabs.get(i);
+            boolean shown = tab.active && i == this.index;
+            boolean lit = tab.active && (tab.focused || tab.isOver(mx, my));
+            int ink = !tab.active ? p.disabledText() : shown || lit ? p.text() : p.textSoft();
+            int extra = badgeWidth(i);
+            int room = tab.w - 6 - extra;
+            int fit = Math.min(room, d.width(tab.label));
+            int lx = tab.x + (tab.w - fit - extra) / 2;
+            int faceH = this.h - LINE_BAR;
+            d.textShrink(tab.label, lx, this.y, room, faceH, 0.75F, ink);
+            drawBadge(d, theme, i, lx + fit + BADGE_GAP, this.y + (faceH - BadgeComponent.HEIGHT) / 2);
+            if (shown) {
+                int bar = i < this.tints.length && this.tints[i] != 0 ? this.tints[i] : p.markInk();
+                d.fill(tab.x + 2, this.y + this.h - LINE_BAR, tab.x + tab.w - 2, this.y + this.h, bar);
+            } else if (lit) {
+                d.fill(tab.x + 2, this.y + this.h - 1, tab.x + tab.w - 2, this.y + this.h, p.textFaint());
+            }
         }
     }
 

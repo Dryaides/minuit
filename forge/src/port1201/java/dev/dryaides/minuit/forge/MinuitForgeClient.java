@@ -6,6 +6,16 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.client.ConfigScreenHandler;
 import dev.dryaides.minuit.client.GameTooltips;
 import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.client.MinuitTooltip;
+import dev.dryaides.minuit.client.TipPipe;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
@@ -20,7 +30,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -39,16 +51,35 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
  */
 final class MinuitForgeClient {
 
+    /** The loader's gather event for item lines, and the stack kept for its tooltip events. */
+    private static final TipPipe.Loader TIPS = new TipPipe.Loader() {
+        @Override
+        public List<ClientTooltipComponent> gather(ItemStack stack, List<Component> lines,
+                                                   Optional<TooltipComponent> image, int mx, int screenW, int screenH,
+                                                   Font font) {
+            return ForgeHooksClient.gatherTooltipComponents(stack, lines, image, mx, screenW, screenH, font);
+        }
+
+        @Override
+        public void item(GuiGraphics g, Font font, List<Component> lines, Optional<TooltipComponent> image,
+                         ItemStack stack, int mx, int my) {
+            g.renderTooltip(font, lines, image, stack, mx, my);
+        }
+    };
+
     private MinuitForgeClient() {
     }
 
     static void init(IEventBus modBus) {
         Bridges.install();
+        TipPipe.install(TIPS);
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new ForgeKeys());
         Platform.development(!FMLEnvironment.production);
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () ->
                 new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID)));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MinuitClient::themeChoices));
+        modBus.addListener((RegisterClientTooltipComponentFactoriesEvent event) ->
+                event.register(MinuitTooltip.class, MinuitTooltip::client));
         modBus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(new ThemeReload()));
         modBus.addListener((RegisterGuiOverlaysEvent event) -> event.registerBelow(VanillaGuiOverlay.CHAT_PANEL.id(),
                 "bubbles", (gui, graphics, partial, width, height) -> BubbleLayer.render(graphics, partial)));

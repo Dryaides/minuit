@@ -27,8 +27,14 @@ public class ToggleGroupComponent extends BaseComponent {
     public boolean required;
     /** How the pushed segment shows; {@link PressStyle#OVERLAP} by default. */
     private PressStyle press = PressStyle.OVERLAP;
+    private final List<IconArt> icons = new ArrayList<>();
+    private final List<Icon> themeIcons = new ArrayList<>();
+    /** The face an item wears while on, 0 for the theme's selection face. */
+    private final List<Integer> tints = new ArrayList<>();
     /** Per item, how far its label moves down this frame, set by the row drawn under the labels. */
     private int[] shift = new int[0];
+    private int placedX;
+    private int placedY;
 
     /** @param onChange the indexes that are on, after each change made by the player */
     public ToggleGroupComponent(Box box, List<String> labels, Mode mode, Set<Integer> on, Consumer<Set<Integer>> onChange) {
@@ -38,8 +44,63 @@ public class ToggleGroupComponent extends BaseComponent {
         Box[] cells = box.columns(labels.size(), 0);
         for (int i = 0; i < labels.size(); i++) {
             this.items.add(new Item(cells[i], labels.get(i), i));
+            this.icons.add(null);
+            this.themeIcons.add(null);
+            this.tints.add(0);
         }
+        this.placedX = this.x;
+        this.placedY = this.y;
         set(on);
+    }
+
+    /** A scroll or a layout moves only this group's x and y; the items follow here before any use of theirs. */
+    private void place() {
+        int dx = this.x - this.placedX;
+        int dy = this.y - this.placedY;
+        if (dx == 0 && dy == 0) {
+            return;
+        }
+        for (Item item : this.items) {
+            item.x += dx;
+            item.y += dy;
+        }
+        this.placedX = this.x;
+        this.placedY = this.y;
+    }
+
+    /** Draws {@code icon} on item {@code index}, left of its label, or alone when the label is empty. */
+    @Incubating
+    public ToggleGroupComponent icon(int index, IconArt icon) {
+        this.icons.set(index, icon);
+        return this;
+    }
+
+    /** As {@link #icon(int, IconArt)}, looked up in the theme at draw time so the theme's own art wins. */
+    @Incubating
+    public ToggleGroupComponent icon(int index, Icon icon) {
+        this.themeIcons.set(index, icon);
+        return this;
+    }
+
+    /**
+     * The face item {@code index} wears while it is on, instead of the theme's selection face (an era's colour);
+     * 0 goes back to the theme's. {@link #selectedTint()} reads it back so the owning panel can take it as its accent.
+     */
+    @Incubating
+    public ToggleGroupComponent tint(int index, int color) {
+        this.tints.set(index, color);
+        return this;
+    }
+
+    /** The {@link #tint} of the item that is on, or 0 when none is on or it has no tint; in {@link Mode#MULTIPLE} the lowest one on. */
+    @Incubating
+    public int selectedTint() {
+        for (Item item : this.items) {
+            if (item.on) {
+                return this.tints.get(item.index);
+            }
+        }
+        return 0;
     }
 
     public ToggleGroupComponent required(boolean value) {
@@ -114,6 +175,7 @@ public class ToggleGroupComponent extends BaseComponent {
 
     @Override
     public List<String> tooltipAt(double mx, double my) {
+        place();
         for (Item item : this.items) {
             if (item.tooltip != null && item.isOver(mx, my)) {
                 return item.tooltip;
@@ -124,6 +186,7 @@ public class ToggleGroupComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        place();
         if (this.press != PressStyle.SEPARATE) {
             joined(d, theme);
             for (Item item : this.items) {
@@ -156,7 +219,9 @@ public class ToggleGroupComponent extends BaseComponent {
             boolean usable = item.active && this.active;
             xs[i] = item.x;
             on[i] = usable && item.on;
-            faces[i] = !usable ? p.disabled() : on[i] ? Shapes.mix(p.primary(), p.primaryHover(), item.hoverAnim)
+            int tint = this.tints.get(i);
+            faces[i] = !usable ? p.disabled() : on[i] && tint != 0 ? Shapes.mix(tint, 0xFFFFFFFF, 0.10F * item.hoverAnim)
+                    : on[i] ? Shapes.mix(p.primary(), p.primaryHover(), item.hoverAnim)
                     : Shapes.mix(p.raised(), p.raisedHover(), item.hoverAnim);
         }
         xs[n] = this.x + this.w;
@@ -168,6 +233,7 @@ public class ToggleGroupComponent extends BaseComponent {
         if (!this.active || button != 0) {
             return false;
         }
+        place();
         for (Item item : this.items) {
             if (item.active && item.isOver(mx, my)) {
                 item.click();
@@ -180,6 +246,7 @@ public class ToggleGroupComponent extends BaseComponent {
 
     @Override
     public List<BaseComponent> stops() {
+        place();
         return this.active ? this.items.stream().filter(item -> item.active).map(item -> (BaseComponent) item).toList()
                 : List.of();
     }
@@ -234,12 +301,11 @@ public class ToggleGroupComponent extends BaseComponent {
             ToggleGroupComponent group = ToggleGroupComponent.this;
             if (group.press != PressStyle.SEPARATE) {
                 boolean on = usable && this.on;
-                int ink = !usable ? p.disabledText() : on ? p.primaryText() : p.raisedText();
-                int room = this.w - 6;
-                int fit = Math.min(room, d.width(this.label));
+                int tint = group.tints.get(this.index);
+                int ink = !usable ? p.disabledText() : on && tint != 0 ? Shapes.textOn(p, tint)
+                        : on ? p.primaryText() : p.raisedText();
                 int sink = this.index < group.shift.length ? group.shift[this.index] : 0;
-                d.textShrink(this.label, this.x + (this.w - fit) / 2, this.y + sink, room,
-                        PressStyle.faceHeight(style, this.h), 0.75F, ink);
+                face(d, theme, ink, sink, PressStyle.faceHeight(style, this.h), usable);
                 return;
             }
             if (style.gameWidgets()) {
@@ -247,9 +313,7 @@ public class ToggleGroupComponent extends BaseComponent {
                 style.tab(d, p, this.x, this.y, this.w, this.h, shown, usable && (hovered || this.focused));
                 int top = this.y + style.tabInset(this.h, shown) + (shown ? 2 : 1);
                 int bottom = this.y + this.h - (shown ? 2 : 3);
-                int fit = Math.min(d.width(this.label), this.w - 6);
-                d.textShrink(this.label, this.x + (this.w - fit) / 2, top, this.w - 6, bottom - top, 0.75F,
-                        style.tabText(p, shown, usable));
+                face(d, theme, style.tabText(p, shown, usable), top - this.y, bottom - top, usable);
                 return;
             }
             int face;
@@ -260,7 +324,9 @@ public class ToggleGroupComponent extends BaseComponent {
                         ? p.raised() : p.disabled();
                 text = p.disabledText();
             } else if (this.on) {
-                face = theme.frame().selectedFace(p, this.hoverAnim);
+                int tint = group.tints.get(this.index);
+                face = tint != 0 ? Shapes.mix(tint, 0xFFFFFFFF, 0.10F * this.hoverAnim)
+                        : theme.frame().selectedFace(p, this.hoverAnim);
                 text = Shapes.textOn(p, face);
             } else {
                 face = Shapes.mix(p.raised(), p.raisedHover(), this.hoverAnim);
@@ -268,11 +334,27 @@ public class ToggleGroupComponent extends BaseComponent {
             }
             segment(d, theme, this.x, this.y, this.w, this.h, first(), last(), false, face,
                     usable && this.on ? theme.frame().selectedRelief() : Shapes.Relief.RAISED);
-            int room = this.w - 6;
-            int fit = Math.min(room, d.width(this.label));
             int sink = usable && this.on ? style.selectedTravel() : 0;
-            d.textShrink(this.label, this.x + (this.w - fit) / 2, this.y + sink, room,
-                    this.h - style.buttonLip(this.h), 0.75F, text);
+            face(d, theme, text, sink, this.h - style.buttonLip(this.h), usable);
+        }
+
+        /** The icon (if any) and label centred as one run in a face {@code height} tall whose top is {@code sink} below the item's. */
+        private void face(Draw d, Theme theme, int ink, int sink, int height, boolean usable) {
+            ToggleGroupComponent group = ToggleGroupComponent.this;
+            IconArt icon = group.themeIcons.get(this.index) != null ? theme.icon(group.themeIcons.get(this.index))
+                    : group.icons.get(this.index);
+            boolean hasText = !this.label.isEmpty();
+            int iconW = icon == null ? 0 : icon.width();
+            int gap = icon != null && hasText ? 3 : 0;
+            int room = this.w - 6 - iconW - gap;
+            int fit = hasText ? Math.min(Math.max(0, room), d.width(this.label)) : 0;
+            int left = this.x + (this.w - iconW - gap - fit) / 2;
+            if (icon != null) {
+                icon.draw(d, left, this.y + sink + Math.max(0, (height - icon.height()) / 2), ink, usable ? 1F : 0.55F);
+            }
+            if (hasText) {
+                d.textShrink(this.label, left + iconW + gap, this.y + sink, Math.max(1, room), height, 0.75F, ink);
+            }
         }
 
         @Override

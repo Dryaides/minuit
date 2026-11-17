@@ -11,6 +11,7 @@ public interface LayoutStore {
 
     /**
      * A window's offset from its default position, its scale, and whether it is folded to its title bar.
+     * A scale of 0 means the player never scaled it, so the window's defaultScale applies.
      */
     record Layout(int dx, int dy, float scale, boolean collapsed) {
         public static final Layout DEFAULT = new Layout(0, 0, 1F);

@@ -50,6 +50,20 @@ public abstract class BaseComponent {
     public boolean visible = true;
     public boolean active = true;
     public List<String> tooltip;
+    TipLines tipCard;
+    private List<String> tipLines;
+    private Tip tipOfLines;
+    private boolean cutTip = true;
+    private Tip reasonTip;
+    private List<String> reasonLines;
+    private Tip invalidTip;
+    private List<String> invalidLines;
+    private boolean invalidMarked;
+    private Skin skin;
+    private Decor[] decors;
+    private Theme skinnedFrom;
+    private Skin skinnedWith;
+    private Theme skinnedTheme;
     /** This widget's motion style over the screen's, or null to follow the screen. */
     public MotionStyle motionStyle;
     /** Holds the keyboard; set by {@link PanelComponent} on a click. */
@@ -103,6 +117,15 @@ public abstract class BaseComponent {
 
     public BaseComponent tooltip(String... lines) {
         this.tooltip = lines.length == 0 ? null : List.of(lines);
+        this.tipCard = null;
+        return this;
+    }
+
+    /** A card or item tip in place of plain lines; the last of the two {@code tooltip} calls wins. */
+    @Incubating
+    public BaseComponent tooltip(Tip tip) {
+        this.tipCard = tip == null || tip.isEmpty() ? null : TipLines.of(tip);
+        this.tooltip = null;
         return this;
     }
 
@@ -123,7 +146,102 @@ public abstract class BaseComponent {
      * under the mouse, overrides this.
      */
     public List<String> tooltipAt(double mx, double my) {
+        List<String> state = stateLines();
+        if (state != null) {
+            return isOver(mx, my) ? state : null;
+        }
+        if (this.tipCard != null) {
+            return isOver(mx, my) ? this.tipCard : null;
+        }
         return this.tooltip != null && isOver(mx, my) ? this.tooltip : null;
+    }
+
+    /**
+     * The tip to show while the mouse is at ({@code mx}, {@code my}), or null. The default reads
+     * {@link #tooltipAt}: the {@link #tooltip(Tip)} card or an item's tooltip as they are, other lines as a
+     * {@link Tip#lines}. An empty tip hides the tips beneath, as an empty list does. A widget that shows cards
+     * overrides this.
+     */
+    @Incubating
+    public Tip tipAt(double mx, double my) {
+        Tip state = stateTip();
+        if (state != null) {
+            return isOver(mx, my) ? state : null;
+        }
+        List<String> lines = tooltipAt(mx, my);
+        if (lines == null) {
+            return null;
+        }
+        if (lines instanceof TipLines carried) {
+            return carried.tip();
+        }
+        if (lines.isEmpty()) {
+            return Tip.lines(List.of());
+        }
+        if (!lines.equals(this.tipLines)) {
+            this.tipLines = new java.util.ArrayList<>(lines);
+            this.tipOfLines = Tip.lines(this.tipLines);
+        }
+        return this.tipOfLines;
+    }
+
+    /**
+     * False: a text this component or its children cut with "..." no longer shows its full text as a tip on hover,
+     * for a marquee or a teaser cut on purpose. On by default.
+     */
+    @Incubating
+    public BaseComponent cutTip(boolean on) {
+        this.cutTip = on;
+        return this;
+    }
+
+    /**
+     * Greys this widget out, as {@code active = false} does, and shows {@code reason} as its tip while it stays
+     * disabled, in place of its usual tip; no reason keeps the usual tip. {@code disabled(false)} gives the widget
+     * back and drops the reason. The same words as the {@code disabled(index, on, tip)} of the widgets with parts.
+     */
+    @Incubating
+    public BaseComponent disabled(boolean on, String... reason) {
+        this.active = !on;
+        this.reasonLines = on && reason.length > 0 ? List.of(reason) : null;
+        this.reasonTip = this.reasonLines == null ? null : Tip.lines(this.reasonLines);
+        return this;
+    }
+
+    /** The disabled reason while it shows, else null; the panel lays a cut text's full tip under it, not over it. */
+    final Tip reasonTip() {
+        return this.active ? null : this.reasonTip;
+    }
+
+    /** Text entries: the invalid look and {@code message} as the tip, until a call with no message. */
+    final void markInvalid(String... message) {
+        this.invalidLines = message.length == 0 ? null : List.of(message);
+        this.invalidTip = this.invalidLines == null ? null : Tip.lines(this.invalidLines);
+        this.invalidMarked = this.invalidLines != null;
+    }
+
+    /** The invalid look without a tip, for an older {@code invalid(boolean)}. */
+    final void markInvalid(boolean on) {
+        markInvalid();
+        this.invalidMarked = on;
+    }
+
+    /** The red ring of {@link #markInvalid}; a widget made of several boxes rings each one. */
+    void drawInvalid(Draw d, Theme t) {
+        FormLook.invalidRing(d, t, this.x, this.y, this.w, this.h);
+    }
+
+    final boolean markedInvalid() {
+        return this.invalidMarked;
+    }
+
+    private Tip stateTip() {
+        Tip reason = reasonTip();
+        return reason != null ? reason : this.invalidTip;
+    }
+
+    private List<String> stateLines() {
+        return !this.active && this.reasonTip != null ? this.reasonLines : this.invalidLines;
     }
 
     /** Draws the widget; {@code delta} is the frame time in ticks, for animations. */
@@ -143,12 +261,91 @@ public abstract class BaseComponent {
         if (this.hoverAnim != (hovered ? 1F : 0F)) {
             Redraw.ask();
         }
-        Theme outer = d.useTheme(theme);
-        render(d, theme, mx - Math.round(gx), my - Math.round(gy), hovered);
+        Skin cascaded = d.cascadeSkin;
+        Skin worn = this.skin != null ? this.skin : cascaded;
+        Theme given = SkinStyle.unskinned(theme);
+        Theme shown = worn == null ? given : skinned(given, worn);
+        float hoverWas = d.partHover;
+        boolean activeWas = d.partActive;
+        boolean cutsOffWas = d.cutsOff;
+        BaseComponent cutterWas = d.cutComponent;
+        d.cutsOff = cutsOffWas || !this.cutTip;
+        d.cutComponent = this;
+        d.partHover = this.hoverAnim;
+        d.partActive = this.active;
+        d.cascadeSkin = this.skin != null ? this.skin.inherited() : cascaded;
+        Theme outer = d.useTheme(shown);
+        if (this.decors != null) {
+            decorate(d, false);
+        }
+        render(d, shown, mx - Math.round(gx), my - Math.round(gy), hovered);
+        if (this.invalidMarked) {
+            drawInvalid(d, shown);
+        }
+        if (this.decors != null) {
+            decorate(d, true);
+        }
         d.useTheme(outer);
+        d.cascadeSkin = cascaded;
+        d.partHover = hoverWas;
+        d.partActive = activeWas;
+        d.cutsOff = cutsOffWas;
+        d.cutComponent = cutterWas;
         if (moved) {
             d.pop();
         }
+    }
+
+    private Theme skinned(Theme theme, Skin worn) {
+        if (theme != this.skinnedFrom || worn != this.skinnedWith) {
+            this.skinnedFrom = theme;
+            this.skinnedWith = worn;
+            this.skinnedTheme = new Theme(theme.id(), theme.palette(), new SkinStyle(theme.frame(), worn, theme), theme.icons());
+        }
+        return this.skinnedTheme;
+    }
+
+    private void decorate(Draw d, boolean over) {
+        for (Decor decor : this.decors) {
+            if (decor.isOver() == over) {
+                decor.draw(d, this.x, this.y, this.w, this.h);
+            }
+        }
+    }
+
+    /**
+     * Incubating. Pictures in place of the frame parts this widget draws: its button plate, its panel, its slots.
+     * A panel hands the skin's named parts to its children, unless a child sets its own. Null removes it.
+     */
+    @Incubating
+    public BaseComponent skin(Skin skin) {
+        this.skin = skin;
+        return this;
+    }
+
+    /** Incubating. {@code skin(Skin.of(picture))}: one picture for the part this widget draws. */
+    @Incubating
+    public BaseComponent skin(Picture picture) {
+        return skin(picture == null ? null : Skin.of(picture));
+    }
+
+    /** Incubating. A picture drawn under the widget, filling its box: {@code decor(Decor.under(picture))}. */
+    @Incubating
+    public BaseComponent background(Picture picture) {
+        return decor(Decor.under(picture));
+    }
+
+    /** Incubating. A picture drawn over the widget, filling its box: {@code decor(Decor.over(picture))}. */
+    @Incubating
+    public BaseComponent overlay(Picture picture) {
+        return decor(Decor.over(picture));
+    }
+
+    /** Incubating. Replaces the widget's decorations; none clears them. */
+    @Incubating
+    public BaseComponent decor(Decor... decors) {
+        this.decors = decors == null || decors.length == 0 ? null : decors.clone();
+        return this;
     }
 
     /** The hover glow after the time since the last frame; a jump under {@link #reducedMotion()}. */

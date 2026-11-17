@@ -1,10 +1,13 @@
 package dev.dryaides.minuit.client;
 
+import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
 import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.internal.PartTable;
@@ -44,6 +47,21 @@ public final class GuiDraw extends Draw {
         this.font = Minecraft.getInstance().font;
     }
 
+    /**
+     * The game's draw context under this Draw, for drawing minuit has no op for yet. Version-specific: the type
+     * changes between Minecraft versions and only exists in the matching port, so code calling it is
+     * per-version code; null on a Draw that only measures text.
+     */
+    @dev.dryaides.minuit.Incubating
+    public GuiGraphicsExtractor game() {
+        return this.g;
+    }
+
+    /** Measures text only: for tooltip parts the game sizes before it hands them a renderer. */
+    static GuiDraw measure() {
+        return new GuiDraw(null);
+    }
+
     public int guiWidth() {
         return this.g.guiWidth();
     }
@@ -80,7 +98,7 @@ public final class GuiDraw extends Draw {
     }
 
     /** The view's own stack, else one of its id with its count; null while no world is loaded. */
-    private static ItemStack stack(ItemView item) {
+    static ItemStack stack(ItemView item) {
         if (item.stack() instanceof ItemStack own) {
             return own;
         }
@@ -122,20 +140,31 @@ public final class GuiDraw extends Draw {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        this.g.setTooltipForNextFrame(this.font, stack, mx, my);
+        this.g.setTooltipForNextFrame(this.font, stack, screenX(mx), screenY(my));
         return true;
+    }
+
+    /** The game places the tip on screen; {@code area} is not used here. */
+    @Override
+    public boolean tip(Tip tip, int mx, int my, Theme theme, Box area) {
+        return TipPipe.queue(this.g, this.font, tip, screenX(mx), screenY(my), theme);
     }
 
     /** Through the atlas, so a sprite of any pixel size fills the box and an animated one moves. */
     @Override
     public void sprite(String atlas, String sprite, int x, int y, int w, int h, float alpha) {
+        spriteTinted(atlas, sprite, x, y, w, h, white(alpha));
+    }
+
+    @Override
+    public void spriteTinted(String atlas, String sprite, int x, int y, int w, int h, int argb) {
         Identifier id = GameIds.id(sprite);
         Identifier atlasId = GameIds.id(atlas);
         if (id == null || atlasId == null) {
             return;
         }
         if (SpriteIcon.GUI.equals(atlas)) {
-            this.g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, alpha);
+            this.g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, faded(argb));
             return;
         }
         TextureAtlas sheet;
@@ -147,7 +176,7 @@ public final class GuiDraw extends Draw {
             }
             return;
         }
-        this.g.blitSprite(RenderPipelines.GUI_TEXTURED, sheet.getSprite(id), x, y, w, h, white(alpha));
+        this.g.blitSprite(RenderPipelines.GUI_TEXTURED, sheet.getSprite(id), x, y, w, h, faded(argb));
     }
 
     /** Keyed by the atlas definition id (minecraft:items); AtlasManager.get wants the sheet texture id instead. */
@@ -165,7 +194,7 @@ public final class GuiDraw extends Draw {
         if (id == null) {
             return false;
         }
-        this.g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, alpha);
+        this.g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, faded(alpha));
         return true;
     }
 
@@ -223,10 +252,15 @@ public final class GuiDraw extends Draw {
     }
 
     @Override
+    public boolean hasTexture(String texture) {
+        return ThemeReload.hasTexture(texture);
+    }
+
+    @Override
     public void blit(String texture, int x, int y, int u, int v, int w, int h, int texW, int texH, float alpha) {
         Identifier id = GameIds.id(texture);
         if (id != null) {
-            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, texW, texH, white(alpha));
+            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, texW, texH, white(faded(alpha)));
         }
     }
 
@@ -234,17 +268,28 @@ public final class GuiDraw extends Draw {
     public void image(String texture, int x, int y, int w, int h, int texW, int texH, float alpha) {
         Identifier id = GameIds.id(texture);
         if (id != null) {
-            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0F, 0F, w, h, texW, texH, texW, texH, white(alpha));
+            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0F, 0F, w, h, texW, texH, texW, texH, white(faded(alpha)));
         }
     }
 
     @Override
     public void blitRegion(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
                            int texW, int texH, float alpha) {
+        blitTinted(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, white(alpha));
+    }
+
+    @Override
+    public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, int argb) {
         Identifier id = GameIds.id(texture);
         if (id != null) {
-            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, regionW, regionH, texW, texH, white(alpha));
+            this.g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, u, v, w, h, regionW, regionH, texW, texH, faded(argb));
         }
+    }
+
+    @Override
+    public boolean tints() {
+        return true;
     }
 
     @Override
@@ -289,6 +334,6 @@ public final class GuiDraw extends Draw {
                     .withStyle(i == 0 ? ChatFormatting.WHITE : ChatFormatting.GRAY);
             wrapped.addAll(this.font.split(line, TOOLTIP_WIDTH));
         }
-        this.g.setTooltipForNextFrame(this.font, wrapped, x, y);
+        this.g.setTooltipForNextFrame(this.font, wrapped, screenX(x), screenY(y));
     }
 }

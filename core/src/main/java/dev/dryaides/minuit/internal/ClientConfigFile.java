@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import dev.dryaides.minuit.HudMode;
 import dev.dryaides.minuit.MotionStyle;
 import dev.dryaides.minuit.ScreenBackground;
 import dev.dryaides.minuit.ThemeChoice;
@@ -30,14 +31,17 @@ import java.util.Set;
  *  "ownLook": ["sesame"],
  *  "reducedMotion": false, "motion": "bouncy",
  *  "containerTab": {"shown": true, "offsetX": 0, "offsetY": 0},
- *  "themedItemTips": false}</pre>
+ *  "itemTips": "game", "wholeGame": false, "hudMode": "minimal"}</pre>
  *
  * <p>{@code reducedMotion} sets {@link dev.dryaides.minuit.BaseComponent#reducedMotion} for every
  * animated widget. {@code motion} (none, subtle, bouncy) is the player's {@link MotionStyle} over every
  * mod's; absent, each mod's own. {@code containerTab} places the theme tab on the game's container
  * screens ({@link ContainerTab}): hidden, or moved by an offset when another mod's buttons sit there.
- * {@code themedItemTips} draws every tooltip of the game in minuit's theme ({@link dev.dryaides.minuit.ItemTipLook});
- * absent, off.
+ * {@code itemTips} (game, vanilla, themed) is who draws tooltips ({@link ItemTips}); absent, the older
+ * {@code themedItemTips} flag reads true as themed and false as game. {@code wholeGame} restyles
+ * the game's own screens from textures drawn in the player's theme
+ * ({@link WholeGame}); absent, off. {@code hudMode} (minimal, immersive) is the player's {@link HudMode};
+ * absent, full.
  *
  * <p>The shape before per-mod choices, {@code {"theme": {...}}}, reads as the global choice; its
  * family {@code own} meant no choice. A family merged into another ({@code wiki}) reads as that family.
@@ -69,11 +73,45 @@ public final class ClientConfigFile {
 
     /**
      * What the file holds: the theme choices, the reduced-motion flag, the motion style (null for none), the container
-     * tab, the themed game tooltips and the screen background ({@link ScreenBackground} id, null for the game's own).
+     * tab, the themed game tooltips, the screen background ({@link ScreenBackground} id, null for the game's own) and
+     * the whole-game theme.
      */
     public record Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
-                           boolean themedItemTips, String background) {
-        public static final Settings NONE = new Settings(ThemeChoices.NONE, false, null, TabPlace.DEFAULT, false, null);
+                           ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                           HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim) {
+        public static final int FACE_OPACITY_DEFAULT = 80;
+        public static final int FACE_OPACITY_MIN = 0;
+        public static final int FACE_OPACITY_MAX = 100;
+        public static final int FULL_SCREEN_DIM_DEFAULT = 75;
+        public static final int FULL_SCREEN_DIM_MIN = 0;
+        public static final int FULL_SCREEN_DIM_MAX = 100;
+
+        public static final Settings NONE = new Settings(ThemeChoices.NONE, false, null, TabPlace.DEFAULT,
+                ItemTips.GAME, null, false, 0, HudMode.FULL, FACE_OPACITY_DEFAULT, true, FULL_SCREEN_DIM_DEFAULT);
+
+        public Settings {
+            itemTips = itemTips == null ? ItemTips.GAME : itemTips;
+            faceOpacity = Math.max(FACE_OPACITY_MIN, Math.min(FACE_OPACITY_MAX, faceOpacity));
+            fullScreenDim = Math.max(FULL_SCREEN_DIM_MIN, Math.min(FULL_SCREEN_DIM_MAX, fullScreenDim));
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, FULL_SCREEN_DIM_DEFAULT);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        boolean themedItemTips, String background, boolean wholeGame) {
+            this(choices, reducedMotion, motion, containerTab, themedItemTips ? ItemTips.THEMED : ItemTips.GAME,
+                    background, wholeGame, 0, HudMode.FULL, FACE_OPACITY_DEFAULT, true, FULL_SCREEN_DIM_DEFAULT);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        boolean themedItemTips, String background) {
+            this(choices, reducedMotion, motion, containerTab, themedItemTips, background, false);
+        }
 
         public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
                         boolean themedItemTips) {
@@ -89,24 +127,64 @@ public final class ClientConfigFile {
         }
 
         public Settings withChoices(ThemeChoices picked) {
-            return new Settings(picked, this.reducedMotion, this.motion, this.containerTab, this.themedItemTips, this.background);
+            return new Settings(picked, this.reducedMotion, this.motion, this.containerTab, this.itemTips, this.background,
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
         }
 
         public Settings withReducedMotion(boolean value) {
-            return new Settings(this.choices, value, this.motion, this.containerTab, this.themedItemTips, this.background);
+            return new Settings(this.choices, value, this.motion, this.containerTab, this.itemTips, this.background,
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
         }
 
         public Settings withMotion(MotionStyle value) {
-            return new Settings(this.choices, this.reducedMotion, value, this.containerTab, this.themedItemTips, this.background);
+            return new Settings(this.choices, this.reducedMotion, value, this.containerTab, this.itemTips, this.background,
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
         }
 
-        public Settings withThemedItemTips(boolean value) {
-            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, value, this.background);
+        /** True when the game's tooltips and minuit's tips wear the theme. */
+        public boolean themedItemTips() {
+            return this.itemTips == ItemTips.THEMED;
+        }
+
+        public Settings withItemTips(ItemTips value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, value, this.background,
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+        }
+
+        public Settings withWholeGame(boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, value, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+        }
+
+        public Settings withHudMode(HudMode mode) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, mode == null || mode == HudMode.HIDDEN ? HudMode.FULL : mode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+        }
+
+        public Settings withUiScaleSteps(int steps) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, steps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
         }
 
         public Settings withBackground(String id) {
-            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.themedItemTips,
-                    id == null || id.equals(ScreenBackground.NONE) ? null : id);
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    id == null || id.equals(ScreenBackground.NONE) ? null : id, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim);
+        }
+
+        public Settings withFaceOpacity(int percent) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, percent, this.fullScreenBlur, this.fullScreenDim);
+        }
+
+        public Settings withFullScreenBlur(boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, value, this.fullScreenDim);
+        }
+
+        public Settings withFullScreenDim(int percent) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    percent);
         }
     }
 
@@ -115,14 +193,23 @@ public final class ClientConfigFile {
         try {
             JsonObject root = JsonParser.parseString(text).getAsJsonObject();
             boolean reduced = flag(root, "reducedMotion");
-            boolean itemTips = flag(root, "themedItemTips");
+            ItemTips itemTips = ItemTips.parse(string(root, "itemTips"));
+            if (itemTips == null) {
+                itemTips = flag(root, "themedItemTips") ? ItemTips.THEMED : ItemTips.GAME;
+            }
+            boolean wholeGame = flag(root, "wholeGame");
             MotionStyle motion = MotionStyle.parse(string(root, "motion"));
             TabPlace tab = tabPlace(root.get("containerTab"));
             String background = string(root, "background");
+            int uiScale = integer(root, "uiScale");
+            HudMode hudMode = hudMode(string(root, "hudMode"));
+            int faceOpacity = root.has("faceOpacity") ? integer(root, "faceOpacity") : Settings.FACE_OPACITY_DEFAULT;
+            boolean blur = !root.has("fullScreenBlur") || flag(root, "fullScreenBlur");
+            int dim = root.has("fullScreenDim") ? integer(root, "fullScreenDim") : Settings.FULL_SCREEN_DIM_DEFAULT;
             if (!root.has("global") && !root.has("mods")) {
                 ThemeChoice old = choice(root.get("theme"));
                 return new Settings(new ThemeChoices(old == null || old.family().equals(OLD_OWN) ? null : old, Map.of()),
-                        reduced, motion, tab, itemTips, background);
+                        reduced, motion, tab, itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim);
             }
             Map<String, ThemeChoice> mods = new LinkedHashMap<>();
             if (root.get("mods") instanceof JsonObject byMod) {
@@ -137,7 +224,7 @@ public final class ClientConfigFile {
                 });
             }
             return new Settings(new ThemeChoices(choice(root.get("global")), mods, ownLook), reduced, motion, tab,
-                    itemTips, background);
+                    itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim);
         } catch (JsonParseException | IllegalStateException e) {
             return Settings.NONE;
         }
@@ -166,7 +253,23 @@ public final class ClientConfigFile {
         tab.addProperty("offsetX", settings.containerTab().offsetX());
         tab.addProperty("offsetY", settings.containerTab().offsetY());
         root.add("containerTab", tab);
-        root.addProperty("themedItemTips", settings.themedItemTips());
+        root.addProperty("itemTips", settings.itemTips().name().toLowerCase(java.util.Locale.ROOT));
+        root.addProperty("wholeGame", settings.wholeGame());
+        if (settings.uiScaleSteps() != 0) {
+            root.addProperty("uiScale", settings.uiScaleSteps());
+        }
+        if (settings.hudMode() != HudMode.FULL) {
+            root.addProperty("hudMode", settings.hudMode().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (settings.faceOpacity() != Settings.FACE_OPACITY_DEFAULT) {
+            root.addProperty("faceOpacity", settings.faceOpacity());
+        }
+        if (!settings.fullScreenBlur()) {
+            root.addProperty("fullScreenBlur", false);
+        }
+        if (settings.fullScreenDim() != Settings.FULL_SCREEN_DIM_DEFAULT) {
+            root.addProperty("fullScreenDim", settings.fullScreenDim());
+        }
         if (settings.background() != null) {
             root.addProperty("background", settings.background());
         }
@@ -231,6 +334,18 @@ public final class ClientConfigFile {
         JsonElement shown = o.get("shown");
         return new TabPlace(!(shown != null && shown.isJsonPrimitive() && shown.getAsJsonPrimitive().isBoolean())
                 || shown.getAsBoolean(), integer(o, "offsetX"), integer(o, "offsetY"));
+    }
+
+    /** The saved HUD mode; absent, unknown or hidden (F1 is never saved) reads as full. */
+    private static HudMode hudMode(String name) {
+        if (name != null) {
+            for (HudMode m : HudMode.values()) {
+                if (m != HudMode.HIDDEN && m.name().equalsIgnoreCase(name)) {
+                    return m;
+                }
+            }
+        }
+        return HudMode.FULL;
     }
 
     private static int integer(JsonObject o, String key) {

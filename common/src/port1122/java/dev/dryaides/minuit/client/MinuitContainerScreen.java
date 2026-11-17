@@ -82,6 +82,12 @@ public abstract class MinuitContainerScreen<M extends Container> extends GuiCont
         }
 
         @Override
+        public ItemView slotItem(int slot) {
+            Slot s = slot >= 0 && slot < inventorySlots.inventorySlots.size() ? inventorySlots.inventorySlots.get(slot) : null;
+            return s != null && s.getHasStack() ? MinuitItems.view(s.getStack()) : null;
+        }
+
+        @Override
         public SlotLayout.Cell hoveredCell() {
             Slot slot = getSlotUnderMouse();
             return slot == null ? null : new SlotLayout.Cell(slot.slotNumber,

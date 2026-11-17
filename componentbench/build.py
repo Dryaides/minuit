@@ -57,6 +57,20 @@ def find_gson():
     return hits[-1]
 
 
+def find_slf4j():
+    """The slf4j API jar, compile time only: core logs through it in game and falls back where it is absent, as here."""
+    env = os.environ.get("MINUIT_SLF4J")
+    if env:
+        if not Path(env).is_file():
+            sys.exit(f"MINUIT_SLF4J={env} is not a file")
+        return Path(env)
+    hits = sorted((GRADLE_HOME / "caches" / "modules-2" / "files-2.1" / "org.slf4j" / "slf4j-api").glob("*/*/slf4j-api-*.jar"))
+    hits = [h for h in hits if "sources" not in h.name]
+    if not hits:
+        sys.exit("no slf4j-api found: set MINUIT_SLF4J to an slf4j-api jar (or run any Gradle build of this repo once)")
+    return hits[-1]
+
+
 # The level core is built at.
 RELEASE = "17"
 
@@ -92,7 +106,7 @@ def javac(dest, classpath, files):
 def compile_all(out):
     """Core and protocol from source (no Minecraft on the classpath), then the bench on top."""
     main, bench = out / "main", out / "bench"
-    javac(main, [find_gson()], sources(*CORE_SRC))
+    javac(main, [find_gson(), find_slf4j()], sources(*CORE_SRC))
     javac(bench, [main, find_gson()], sources(ROOT / "bench"))
     # core's resources hold the built-in themes, read from the classpath
     return [bench, main, CORE_ASSETS.parent, find_gson()]

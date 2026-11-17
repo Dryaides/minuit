@@ -38,7 +38,7 @@ import java.util.function.Function;
  * {@code hashCode}, so a node reachable from two parents opens in both, and its row shows selected in
  * both. A node that contains itself shows the repeat as a leaf rather than recursing.
  */
-public class TreeComponent<T> extends BaseComponent implements ItemSource {
+public class TreeComponent<T> extends BaseComponent implements ItemSource, Deselectable {
     /** Draws what sits right of the arrow; the tree has drawn the row's background, guides and arrow. */
     @FunctionalInterface
     public interface RowRenderer<T> {
@@ -99,11 +99,11 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
     private int rowHeight = 12;
     private boolean rowHeightSet;
     private boolean itemTooltips = true;
-    private boolean itemTipShown;
     private int indent = 9;
     private boolean guides = true;
 
     private T selected;
+    private final Deselectable.State deselection = new Deselectable.State();
     private int cursor = -1;
     private final ScrollBar bar = new ScrollBar();
     private FrameStyle frame = FrameStyles.VANILLA;
@@ -339,6 +339,26 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
             }
         }
         return false;
+    }
+
+    /** False keeps the selection when the player clicks the tree's empty space or the panel clears ({@link Deselectable}). */
+    @Incubating
+    public TreeComponent<T> deselectOnEmpty(boolean on) {
+        this.deselection.on = on;
+        return this;
+    }
+
+    /** Runs when the player clears the selection ({@link Deselectable}); {@link #onSelect} does not run. */
+    @Incubating
+    public TreeComponent<T> onDeselect(Runnable callback) {
+        this.deselection.onDeselect = callback;
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public boolean deselect() {
+        return this.deselection.clear(selected() != null, () -> select(null));
     }
 
     public T selected() {
@@ -583,7 +603,6 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         lastTheme = theme;
         frame = theme.frame();
-        itemTipShown = false;
         Palette p = theme.palette();
         theme.frame().well(d, p, x, y, w, h, focused && active);
         if (rows.isEmpty()) {
@@ -610,7 +629,6 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
             drawFolding(d, theme, extent);
         }
         d.endScissor();
-        itemTipShown = hoverIndex >= 0 && !overRowArrow && showItemTip(d, rows.get(hoverIndex).node, mx, my);
         if (overflows() && RowLook.barFits(w, h, BAR)) {
             bar.draw(d, theme, barX(), trackY(), trackH(), active && hovered && overBar(mx, my));
             if (!active) {
@@ -740,24 +758,6 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
         return ItemArt.isItem(art) ? Math.min(art.height(), rowHeight) : art.width();
     }
 
-    /** The game's tooltip for an item row, when no tooltip of yours is set. */
-    private boolean showItemTip(Draw d, T node, int mx, int my) {
-        if (!itemTooltips || renderer != null || iconArt == null || hasOwnTip(node)) {
-            return false;
-        }
-        return ItemArt.hoverTooltip(d, iconArt.apply(node), mx, my);
-    }
-
-    private boolean hasOwnTip(T node) {
-        if (rowTooltip != null) {
-            List<String> lines = rowTooltip.apply(node);
-            if (lines != null && !lines.isEmpty()) {
-                return true;
-            }
-        }
-        return tooltip != null && !tooltip.isEmpty();
-    }
-
     /** The item of the row under the pointer, for the recipe keys of JEI, REI or EMI. */
     @Override
     public ItemView itemAt(double mx, double my) {
@@ -829,7 +829,7 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
                     return base;
                 }
                 if (itemTooltips && renderer == null && iconArt != null && iconArt.apply(node) instanceof ItemView item) {
-                    return itemTipShown ? List.of() : ItemArt.nameTip(item);
+                    return ItemArt.nameTip(item);
                 }
                 if (renderer == null && isCut(rows.get(i))) {
                     return List.of(textOf(node));
@@ -867,6 +867,7 @@ public class TreeComponent<T> extends BaseComponent implements ItemSource {
         }
         int i = indexAt(mx, my);
         if (i < 0) {
+            deselect();
             return true;
         }
         Row<T> row = rows.get(i);

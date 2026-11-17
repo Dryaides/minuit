@@ -47,6 +47,12 @@ abstract class MinuitContainerScreenBody<M extends AbstractContainerMenu> extend
         }
 
         @Override
+        public ItemView slotItem(int slot) {
+            Slot s = slot >= 0 && slot < menu.slots.size() ? menu.slots.get(slot) : null;
+            return s != null && s.hasItem() ? MinuitItems.view(s.getItem()) : null;
+        }
+
+        @Override
         public SlotLayout.Cell hoveredCell() {
             Slot slot = hoveredSlot;
             return slot == null ? null : new SlotLayout.Cell(slot.index,

@@ -3,6 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
+import dev.dryaides.minuit.InputLine;
 import dev.dryaides.minuit.KbdComponent;
 import dev.dryaides.minuit.KeyBinding;
 import dev.dryaides.minuit.KeyPress;
@@ -43,21 +44,37 @@ public final class KbdDemo implements Demo {
             s.add(new KbdComponent(new Box("b", 40, 8, 0, H), rebound));
             rebound.name = "Mouse Button 4";
             s.add(new KbdComponent(new Box("c", 150, 8, 0, H), new Binding("")));
+            Binding left = new Binding("Left Button");
+            left.button = 0;
+            s.add(new KbdComponent(new Box("d", 110, 8, 0, H), left));
         });
         stage.state("wide box centres, disabled", W, 30, s -> {
             s.add(new KbdComponent(new Box("a", 8, 8, 80, H), "Alt", "R"));
             s.add(new KbdComponent(new Box("b", 100, 8, 0, H), "Q").active(false));
         });
+        stage.state("mouse glyphs", W, 30, s -> {
+            int x = 8;
+            for (String[] keys : new String[][] {{"mouse:left"}, {"mouse:scroll"}, {"Ctrl", "mouse:left"}}) {
+                KbdComponent k = s.add(new KbdComponent(new Box(keys[keys.length - 1] + x, x, 8, 0, H), keys));
+                x += k.naturalWidth() + 8;
+            }
+        });
+        stage.state("input line", 260, 30, s -> {
+            InputLine line = InputLine.parse("{E} open  {Ctrl+mouse:left} pick  {mouse:scroll} zoom  {mouse:right} drop");
+            s.paint((d, t) -> line.draw(d, t, 8, 8, t.palette().text()));
+        });
     }
 
     private static final class Binding implements KeyBinding {
         String name;
+        int button = -1;
 
         Binding(String name) {
             this.name = name;
         }
 
         @Override public String keyName() { return name; }
+        @Override public int mouseButton() { return button; }
         @Override public boolean isDefault() { return true; }
         @Override public List<String> conflicts() { return List.of(); }
         @Override public void bind(KeyPress key) { }

@@ -107,7 +107,11 @@ public class HudBar extends HudPart {
 
     /** 0 to 1. */
     public HudBar value(float v) {
-        this.target = Math.max(0F, Math.min(1F, v));
+        float next = Math.max(0F, Math.min(1F, v));
+        if (next != this.target) {
+            wake();
+        }
+        this.target = next;
         return this;
     }
 

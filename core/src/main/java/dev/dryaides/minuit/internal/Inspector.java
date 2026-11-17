@@ -21,7 +21,8 @@ import java.util.function.ToIntFunction;
 /**
  * A dev inspector over every minuit panel, on with {@code -Dminuit.inspect=true}: the widget under the pointer
  * gets a card with its class, box, the palette roles it drew with this frame and its keyboard state (stop,
- * cursor, focus); F8 toggles outlines of every widget box. The card and outlines go through the panel's
+ * cursor, focus); F8 toggles outlines of every widget box, with a red one on each text cut with an ellipsis
+ * ({@link LayoutFindings}). The card and outlines go through the panel's
  * {@link dev.dryaides.minuit.OverlayLayer}, so they sit over popups and outside every scissor, and take no input.
  * {@code -Dminuit.inspect.key=<code>} picks another key code for the toggle. Not API.
  */
@@ -32,6 +33,7 @@ public final class Inspector {
     private static final int LWJGL2_F8 = 66;
     private static final int OUTLINE = 0xFFFF40C0;
     private static final int HOT = 0xFFFFE040;
+    private static final int CUT = 0xFFFF2020;
 
     /** The renderer whose fills and texts are recorded, and the colours the widget being drawn sent. */
     public static Draw target;
@@ -44,7 +46,7 @@ public final class Inspector {
             "section", "well", "wellEdge", "text", "textSoft", "textFaint", "raised", "raisedHover", "raisedText",
             "primary", "primaryHover", "primaryText", "accent", "accentDeep", "good", "warn", "bad", "destructive",
             "destructiveHover", "destructiveText", "track", "disabled", "disabledText", "shadow", "link", "backdrop",
-            "line", "mark"};
+            "line", "mark", "slot", "value"};
     private static final List<ToIntFunction<Palette>> ROLES = List.of(Palette::frame, Palette::frameDark,
             Palette::frameLight, Palette::trim, Palette::surface, Palette::surfaceEdge, Palette::section, Palette::well,
             Palette::wellEdge, Palette::text, Palette::textSoft, Palette::textFaint, Palette::raised,
@@ -52,7 +54,7 @@ public final class Inspector {
             Palette::accent, Palette::accentDeep, Palette::good, Palette::warn, Palette::bad, Palette::destructive,
             Palette::destructiveHover, Palette::destructiveText, Palette::track, Palette::disabled,
             Palette::disabledText, Palette::shadow, Palette::link, Palette::backdrop, Palette::line,
-            Palette::mark, Palette::slot);
+            Palette::mark, Palette::slot, Palette::value);
 
     private Inspector() {
     }
@@ -188,6 +190,16 @@ public final class Inspector {
                     outline(on, h, h.parent == null || panel.stops().contains(h.widget) ? OUTLINE : OUTLINE & 0x80FFFFFF);
                 }
             }
+            if (outlines) {
+                for (int i = 0; i < LayoutFindings.size(); i++) {
+                    if (LayoutFindings.inPanel(i)) {
+                        int x0 = Math.round(LayoutFindings.box(i, 0));
+                        int y0 = Math.round(LayoutFindings.box(i, 1));
+                        box(on, x0, y0, x0 + Math.round(LayoutFindings.box(i, 2)),
+                                y0 + Math.round(LayoutFindings.box(i, 3)), CUT);
+                    }
+                }
+            }
             if (pick != null) {
                 outline(on, pick, HOT);
                 card(on, panel, theme, pick, x, y);
@@ -196,10 +208,14 @@ public final class Inspector {
     }
 
     private static void outline(Draw d, Hit h, int color) {
-        d.fill(h.x0, h.y0, h.x1, h.y0 + 1, color);
-        d.fill(h.x0, h.y1 - 1, h.x1, h.y1, color);
-        d.fill(h.x0, h.y0, h.x0 + 1, h.y1, color);
-        d.fill(h.x1 - 1, h.y0, h.x1, h.y1, color);
+        box(d, h.x0, h.y0, h.x1, h.y1, color);
+    }
+
+    private static void box(Draw d, int x0, int y0, int x1, int y1, int color) {
+        d.fill(x0, y0, x1, y0 + 1, color);
+        d.fill(x0, y1 - 1, x1, y1, color);
+        d.fill(x0, y0, x0 + 1, y1, color);
+        d.fill(x1 - 1, y0, x1, y1, color);
     }
 
     private static void card(Draw d, PanelComponent panel, Theme theme, Hit hit, int mx, int my) {

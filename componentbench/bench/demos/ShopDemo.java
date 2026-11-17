@@ -14,7 +14,9 @@ import dev.dryaides.minuit.DialogComponent;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.Picture;
 import dev.dryaides.minuit.Product;
+import dev.dryaides.minuit.PressStyle;
 import dev.dryaides.minuit.ProductCardComponent;
+import dev.dryaides.minuit.ProductCellComponent;
 import dev.dryaides.minuit.ShopFilter;
 import dev.dryaides.minuit.ShopFilterBar;
 import dev.dryaides.minuit.ShopToast;
@@ -83,6 +85,25 @@ public final class ShopDemo implements Demo {
 
     @Override
     public void states(Stage stage) {
+        stage.state("market: icon tabs, priced grid, cart", 420, 238, s -> market(s, 12480));
+        stage.state("market: hovering a cell", 420, 238, s -> {
+            market(s, 12480);
+            s.move(0, 0);
+            s.move(8 + 2 * 38 + 17, 66 + 17);
+        });
+        stage.state("cell: available, sale, locked, sold out, short price", 220, 60, s -> {
+            Product[] shown = {BREAD, SWORD, APPLE, PICK, Product.of("nether_star", "Nether star", Picture.item("minecraft:nether_star"), 1_250_000)};
+            for (int i = 0; i < shown.length; i++) {
+                ProductCellComponent cell = s.add(new ProductCellComponent(new Box("c" + i, 8 + i * 40, 8, 36, 40), shown[i], COINS));
+                if (i == 2) {
+                    cell.locked("Reach level 5");
+                }
+            }
+        });
+        stage.state("tabs: folder tabs with item icons, no panel", 300, 44, s -> {
+            s.noSurface();
+            folderTabs(s, 8, 8, 280, 2);
+        });
         stage.state("shop: cards, balance and a cart", 420, 228, s -> {
             Shop shop = new Shop(s, 500, COINS);
             shop.cart.add(BREAD, 3);
@@ -160,6 +181,45 @@ public final class ShopDemo implements Demo {
             cart.add(BREAD, 3);
             s.add(new ToastComponent(new Box("t", 8, 6, 160, 32), ShopToast.bought(s.words(), "Purchase complete", cart, COINS)));
         });
+    }
+
+    private static TabsComponent folderTabs(Scene s, int x, int y, int w, int shown) {
+        String[] names = {"Weapons", "Ranged", "Food", "Materials", "Blocks"};
+        String[] items = {"minecraft:iron_sword", "minecraft:bow", "minecraft:bread", "minecraft:diamond", "minecraft:oak_log"};
+        TabsComponent tabs = new TabsComponent(new Box("tabs", x, y, w, 26), List.of(names), 0, i -> { });
+        tabs.style(PressStyle.SEPARATE).labelOnShown(true);
+        for (int i = 0; i < items.length; i++) {
+            tabs.icon(i, ItemView.of(items[i]));
+        }
+        tabs.select(shown);
+        return s.add(tabs);
+    }
+
+    private static void market(Scene s, long balance) {
+        s.noSurface();
+        s.paint((d, t) -> t.frame().panel(d, t.palette(), 0, 29, 420, 209));
+        folderTabs(s, 8, 3, 228, 3);
+        s.add(new BalanceComponent(new Box("wallet", 244, 10, 168, 16), COINS).alignRight(true).amount(balance));
+        ShopFilterBar.build(8, 38, 228, new ShopFilter(), null, s::add, s::overlay, () -> { });
+        String[] ids = {"iron_ingot", "gold_ingot", "diamond", "oak_log", "stone", "cobblestone", "coal", "emerald", "redstone",
+                "iron_ore", "gold_ore", "netherite_ingot", "copper_ingot", "lapis_lazuli", "quartz", "amethyst_shard", "glowstone_dust", "clay_ball"};
+        long[] prices = {24, 40, 320, 6, 2, 1, 4, 3, 12, 30, 50, 900, 18, 8, 6, 36, 2, 2};
+        Box[] places = CardComponent.grid(new Box("g", 8, 38 + ShopFilterBar.height() + 6, 228, 0), 6, 4, 40, ids.length);
+        for (int i = 0; i < ids.length; i++) {
+            Product p = Product.of(ids[i], ids[i].replace('_', ' '), Picture.item("minecraft:" + ids[i]), prices[i]);
+            if (i == 14) {
+                p = p.stock(0);
+            }
+            ProductCellComponent cell = s.add(new ProductCellComponent(places[i], p, COINS).onPick(x -> { }).onPickMany(16, (x, n) -> { }).selected(i == 2));
+            if (i == 11) {
+                cell.locked("Reach level 20");
+            }
+        }
+        Cart cart = new Cart();
+        cart.add(CATALOGUE.get(0), 2);
+        cart.add(CATALOGUE.get(2), 1);
+        CartComponent view = s.add(new CartComponent(new Box("cart", 244, 38, 168, 190), cart, COINS).balance(balance));
+        view.refresh();
     }
 
     private static void checkout(Scene s, long balance) {

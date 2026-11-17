@@ -1,6 +1,9 @@
 package dev.dryaides.minuit.client;
 
+import dev.dryaides.minuit.HudMode;
+import dev.dryaides.minuit.Incubating;
 import dev.dryaides.minuit.internal.HostState;
+import dev.dryaides.minuit.internal.ItemTips;
 import dev.dryaides.minuit.ScreenBackground;
 import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.MotionStyle;
@@ -11,6 +14,7 @@ import dev.dryaides.minuit.LayoutStore;
 import dev.dryaides.minuit.internal.ClientConfigFile;
 import dev.dryaides.minuit.internal.ContainerTab;
 import dev.dryaides.minuit.internal.LayoutFile;
+import dev.dryaides.minuit.internal.UiScale;
 import dev.dryaides.minuit.internal.port.Platform;
 
 import java.io.IOException;
@@ -44,6 +48,41 @@ public final class MinuitClient {
         save(settings().withReducedMotion(value));
     }
 
+    /** How many GUI scale steps minuit draws away from the game's GUI Scale; 0 follows it. */
+    @Incubating
+    public static int uiScaleSteps() {
+        return settings().uiScaleSteps();
+    }
+
+    /** Sets the UI scale steps for screens and HUD built from now on and saves them; 0 follows the GUI Scale. */
+    @Incubating
+    public static void uiScaleSteps(int steps) {
+        save(settings().withUiScaleSteps(steps));
+    }
+
+    /** The player's {@link HudMode}: FULL, MINIMAL or IMMERSIVE; FULL by default. F1 still hides everything. */
+    @Incubating
+    public static HudMode hudMode() {
+        return settings().hudMode();
+    }
+
+    /** Sets the player's HUD mode from the next frame on and saves it; HIDDEN or null reads as FULL. */
+    @Incubating
+    public static void hudMode(HudMode mode) {
+        save(settings().withHudMode(mode));
+    }
+
+    /**
+     * The GUI scale minuit draws at: the game's {@code gameGuiScale} moved by the player's steps, kept between 1 and
+     * the largest scale the window holds. A mod drawing its own HUD divides this by {@code gameGuiScale} for its push.
+     *
+     * @param guiWidth the game's GUI width, which gives the framebuffer width with {@code gameGuiScale}
+     */
+    @Incubating
+    public static int uiScale(int gameGuiScale, int guiWidth, int guiHeight) {
+        return UiScale.effective(gameGuiScale, uiScaleSteps(), guiWidth, guiHeight);
+    }
+
     /** The player's motion style over every mod's, or null when they chose none. */
     public static MotionStyle motion() {
         return settings().motion();
@@ -64,9 +103,24 @@ public final class MinuitClient {
         return settings().themedItemTips();
     }
 
-    /** Draws every tooltip of the game in minuit's theme from the next frame on, or the game's box again, and saves it. */
-    public static void themedItemTips(boolean value) {
-        save(settings().withThemedItemTips(value));
+    /** Who draws tooltips, the player's choice; the game's own by default. */
+    public static ItemTips itemTips() {
+        return settings().itemTips();
+    }
+
+    /** Draws tooltips as {@code value} says from the next frame on, and saves it. */
+    public static void itemTips(ItemTips value) {
+        save(settings().withItemTips(value));
+    }
+
+    /** True when the player chose to restyle the game's own screens in minuit's theme ({@code WholeGame}); off by default. */
+    public static boolean wholeGame() {
+        return settings().wholeGame();
+    }
+
+    /** Saves the whole-game choice; the game applies it when the theme page closes. */
+    public static void wholeGame(boolean value) {
+        save(settings().withWholeGame(value));
     }
 
     /** What minuit screens draw behind their panel, the player's pick for the whole game; {@link ScreenBackground#NONE}'s by default. */
@@ -77,6 +131,43 @@ public final class MinuitClient {
     /** Draws background {@code id} behind every minuit screen from the next frame on, and saves it. */
     public static void background(String id) {
         save(settings().withBackground(id));
+    }
+
+    /** The opacity of every minuit face, in percent from 0 to 100; 80 by default. */
+    @Incubating
+    public static int faceOpacity() {
+        return settings().faceOpacity();
+    }
+
+    /** Draws faces at {@code percent} (clamped to 0..100, in steps of 5) from the next frame on, and saves it. */
+    @Incubating
+    public static void faceOpacity(int percent) {
+        int stepped = Math.round(percent / 5f) * 5;
+        save(settings().withFaceOpacity(stepped));
+    }
+
+    /** True when full-screen minuit screens keep the game's blur behind the face; on by default. */
+    @Incubating
+    public static boolean fullScreenBlur() {
+        return settings().fullScreenBlur();
+    }
+
+    /** Turns the blur behind full-screen minuit screens on or off from the next frame on, and saves it. */
+    @Incubating
+    public static void fullScreenBlur(boolean value) {
+        save(settings().withFullScreenBlur(value));
+    }
+
+    /** How dark minuit lays the backdrop under a full-screen face, in percent of black; 75 by default. */
+    @Incubating
+    public static int fullScreenDim() {
+        return settings().fullScreenDim();
+    }
+
+    /** Dims the backdrop of full-screen minuit screens at {@code percent} (clamped, in steps of 5) and saves it. */
+    @Incubating
+    public static void fullScreenDim(int percent) {
+        save(settings().withFullScreenDim(Math.round(percent / 5f) * 5));
     }
 
     /**
@@ -125,6 +216,9 @@ public final class MinuitClient {
             settings = now;
             Themes.choose(now.choices());
             HostState.reducedMotion(now.reducedMotion());
+            HostState.uiScaleSteps(now.uiScaleSteps());
+            HostState.hudMode(now.hudMode());
+            HostState.itemTips(now.itemTips());
             HostState.playerMotion(now.motion());
         }
         return now;
@@ -144,6 +238,9 @@ public final class MinuitClient {
         settings = picked;
         Themes.choose(picked.choices());
         HostState.reducedMotion(picked.reducedMotion());
+        HostState.uiScaleSteps(picked.uiScaleSteps());
+        HostState.hudMode(picked.hudMode());
+        HostState.itemTips(picked.itemTips());
         HostState.playerMotion(picked.motion());
         try {
             ClientConfigFile.save(file(), picked);

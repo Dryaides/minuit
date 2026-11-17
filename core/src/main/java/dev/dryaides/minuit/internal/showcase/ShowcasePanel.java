@@ -13,6 +13,7 @@ import dev.dryaides.minuit.SideRailComponent;
 import dev.dryaides.minuit.TextMeasure;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Words;
+import dev.dryaides.minuit.internal.MinuitVersion;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -61,13 +62,14 @@ public final class ShowcasePanel extends PanelComponent {
         this.entry = Showcase.entry(place);
         this.category = this.entry == null ? Showcase.Category.HOME : this.entry.category();
         McScenes.words = words;
+        ScreenScenes.tags(ScreenScenes.TAGS.equals(place));
         addBack(this.entry == null ? back : () -> open.accept(HOME));
         addRail(open);
         Box body = at(new Box("body", 8, HEAD, this.pw - 16, this.ph - HEAD - FOOT));
-        int copyW = Math.min(160, this.pw / 3);
+        String url = this.entry == null ? Showcase.SITE : this.entry.url();
+        int copyW = Math.min(copyWidth(url), this.pw - 28 - TextMeasure.width(label()));
         this.info = at(new Box("info", 10, this.ph - FOOT + 4, this.pw - 20 - copyW - 8, 22));
-        add(new CopyFieldComponent(at(new Box("page", this.pw - 8 - copyW, this.ph - FOOT + 7, copyW, 16)),
-                this.entry == null ? Showcase.SITE : this.entry.url()));
+        add(new CopyFieldComponent(at(new Box("page", this.pw - 8 - copyW, this.ph - FOOT + 7, copyW, 16)), url));
         if (this.entry == null) {
             this.list = null;
             this.live = body;
@@ -81,6 +83,21 @@ public final class ShowcasePanel extends PanelComponent {
     }
 
     /**
+     * What the demo screen shows at {@code place}: a full-screen page of {@link ScreenScenes} or this panel. The
+     * full-screen page's arrow goes back to home, its cross and Escape close as {@code back} does.
+     */
+    public static PanelComponent page(Words words, Theme theme, int screenWidth, int screenHeight, String place,
+                                      Consumer<String> open, Runnable back) {
+        PanelComponent full = ScreenScenes.fullScreen(place, words, theme, screenWidth, screenHeight,
+                () -> open.accept(HOME), back);
+        if (full != null) {
+            ScreenScenes.tags(false);
+            return full;
+        }
+        return new ShowcasePanel(words, theme, screenWidth, screenHeight, place, open, back);
+    }
+
+    /**
      * The scene list wide enough for the longest scene name of any category, so the column keeps one width
      * from scene to scene and no name ends in an ellipsis: the row's insets of {@link #row} and the list's.
      */
@@ -90,6 +107,21 @@ public final class ShowcasePanel extends PanelComponent {
             name = Math.max(name, TextMeasure.width(e.name()));
         }
         return Math.max(LIST_MIN, Math.min(pw / 2, name + 4 + 4 + ListComponent.BAR + 6));
+    }
+
+    /**
+     * The copy field wide enough to show all of {@code url}: CopyFieldComponent's text insets (4 a side) and its
+     * button, as wide as the longer of its two words plus 6 a side.
+     */
+    private int copyWidth(String url) {
+        int button = Math.max(TextMeasure.width(this.words.get("minuit.copy.action")),
+                TextMeasure.width(this.words.get("minuit.copy.done"))) - 1 + 12;
+        return TextMeasure.width(url) - 1 + 8 + button + 1;
+    }
+
+    /** The footer's first line: the component's class, or minuit and its version on home. */
+    private String label() {
+        return this.entry == null ? "minuit " + MinuitVersion.VERSION : this.entry.className();
     }
 
     /** The panel's width on a screen {@code screenWidth} GUI pixels wide, the rail left out. */
@@ -166,7 +198,7 @@ public final class ShowcasePanel extends PanelComponent {
     private void addScene(Consumer<String> open) {
         ListComponent<Showcase.Entry> rows = add(new ListComponent<Showcase.Entry>(new Box("scenes", this.list.x() + 2,
                 this.list.y() + 3, this.list.w() - 4, this.list.h() - 6), ROW_H, ShowcasePanel::row,
-                (Showcase.Entry picked) -> open.accept(picked.id())));
+                (Showcase.Entry picked) -> open.accept(picked.id()))).deselectOnEmpty(false);
         rows.setItems(Showcase.of(this.category));
         rows.selected = this.entry;
         SiteScenes.Stage stage = SiteScenes.stage(this.entry.id(), this.theme);
@@ -209,9 +241,9 @@ public final class ShowcasePanel extends PanelComponent {
             frame.section(d, p, this.list.x(), this.list.y(), this.list.w(), this.list.h());
             frame.section(d, p, this.live.x(), this.live.y(), this.live.w(), this.live.h());
         }
-        String name = this.entry == null ? "minuit" : this.entry.className();
-        String sentence = this.entry == null ? this.words.get("minuit.demo.home_hint") : this.entry.sentence();
-        d.textFit(name, this.info.x(), this.info.y(), this.info.w(), p.text());
-        d.textFit(sentence, this.info.x(), this.info.y() + 11, this.info.w(), p.textSoft());
+        d.textFit(label(), this.info.x(), this.info.y(), this.info.w(), p.text());
+        if (this.entry != null) {
+            d.textFit(this.entry.sentence(), this.info.x(), this.info.y() + 11, this.info.w(), p.textSoft());
+        }
     }
 }

@@ -12,7 +12,7 @@ final class GameScreenBridge implements ScreenBridge {
 
     @Override
     public void openThemePage(Object parent, String themeId) {
-        Minecraft.getInstance().setScreenAndShow(new ThemeScreen((Screen) parent, themeId));
+        GameScreens.show(new ThemeScreen((Screen) parent, themeId));
     }
 
     @Override
@@ -22,7 +22,7 @@ final class GameScreenBridge implements ScreenBridge {
 
     @Override
     public void close() {
-        Minecraft.getInstance().setScreenAndShow(null);
+        GameScreens.show(null);
     }
 
     @Override
@@ -38,6 +38,11 @@ final class GameScreenBridge implements ScreenBridge {
     @Override
     public int guiHeight() {
         return Minecraft.getInstance().getWindow().getGuiScaledHeight();
+    }
+
+    @Override
+    public boolean hudHidden() {
+        return GameScreens.hudHidden();
     }
 
     @Override

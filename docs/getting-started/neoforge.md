@@ -1,24 +1,24 @@
 # NeoForge
 
-Add the Modrinth Maven to `build.gradle`:
+Add the Dryaides Maven to `build.gradle`:
 
 ```groovy
 repositories {
     exclusiveContent {
         forRepository {
             maven {
-                name = "Modrinth"
-                url = "https://api.modrinth.com/maven"
+                name = "Dryaides"
+                url = "https://maven.dryaides.com/releases"
             }
         }
-        filter { includeGroup "maven.modrinth" }
+        filter { includeGroup "dev.dryaides" }
     }
 }
 ```
 
 ```groovy
 dependencies {
-    implementation "maven.modrinth:minuit:2.0.1+26.1.2-neoforge"
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.0.0"
 }
 ```
 

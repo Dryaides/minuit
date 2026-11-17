@@ -6,6 +6,16 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import dev.dryaides.minuit.client.GameTooltips;
 import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.client.MinuitTooltip;
+import dev.dryaides.minuit.client.TipPipe;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.port.mc.Bridges;
 import dev.dryaides.minuit.port.mc.BubbleLayer;
@@ -15,6 +25,7 @@ import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
 import dev.dryaides.minuit.port.mc.WirePayload;
+import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -25,7 +36,9 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -40,12 +53,32 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @Mod(value = "minuit", dist = Dist.CLIENT)
 public final class MinuitNeoForgeClient {
 
+    /** The loader's gather event for item lines, and the stack kept for its tooltip events. */
+    private static final TipPipe.Loader TIPS = new TipPipe.Loader() {
+        @Override
+        public List<ClientTooltipComponent> gather(ItemStack stack, List<Component> lines,
+                                                   Optional<TooltipComponent> image, int mx, int screenW, int screenH,
+                                                   Font font) {
+            return ClientHooks.gatherTooltipComponents(stack, lines, image, mx, screenW, screenH, font);
+        }
+
+        @Override
+        public void item(GuiGraphics g, Font font, List<Component> lines, Optional<TooltipComponent> image,
+                         ItemStack stack, int mx, int my) {
+            g.renderTooltip(font, lines, image, stack, mx, my);
+        }
+    };
+
     public MinuitNeoForgeClient(IEventBus modBus, ModContainer container) {
         Bridges.install();
+        TipPipe.install(TIPS);
+        WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLEnvironment.production);
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
+        modBus.addListener(RegisterClientTooltipComponentFactoriesEvent.class,
+                event -> event.register(MinuitTooltip.class, MinuitTooltip::client));
         modBus.addListener(RegisterClientReloadListenersEvent.class,
                 event -> event.registerReloadListener(new ThemeReload()));
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerBelow(VanillaGuiLayers.CHAT,

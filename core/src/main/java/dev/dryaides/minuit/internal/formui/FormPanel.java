@@ -74,6 +74,7 @@ public final class FormPanel extends PanelComponent {
     private static final int LINE = 10;
     private static final int CONTROL = 20;
     private static final int SMALL = 16;
+    private static final int TAB = ButtonComponent.CONTROL_HEIGHT;
     private static final int HEADER = 14;
 
     private final ScreenMessage.Open open;
@@ -548,7 +549,7 @@ public final class FormPanel extends PanelComponent {
             need += this.font.applyAsInt(l) + 12 + TabsComponent.GAP;
         }
         int bar;
-        int tabs = this.theme.frame().tabHeight(SMALL);
+        int tabs = this.theme.frame().tabHeight(TAB);
         if (narrow && need > w) {
             bar = put(place, node, choice(node, labels, selected, x, y, w, () -> rebuild()), on, CONTROL);
         } else {
@@ -803,14 +804,14 @@ public final class FormPanel extends PanelComponent {
             labels.add(say(Text.tr("minuit.shop.all", "All")));
             labels.addAll(categories);
             if (place != null) {
-                TabsComponent tabs = new TabsComponent(new Box("", x, y + top, w, SMALL), labels, picked, i -> {
+                TabsComponent tabs = new TabsComponent(new Box("", x, y + top, w, TAB), labels, picked, i -> {
                     this.shelf.put(key, i);
                     rebuild();
                 });
                 tabs.active = on;
                 place.accept(tabs);
             }
-            top += SMALL + 3 + GAP + 2;
+            top += TAB + 3 + GAP + 2;
             if (picked > 0) {
                 String cat = categories.get(picked - 1);
                 shown = cells.stream().filter(c -> productOf(c).category().equals(cat)).toList();

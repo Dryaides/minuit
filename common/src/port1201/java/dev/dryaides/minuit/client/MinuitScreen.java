@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.internal.ScreenLogic;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ScreenSlot;
@@ -101,7 +102,9 @@ public abstract class MinuitScreen extends MinuitScreenBody {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         // 1.20.1's Screen.render draws no background: each screen asks for it, as 1.21.1 does by itself.
-        this.renderBackground(graphics);
+        if (drawsBackground() && !ScreenLogic.ownsBackdrop(this.panel)) {
+            this.renderBackground(graphics);
+        }
         super.render(graphics, mouseX, mouseY, partial);
     }
 

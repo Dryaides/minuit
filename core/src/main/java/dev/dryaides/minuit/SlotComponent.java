@@ -16,6 +16,13 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     public ItemView item;
     /** Drawn short, as {@link #shortCount}; 1 or less draws none. */
     public long count;
+    /**
+     * Over a menu slot of a container screen: the stack the game draws in it, set by the screen before each
+     * frame; null when the slot is empty or the part holds no menu slot.
+     */
+    public ItemView menuItem;
+    /** The side of a {@link #large()} slot. */
+    public static final int LARGE = 26;
     /** Ringed in accent: a target, a result. */
     public boolean marked;
     /** In the drag of a carried stack over several slots: lit like the hover, as the game lights them. */
@@ -25,7 +32,7 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     private IntConsumer onClick;
     private IntConsumer onPress;
     private Predicate<ItemView> onDrop;
-    private boolean gameTip;
+    private boolean large;
 
     public SlotComponent(Box box) {
         super(box.x(), box.y(), SlotLayout.PITCH, SlotLayout.PITCH);
@@ -41,6 +48,23 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
         this.item = shown;
         this.count = amount;
         return this;
+    }
+
+    /**
+     * Grows the well to {@value #LARGE} by {@value #LARGE} with the 16 px item centred in it, as the result slot of
+     * a furnace or a crafting table. The box's corner stays where it is.
+     */
+    @Incubating
+    public SlotComponent large() {
+        this.large = true;
+        this.w = LARGE;
+        this.h = LARGE;
+        return this;
+    }
+
+    /** Whether {@link #large()} was called. */
+    boolean isLarge() {
+        return this.large;
     }
 
     /** Display mode: the mouse button of a click on the slot. */
@@ -69,25 +93,34 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     /** Its 18 px well while it holds the menu. */
     @Override
     protected List<SlotLayout.Well> menuWells() {
-        return holdsMenu() ? List.of(new SlotLayout.Well(box(), 0, 0, this.empty != null)) : List.of();
+        if (!holdsMenu()) {
+            return List.of();
+        }
+        Box well = this.large ? new Box(box().name(), this.x + 4, this.y + 4, SlotLayout.PITCH, SlotLayout.PITCH) : box();
+        return List.of(new SlotLayout.Well(well, 0, 0, this.empty != null));
     }
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
-        this.gameTip = cell(d, theme, this.x, this.y, this.item, this.count, this.empty, hovered || this.dragged,
-                hovered, this.marked, mx, my);
+        if (!this.large) {
+            cell(d, theme, this.x, this.y, this.item, this.count, this.empty, hovered || this.dragged, this.marked);
+            return;
+        }
+        boolean lit = hovered || this.dragged;
+        theme.frame().well(d, theme.palette(), this.x, this.y, LARGE, LARGE, false);
+        if (this.marked) {
+            Shapes.ring(d, this.x, this.y, LARGE, LARGE, 0, theme.palette().accent());
+        }
+        items(d, theme, this.x, this.y, 5, this.item, this.count, this.empty, lit);
     }
 
     /**
-     * Draws one well, lit when {@code lit}, and in display mode its item, count and, when {@code tip}, the
-     * game's tooltip.
-     *
-     * @return true when the game queued its own tooltip for the item
+     * Draws one well, lit when {@code lit}, and in display mode its item and count.
      */
-    static boolean cell(Draw d, Theme theme, int x, int y, ItemView item, long count, IconArt empty,
-                        boolean lit, boolean tip, boolean marked, int mx, int my) {
+    static void cell(Draw d, Theme theme, int x, int y, ItemView item, long count, IconArt empty,
+                     boolean lit, boolean marked) {
         theme.frame().slot(d, theme.palette(), x, y, lit, marked);
-        return items(d, theme, x, y, 1, item, count, empty, lit, tip, mx, my);
+        items(d, theme, x, y, 1, item, count, empty, lit);
     }
 
     /** An empty slot's outline, centred on the 16 px item area at {@code ix, iy}: a part's own or a menu slot's. */
@@ -96,8 +129,8 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
     }
 
     /** The item of a cell whose 16 px item area starts {@code off} px in from {@code x, y}; no well. */
-    static boolean items(Draw d, Theme theme, int x, int y, int off, ItemView item, long count, IconArt empty,
-                         boolean lit, boolean tip, int mx, int my) {
+    static void items(Draw d, Theme theme, int x, int y, int off, ItemView item, long count, IconArt empty,
+                      boolean lit) {
         int ix = x + off;
         int iy = y + off;
         if (item == null) {
@@ -107,7 +140,7 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
             if (lit) {
                 d.fill(ix, iy, ix + 16, iy + 16, Shapes.SLOT_HOVER_FRONT);
             }
-            return false;
+            return;
         }
         d.item(item, ix, iy);
         String label = count > 1 ? shortCount(count) : null;
@@ -134,12 +167,11 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
         if (label != null) {
             d.pop();
         }
-        return tip && d.itemTooltip(item, mx, my);
     }
 
-    /** The item's name, unless the game shows its own tooltip. */
-    static List<String> nameTip(ItemView item, boolean gameTip) {
-        return item == null || gameTip ? null : List.of(ItemLookup.game().name(item.id()));
+    /** The item's tooltip, or null for an empty slot. */
+    static List<String> nameTip(ItemView item) {
+        return item == null ? null : ItemArt.nameTip(item);
     }
 
     /**
@@ -167,7 +199,7 @@ public class SlotComponent extends BaseComponent implements ItemSource, ItemDrop
         if (!isOver(mx, my)) {
             return null;
         }
-        List<String> name = nameTip(this.item, this.gameTip);
+        List<String> name = nameTip(this.item);
         return name != null ? name : super.tooltipAt(mx, my);
     }
 

@@ -224,9 +224,6 @@ class PanelFocusTest {
         outer.focus(stage);
         inner.focus(field);
         outer.keyPressed(InputKey.ESCAPE, false);
-        assertEquals(null, inner.focus());
-        assertEquals(List.of(), went);
-        outer.keyPressed(InputKey.ESCAPE, false);
         assertEquals(List.of("back"), went);
     }
 }

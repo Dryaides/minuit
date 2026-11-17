@@ -23,12 +23,13 @@ as `vanilla` in the glass mode.
    "dark":  {"surface": "#FF1E1830", "text": "#FFF1EBFF", "primary": "#FFA98BFF", "...": "..."}}}
 ```
 
-Each variant lists every `Palette` role, as `#RRGGBB` or `#AARRGGBB`. Five roles are optional: `link`, a link's
+Each variant lists every `Palette` role, as `#RRGGBB` or `#AARRGGBB`. Six roles are optional: `link`, a link's
 label in text, takes the accent when left out; `backdrop`, the page behind panels where a host draws one (the
 bench, the site), is none when left out; `line`, a 1 px outline the Soft family draws around fields, tracks,
 cards and secondary buttons in place of their relief, is unset for the relief; `mark`, a mark drawn in the
 primary's place on the panel (a bare primary badge, current steps, a carousel dot), takes the accent; `slot`, the
-face of an inventory slot, takes the well. Copy the kit's
+face of an inventory slot, takes the well; `value`, the colour of an amount (a price, a balance, a reward;
+emerald green suits it), takes `good` (`Palette.valueInk()`). Copy the kit's
 `core/src/main/resources/assets/minuit/minuit/chromas/lilac.json` and change the values. A chroma
 may ship one variant. The name on the theme page is the lang key `minuit.chroma.moss`.
 
@@ -146,6 +147,10 @@ variant when the chroma has one. `accent` replaces only the accent colours; the 
 `green`, `orange`, `rose`, `violet` and `midnight`. A pack adds one with `assets/mypack/minuit/accents/moss.json`,
 `{"order": 70, "light": "#FF4D7C0F", "dark": "#FF84CC16"}` (`order` optional); the picker shows it after the
 built-ins, tooltip from the lang key `minuit.picker.accent.moss`. The player edits all this on the theme page.
+
+The theme page is a `SettingsPanel` in four tabs: Style (a card per family), Colours (chroma, light, dark, glass or auto, accent), Display (background, screen opacity, backdrop dimming, blur, UI scale, tooltips) and Advanced. The UI scale row steps the GUI scale either side of the game's GUI Scale; 0 follows it. It shares the search, "Changed" filter and undo of every settings page. Screen opacity (80 % by default), Backdrop dimming (75 %) and Blur (on) apply to every full-screen menu; Blur is greyed under glass, and Backdrop dimming under glass or at 100 % opacity; a screen may set its own defaults (API.md, "Full-screen screens").
+
+A resource pack adds a background to the Display list with `assets/<namespace>/minuit/backgrounds/<id>.json`: a tile (`{"texture": "mypack:textures/gui/bricks.png", "size": 16, "scale": 2, "tint": 0.6}`) or one picture covering the screen (`{"image": "mypack:textures/gui/harbour.png", "width": 1920, "height": 1080}`), both with an optional `order`.
 
 ## Sharing a theme
 

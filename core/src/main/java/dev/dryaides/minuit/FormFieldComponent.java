@@ -281,7 +281,7 @@ public class FormFieldComponent extends BaseComponent {
         if (control != null) {
             if (control.visible) {
                 if (!error.isEmpty()) {
-                    t.frame().ringAround(d, p, control.x, control.y, control.w, control.h, 1, FormLook.alertEdge(p));
+                    FormLook.invalidRing(d, t, control.x, control.y, control.w, control.h);
                 }
                 top += control.h;
             }

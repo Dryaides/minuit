@@ -111,6 +111,9 @@ public class CalendarComponent extends BaseComponent {
     private final int[] numbers = new int[DAYS];
     private final boolean[] off = new boolean[DAYS];
     private String title = "";
+    private int widestTitle = -1;
+    private int widestFont;
+    private boolean arrowsShown = true;
     private final String[] heads = new String[7];
 
     private long value = NONE;
@@ -374,6 +377,7 @@ public class CalendarComponent extends BaseComponent {
             off[i] = computeOff(day);
         }
         title = monthNames[month - 1] + " " + year;
+        widestTitle = -1;
         for (int c = 0; c < 7; c++) {
             heads[c] = dayNames[Math.floorMod(weekStart.getValue() - 1 + c, 7)];
         }
@@ -524,7 +528,7 @@ public class CalendarComponent extends BaseComponent {
     }
 
     private int navAt(double mx, double my) {
-        if (my < y || my >= y + HEADER - 1 || h < HEADER || w < 2 * NAV_W) {
+        if (!arrowsShown || my < y || my >= y + HEADER - 1 || h < HEADER || w < 2 * NAV_W) {
             return NO_NAV;
         }
         if (mx >= x && mx < x + NAV_W) {
@@ -543,8 +547,12 @@ public class CalendarComponent extends BaseComponent {
         if (!gridFits()) {
             cellHover.step(-1);
             navHover.step(NO_NAV);
-            if (h >= FormLook.FONT_H) {
-                d.textFit(title, x, y, Math.max(0, w), active ? p.text() : p.disabledText());
+            int ink = active ? p.text() : p.disabledText();
+            if (d.width(title) > w && h >= 2 * FormLook.FONT_H + 1) {
+                d.textFit(monthNames[month - 1], x, y, Math.max(0, w), ink);
+                d.textFit(Integer.toString(year), x, y + FormLook.FONT_H + 1, Math.max(0, w), ink);
+            } else if (h >= FormLook.FONT_H) {
+                d.textFit(title, x, y, Math.max(0, w), ink);
             }
             return;
         }
@@ -570,14 +578,29 @@ public class CalendarComponent extends BaseComponent {
 
     private void drawHeader(Draw d, Theme t, Palette p, int nav) {
         int ink = active ? p.text() : p.disabledText();
-        boolean arrows = w >= 2 * NAV_W + 24;
+        boolean arrows = w >= 2 * NAV_W + 2 + widestTitle(d);
+        arrowsShown = arrows;
         if (arrows) {
             drawNav(d, t, p, PREV, t.icon(Icon.PREV), canGoBack(), nav);
             drawNav(d, t, p, NEXT, t.icon(Icon.NEXT), canGoOn(), nav);
         }
         int room = arrows ? w - 2 * NAV_W - 2 : w;
-        int textW = Math.min(room, TextMeasure.width(title) - 1);
+        int textW = Math.min(room, d.width(title) - 1);
         d.textFit(title, x + (w - textW) / 2, y + (HEADER - 1 - FormLook.FONT_H) / 2 + 1, room, ink);
+    }
+
+    /** The arrows give way when the longest month of the language would not fit between them, the keys and wheel still turn months. */
+    private int widestTitle(Draw d) {
+        int font = TextMeasure.fontGeneration();
+        if (widestTitle < 0 || widestFont != font) {
+            int widest = 0;
+            for (String name : monthNames) {
+                widest = Math.max(widest, d.width(name + " " + year));
+            }
+            widestTitle = widest;
+            widestFont = font;
+        }
+        return widestTitle;
     }
 
     private void drawNav(Draw d, Theme t, Palette p, int which, IconArt art, boolean can, int nav) {

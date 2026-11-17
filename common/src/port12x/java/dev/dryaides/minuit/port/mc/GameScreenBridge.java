@@ -40,4 +40,9 @@ final class GameScreenBridge implements ScreenBridge {
     public int guiHeight() {
         return Minecraft.getInstance().getWindow().getGuiScaledHeight();
     }
+
+    @Override
+    public boolean hudHidden() {
+        return Minecraft.getInstance().options.hideGui;
+    }
 }

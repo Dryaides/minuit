@@ -30,6 +30,11 @@ public interface ScreenBridge {
         return 0;
     }
 
+    /** Whether the player hid the game's HUD (F1). */
+    default boolean hudHidden() {
+        return false;
+    }
+
     /** The game's key event as a {@link KeyStroke}. */
     default KeyStroke stroke(Object gameKeyEvent) {
         return (KeyStroke) gameKeyEvent;

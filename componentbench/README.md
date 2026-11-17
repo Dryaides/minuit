@@ -16,10 +16,21 @@ Game textures and the font come from the Minecraft jar in `$BENCH_MC_JAR`, else 
 | Compile core, protocol and the bench | `python build.py compile` |
 | Render the gallery | `python build.py gallery` |
 | Render one demo, some themes, another scale | `python build.py gallery --demo Button --themes soft:grey:light,glass:clear:dark --scale 3` |
+| Render in French (the kit's own texts from `lang/fr_fr.json`, `HostState.language` set to it) | `python build.py gallery --lang fr_fr` |
+| List the texts cut to fit their box, to `build/gallery/check/findings-<lang>.tsv` | `python build.py gallery --check --themes vanilla:vanilla:light` |
 | Count the draw calls, time and allocation per state for each look (`--hash <file>` also digests every picture) | `python build.py perf --frames 200` |
 | Compile the Fabric 26.3 dev mod | `python build.py ingame build` |
 | Compile the 1.20.1 Fabric frame bench (Bubbly vs Bedrock frame time, fills per frame) | `python build.py ingame1201 build`, run as in `ingame1201/README.md` |
 | Run it in game | `python build.py ingame runClient` |
+
+`--lang <code>` reads `assets/minuit/lang/<code>.json` (en_us by default; fr_fr exists). Demos with hard-coded English
+strings stay English; only the kit's own texts change.
+
+`--check` turns `LayoutFindings` on and writes one tab-separated line per cut text after each picture: demo, state,
+theme, language, UI scale step, component class, box (x,y,w,h), shown text, full text. It prints the count per demo and
+in total; the exit code stays 0, and `--check-fail` makes it 2 when any text is cut. One file per language, so run
+the languages one after the other. There is no `--steps` yet: demo stages have fixed sizes in GUI units and the
+scripts build their layout from them, so the UI scale step is always 0.
 
 Run `setup` once before the first `gallery`: the picture demos read the test pictures it makes. The gallery is
 `build/gallery/index.html`. `build/gallery/sheets/<Demo>.png` holds one demo's states in one picture. The renderer

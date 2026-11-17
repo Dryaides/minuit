@@ -10,12 +10,14 @@ import dev.dryaides.minuit.internal.Handshakes;
 import dev.dryaides.minuit.internal.port.Platform;
 import dev.dryaides.minuit.port.mc.Bridges;
 import dev.dryaides.minuit.port.mc.BubbleLayer;
+import dev.dryaides.minuit.port.mc.GameWorldView;
 import dev.dryaides.minuit.port.mc.HudFeed;
 import dev.dryaides.minuit.port.mc.WirePayload;
 import dev.dryaides.minuit.wire.Channels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.launchwrapper.Launch;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -36,6 +38,7 @@ import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 final class MinuitForgeClient {
 
     private static volatile boolean helloDue;
+    private static boolean fovSeen;
 
     private MinuitForgeClient() {
     }
@@ -123,9 +126,28 @@ final class MinuitForgeClient {
 
         @SubscribeEvent
         public void onTick(TickEvent.ClientTickEvent event) {
+            if (event.phase == TickEvent.Phase.END) {
+                GameWorldView.tick();
+            }
             if (event.phase == TickEvent.Phase.END && helloDue && Minecraft.getMinecraft().player != null) {
                 helloDue = false;
                 sendHello();
+            }
+        }
+
+        /** A frame starts: the next FOV event is the world pass's, which comes before the hand's. */
+        @SubscribeEvent
+        public void onFrame(TickEvent.RenderTickEvent event) {
+            if (event.phase == TickEvent.Phase.START) {
+                fovSeen = false;
+            }
+        }
+
+        @SubscribeEvent
+        public void onFov(EntityViewRenderEvent.FOVModifier event) {
+            if (!fovSeen) {
+                fovSeen = true;
+                GameWorldView.renderFov = event.getFOV();
             }
         }
     }

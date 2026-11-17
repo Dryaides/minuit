@@ -1,77 +1,92 @@
 package dev.dryaides.minuit;
 
 import dev.dryaides.minuit.internal.Accent;
+import dev.dryaides.minuit.internal.ItemTips;
+import dev.dryaides.minuit.internal.MinuitVersion;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
- * The page a player picks the look of one mod's screens on: a card per family the mod is offered
- * (the shared ones and its own), then a card per chroma of the chosen family, the family's
- * recommended ones first, then light, dark or auto. Each card is a {@link ThemePreview} drawn in
- * the look it stands for. "Apply everywhere" hands the choice to every mod. The page wears the
- * mod's look, so a pick shows at once when the host builds a new page for it;
- * {@code client.ThemeScreen} is that host in game.
+ * The page a player picks the look of one mod's screens on, in tabs: Style (a card per family the mod is offered,
+ * the shared ones and its own), Colours (a chip per chroma of the chosen family, then light, dark, glass or auto,
+ * then the accent), Display (rows the host adds: background, UI scale, tooltips, whole game) and Advanced. Each
+ * card is a {@link ThemePreview} drawn in the look it stands for. "Apply everywhere" hands the choice to every mod.
+ * The page wears the mod's look, so a pick shows at once when the host builds a new page for it, on the same
+ * {@link SettingsModel} so it reopens on the same tab and scroll; {@code client.ThemeScreen} is that host in game.
  *
- * <p>Shows {@link #COLUMNS} times {@link #FAMILY_ROWS} family cards and one row of chroma cards
- * at once, each in a {@link ScrollComponent} when there are more. In game, a last row holds the switch that
- * draws every tooltip of the game in minuit's theme ({@link #itemTips}).
+ * <p>The theme choice is four settings in the model (family, chroma, variant, accent), so "Undo changes" counts a
+ * family and an accent change apart.
  */
-public final class ThemePickerPanel extends PanelComponent {
+public final class ThemePickerPanel extends SettingsPanel {
 
-    public static final int WIDTH = 300;
-    public static final int HEIGHT = 240;
-    public static final int COLUMNS = 3;
-    public static final int FAMILY_ROWS = 2;
+    public static final int WIDTH = SettingsPanel.WIDTH;
+    public static final int HEIGHT = SettingsPanel.HEIGHT;
+    /** Family cards across. */
+    public static final int COLUMNS = 2;
 
-    private static final int LINE = 10;
+    private static final int CARD_W = 107;
     private static final int CARD_H = 42;
     /** Room under a card for its shadow and the selection ring. */
     private static final int ROW_STEP = CARD_H + 8;
     private static final int GAP = 8;
     private static final int CHIP_H = 10;
-    /** Three across leave a name 54 px beside its swatch strip: four left 31 and cut Bedrock, Amethyst, Minimalist. */
-    private static final int CHIP_COLUMNS = 3;
+    private static final int CHIP_COLUMNS = 2;
     /** Room under a chip for the selection ring. */
     private static final int CHIP_STEP = CHIP_H + 6;
+    /** UI scale steps either side of the game's GUI Scale. */
+    private static final int SCALE_STEPS = 3;
 
-    /** The strip under the last row that holds minuit's version, bottom right. */
-    static final int VERSION_ROW = 10;
-    public static final Box HEADER = new Box("header", 6, 6, 288, 18);
-    public static final Box TITLE = new Box("title", 14, 10, 100, LINE);
-    public static final Box EVERY_MOD = new Box("every mod", 118, 7, 153, 14);
-    /** "Apply everywhere" beside the demo button, when the host offers the demo. */
-    public static final Box EVERY_MOD_SHORT = new Box("every mod", 118, 7, 113, 14);
-    public static final Box DEMO = new Box("demo", 235, 7, 36, 14);
-    public static final Box CLOSE = new Box("close", 275, 8, 15, 15);
-    public static final Box FAMILY_LABEL = new Box("family label", 14, 28, 272, LINE);
-    /** The family cards scroll in here; it leaves the cards' rings room on every side. */
-    public static final Box FAMILY_SCROLL = new Box("family scroll", 10, 39, 278, 101);
-    public static final Box FAMILY_GRID = new Box("family cards", 12, 41, 268, CARD_H);
-    public static final Box CHROMA_LABEL = new Box("chroma label", 14, 142, 272, LINE);
-    public static final Box CHROMA_SCROLL = new Box("chroma scroll", 10, 153, 278, 51);
-    public static final Box CHROMA_GRID = new Box("chroma chips", 12, 155, 268, CHIP_H);
-    public static final Box VARIANT_LABEL = new Box("variant label", 14, 206, 92, LINE);
-    public static final Box VARIANT_ROW = new Box("variant buttons", 108, 204, 180, 14);
-    public static final Box ACCENT_LABEL = new Box("accent label", 14, 224, 92, LINE);
-    /** "None", then one swatch per {@link Accent#presets()}. */
-    public static final Box ACCENT_ROW = new Box("accent swatches", 108, 222, 180, 14);
-    private static final int SWATCH = 14;
-    /** The page with the {@link #itemTips} row under the accents. */
-    public static final int HEIGHT_WITH_ITEM_TIPS = HEIGHT + 18;
-    public static final Box ITEM_TIPS_ROW = new Box("item tips", 14, 240, 272, 14);
-    /** The height an optional row under the accents adds ({@link #itemTips}, {@link #background}). */
-    public static final int OPTION_ROW = 18;
+    // The boxes of the 2.0 page, which had no tabs. They no longer describe the page; kept until 3.0.
+    @Deprecated public static final int FAMILY_ROWS = 2;
+    @Deprecated public static final Box HEADER = new Box("header", 6, 6, 288, 18);
+    @Deprecated public static final Box TITLE = new Box("title", 14, 10, 100, 10);
+    @Deprecated public static final Box EVERY_MOD = new Box("every mod", 118, 7, 153, 14);
+    @Deprecated public static final Box EVERY_MOD_SHORT = new Box("every mod", 118, 7, 113, 14);
+    @Deprecated public static final Box DEMO = new Box("demo", 235, 7, 36, 14);
+    @Deprecated public static final Box CLOSE = new Box("close", 275, 8, 15, 15);
+    @Deprecated public static final Box FAMILY_LABEL = new Box("family label", 14, 28, 272, 10);
+    @Deprecated public static final Box FAMILY_SCROLL = new Box("family scroll", 10, 39, 278, 101);
+    @Deprecated public static final Box FAMILY_GRID = new Box("family cards", 12, 41, 268, CARD_H);
+    @Deprecated public static final Box CHROMA_LABEL = new Box("chroma label", 14, 142, 272, 10);
+    @Deprecated public static final Box CHROMA_SCROLL = new Box("chroma scroll", 10, 153, 278, 51);
+    @Deprecated public static final Box CHROMA_GRID = new Box("chroma chips", 12, 155, 268, CHIP_H);
+    @Deprecated public static final Box VARIANT_LABEL = new Box("variant label", 14, 206, 92, 10);
+    @Deprecated public static final Box VARIANT_ROW = new Box("variant buttons", 108, 204, 180, 14);
+    @Deprecated public static final Box ACCENT_LABEL = new Box("accent label", 14, 224, 92, 10);
+    @Deprecated public static final Box ACCENT_ROW = new Box("accent swatches", 108, 222, 180, 14);
+    @Deprecated public static final int HEIGHT_WITH_ITEM_TIPS = HEIGHT;
+    @Deprecated public static final Box ITEM_TIPS_ROW = new Box("item tips", 14, 240, 272, 14);
+    @Deprecated public static final int OPTION_ROW = 18;
+
+    private static final String STYLE = "style";
+    private static final String COLOURS = "colours";
+    private static final String DISPLAY = "display";
+    private static final String ADVANCED = "advanced";
+
+    /**
+     * A value and where it goes, shared by every page built on one model: the model keeps the settings of the
+     * first page, and their getters and setters must read and reach the page shown now.
+     */
+    private static final class Slot<T> {
+        T value;
+        Consumer<T> sink = v -> { };
+    }
+
+    private static final Map<SettingsModel, Map<String, Slot<?>>> SLOTS = new WeakHashMap<>();
 
     private final Theme own;
     /** The family the mod's own theme draws with, or null: what the "Default" card picks with the mod's palette. */
     private final ThemeFamily ownFamily;
     private final ThemeChoice current;
     private final Consumer<ThemeChoice> pick;
-    private final List<ButtonComponent> swatches = new ArrayList<>();
-    /** How many optional rows sit under the accents. */
-    private int rows;
-    private Box backgroundLabel;
+    private boolean advanced;
 
     /**
      * @param own      the theme the hosting mod registered; its id is the mod whose look the page sets
@@ -93,103 +108,280 @@ public final class ThemePickerPanel extends PanelComponent {
     public ThemePickerPanel(Words words, int left, int top, Theme own, ThemeChoice current,
                             Consumer<ThemeChoice> pick, Consumer<ThemeChoice> everyMod, Runnable close,
                             Runnable back, Runnable demo) {
-        super(Themes.resolve(own, current), words, left, top);
+        this(words, left, top, own, current, pick, everyMod, close, back, demo, new SettingsModel());
+    }
+
+    /**
+     * @param model the host's model, kept across the pages it builds after each pick: the page reopens on the same
+     *              tab and scroll, and "Undo changes" returns to what the host's {@link SettingsModel#begin} saw
+     */
+    public ThemePickerPanel(Words words, int left, int top, Theme own, ThemeChoice current,
+                            Consumer<ThemeChoice> pick, Consumer<ThemeChoice> everyMod, Runnable close,
+                            Runnable back, Runnable demo, SettingsModel model) {
+        super(Themes.resolve(own, current), words, left, top, model, words.get("minuit.picker.title"), close, back);
         this.own = own;
         this.ownFamily = Themes.ownFamily(own.id());
-        this.current = current != null ? current : this.ownFamily != null ? ownDefault() : defaultChoice(own);
+        ThemeChoice fallback = this.ownFamily != null ? ownDefault() : defaultChoice(own);
+        this.current = current != null ? current : fallback;
         this.pick = choice -> pick.accept(isOwnDefault(choice) ? null : choice);
-        add(new ButtonComponent(at(CLOSE), "", close).icon(Icon.CLOSE).style(ButtonComponent.Style.GHOST)
-                .tooltip(words.get("minuit.close")));
-        add(new ButtonComponent(at(demo == null ? EVERY_MOD : EVERY_MOD_SHORT), words.get("minuit.picker.every_mod"),
-                () -> everyMod.accept(isOwnDefault(this.current) ? null : this.current)).active(current != null || hasOwnLook()).tooltip(words.get("minuit.picker.every_mod_tip")));
+        search(false);
+        boolean everyOn = current != null || hasOwnLook();
+        headerButton(words.get("minuit.picker.every_mod"), words.get("minuit.picker.every_mod_tip"), () -> {
+            if (everyOn) {
+                everyMod.accept(isOwnDefault(this.current) ? null : this.current);
+            }
+        });
         if (demo != null) {
-            add(new ButtonComponent(at(DEMO), words.get("minuit.demo.button"), demo)
-                    .tooltip(words.get("minuit.demo.button_tip")));
+            headerButton(words.get("minuit.demo.button"), words.get("minuit.demo.button_tip"), demo);
         }
-        addBack(back);
-        addFamilies();
-        addChromas();
-        addVariants();
-        addAccents();
+        footer("minuit " + MinuitVersion.VERSION);
+
+        Slot<ThemeChoice> theme = slot("theme", this.current, this.pick);
+        Setting<String> family = part(theme, "theme.family", fallback, c -> c.family());
+        Setting<String> chroma = part(theme, "theme.chroma", fallback, c -> c.chroma());
+        Setting<String> variant = part(theme, "theme.variant", fallback, c -> c.variant().id());
+        Setting<String> accent = part(theme, "theme.accent", fallback, c -> c.accent());
+
+        railHeading(words.get("minuit.picker.tab.look"));
+        tab(STYLE, words.get("minuit.picker.tab.style"));
+        group(words.get("minuit.picker.family"));
+        addFamilies(family, chroma);
+        tab(COLOURS, words.get("minuit.picker.tab.colours"));
+        addChromas(chroma);
+        addVariants(variant);
+        addAccents(accent);
+        railHeading(words.get("minuit.picker.tab.more"));
+        tab(DISPLAY, words.get("minuit.picker.tab.display"));
+        if (hasOwnLook()) {
+            advanced().action(words.get("minuit.picker.own_back"), words.get("minuit.picker.own_back_tip"),
+                    words.get("minuit.settings.reset"), () -> pick.accept(null));
+        }
     }
 
     public static int left(int screenWidth) {
-        return (screenWidth - WIDTH) / 2;
+        return SettingsPanel.left(screenWidth);
     }
 
     public static int top(int screenHeight) {
-        return (screenHeight - HEIGHT) / 2;
+        return SettingsPanel.top(screenHeight);
     }
 
-    /** The top of a page that gets the {@link #itemTips} row. */
+    /** Same as {@link #top(int)}: the page no longer grows with its rows. */
     public static int topWithItemTips(int screenHeight) {
-        return (screenHeight - HEIGHT_WITH_ITEM_TIPS) / 2;
+        return top(screenHeight);
+    }
+
+    /** Same as {@link #top(int)}: the page no longer grows with its rows. */
+    public static int top(int screenHeight, int rows) {
+        return top(screenHeight);
     }
 
     /**
-     * Adds the switch "Theme item tooltips everywhere" under the accents: {@code on} as the player left it,
-     * {@code set} saving a flip. The setting is the player's for the whole game, whichever mod's page shows it; place
-     * the page with {@link #topWithItemTips}.
+     * Adds the tooltips row to Display: who draws tooltips ({@link ItemTips}), from {@code mode}, {@code set}
+     * saving each step. The setting is the player's for the whole game, whichever mod's page shows it.
      */
-    public ThemePickerPanel itemTips(boolean on, Consumer<Boolean> set) {
-        Box row = optionRow(ITEM_TIPS_ROW.x(), ITEM_TIPS_ROW.w());
-        add(new ToggleComponent(at(row), this.words.get("minuit.picker.item_tips"), on, set))
-                .tooltip(this.words.get("minuit.picker.item_tips_tip"));
+    public ThemePickerPanel itemTips(ItemTips mode, Consumer<ItemTips> set) {
+        ItemTips[] all = ItemTips.values();
+        Slot<Integer> slot = slot("item tips", (mode == null ? ItemTips.GAME : mode).ordinal(),
+                i -> set.accept(all[i]));
+        List<CyclerRowComponent.Option> options = new ArrayList<>(all.length);
+        for (ItemTips tips : all) {
+            options.add(new CyclerRowComponent.Option(this.words.get("minuit.picker.item_tips."
+                    + tips.name().toLowerCase(java.util.Locale.ROOT)), this.words.get("minuit.picker.item_tips_tip")));
+        }
+        into(DISPLAY, () -> cycler(setting("item tips", ItemTips.GAME.ordinal(), slot), "", options));
         return this;
     }
 
-    /** The top of a page with {@code rows} optional rows under the accents. */
-    public static int top(int screenHeight, int rows) {
-        return (screenHeight - HEIGHT - rows * OPTION_ROW) / 2;
-    }
-
-    /** The next optional row's box, page coordinates, and counts it. */
-    private Box optionRow(int x, int w) {
-        Box row = new Box("option row", x, HEIGHT + this.rows * OPTION_ROW, w, 14);
-        this.rows++;
-        return row;
+    /**
+     * Adds the switch "Theme the whole game" to Display: {@code on} as the player left it, {@code set} saving a
+     * flip. The game's own screens follow the look of this page once the host applies it (in game, as the page
+     * closes).
+     */
+    public ThemePickerPanel wholeGame(boolean on, Consumer<Boolean> set) {
+        Slot<Boolean> slot = slot("whole game", on, set);
+        into(DISPLAY, () -> toggle(setting("whole game", false, slot), this.words.get("minuit.picker.whole_game"),
+                this.words.get("minuit.picker.whole_game_tip")));
+        return this;
     }
 
     /**
-     * Adds the "Background" row under the accents: the arrows and the name step through
-     * {@link ScreenBackground#all()} from {@code id}, {@code set} saving each step. The setting is the player's
-     * for the whole game, whichever mod's page shows it; place the page with {@link #top(int, int)}.
+     * Adds the background row to Display: steps through {@link ScreenBackground#all()} from {@code id}, {@code set}
+     * saving each step. The setting is the player's for the whole game, whichever mod's page shows it.
      */
     public ThemePickerPanel background(String id, Consumer<String> set) {
-        Box row = optionRow(VARIANT_ROW.x(), VARIANT_ROW.w());
-        this.backgroundLabel = new Box("background label", VARIANT_LABEL.x(), row.y() + 2, VARIANT_LABEL.w(), LINE);
-        String[] at = {ScreenBackground.byId(id).id()};
-        List<Consumer<Integer>> steps = new ArrayList<>(1);
-        ButtonComponent name = new ButtonComponent(at(new Box("background", row.x() + 16, row.y(), row.w() - 32, 14)),
-                backgroundName(at[0]), () -> steps.get(0).accept(1));
-        Consumer<Integer> step = by -> {
-            List<ScreenBackground> all = ScreenBackground.all();
-            int i = 0;
-            while (i < all.size() && !all.get(i).id().equals(at[0])) {
-                i++;
-            }
-            at[0] = all.get(Math.floorMod((i == all.size() ? 0 : i) + by, all.size())).id();
-            name.label = backgroundName(at[0]);
-            set.accept(at[0]);
-        };
-        steps.add(step);
-        add(new ButtonComponent(at(new Box("background prev", row.x(), row.y(), 14, 14)), "", () -> step.accept(-1))
-                .icon(Icon.PREV));
-        add(name);
-        add(new ButtonComponent(at(new Box("background next", row.x() + row.w() - 14, row.y(), 14, 14)), "",
-                () -> step.accept(1)).icon(Icon.NEXT));
+        List<ScreenBackground> all = ScreenBackground.all();
+        Slot<Integer> slot = slot("background", indexOf(all, ScreenBackground.byId(id).id()),
+                i -> set.accept(all.get(i).id()));
+        List<CyclerRowComponent.Option> options = new ArrayList<>(all.size());
+        for (ScreenBackground b : all) {
+            options.add(new CyclerRowComponent.Option(backgroundName(b.id()), ""));
+        }
+        into(DISPLAY, () -> cycler(setting("background", indexOf(all, ScreenBackground.byId(null).id()), slot),
+                this.words.get("minuit.picker.background"), options));
         return this;
     }
 
     /**
-     * Adds the "Export as resource pack" row under the accents: {@code export} writes the look on show (family,
-     * chroma, variant, accent) as a pack for the host to save and report. Place the page with {@link #top(int, int)}.
+     * Adds the UI scale row to Display: steps from the game's GUI Scale, 0 following it, {@code set} saving each
+     * step; the row's reset goes back to following the GUI Scale. The setting is the player's for every minuit
+     * screen.
+     */
+    public ThemePickerPanel uiScale(int steps, IntConsumer set) {
+        Slot<Integer> slot = slot("ui scale", Math.max(-SCALE_STEPS, Math.min(SCALE_STEPS, steps)), set::accept);
+        String auto = this.words.get("minuit.picker.ui_scale.auto");
+        into(DISPLAY, () -> steps(setting("ui scale", 0, slot), this.words.get("minuit.picker.ui_scale"),
+                this.words.get("minuit.picker.ui_scale_desc"), -SCALE_STEPS, SCALE_STEPS, 1,
+                v -> v == 0 ? auto : v > 0 ? "+" + v : Integer.toString(v)));
+        return this;
+    }
+
+    /**
+     * Adds the screen opacity row to Display: {@code percent} from {@code min} to {@code max} in steps of 5, {@code set}
+     * saving each step; the reset goes back to {@code def}. Greyed while the page wears a glass theme.
+     */
+    public ThemePickerPanel faceOpacity(int percent, int min, int max, int def, IntConsumer set) {
+        Slot<Integer> slot = slot("face opacity", Math.max(min, Math.min(max, percent)), set::accept);
+        into(DISPLAY, () -> slider(setting("face opacity", def, slot), this.words.get("minuit.picker.face_opacity"),
+                this.words.get("minuit.picker.face_opacity_desc"), min, max, 5, v -> v + " %")
+                .enabledWhen(() -> !glass()));
+        return this;
+    }
+
+    /** Adds the switch "Blur behind full-screen menus" to Display, greyed while the page wears a glass theme. */
+    public ThemePickerPanel fullScreenBlur(boolean on, Consumer<Boolean> set) {
+        Slot<Boolean> slot = slot("full screen blur", on, set);
+        into(DISPLAY, () -> toggle(setting("full screen blur", true, slot), this.words.get("minuit.picker.full_screen_blur"),
+                this.words.get("minuit.picker.full_screen_blur_desc")).enabledWhen(() -> !glass()));
+        return this;
+    }
+
+    /**
+     * Adds the "Backdrop dimming" slider to Display: {@code percent} of black from {@code min} to {@code max} in steps
+     * of 5 under full-screen menus, reset to {@code def}. Greyed under glass and while the screen opacity row reads 100.
+     */
+    @Incubating
+    public ThemePickerPanel fullScreenDim(int percent, int min, int max, int def, IntConsumer set) {
+        Slot<Integer> slot = slot("full screen dim", Math.max(min, Math.min(max, percent)), set::accept);
+        into(DISPLAY, () -> slider(setting("full screen dim", def, slot), this.words.get("minuit.picker.full_screen_dim"),
+                this.words.get("minuit.picker.full_screen_dim_desc"), min, max, 5, v -> v + " %")
+                .enabledWhen(() -> !glass() && !opaqueFace()));
+        return this;
+    }
+
+    /** True when the screen opacity row exists and reads 100: an opaque face hides the dim. */
+    private boolean opaqueFace() {
+        Slot<?> face = SLOTS.getOrDefault(model(), Map.of()).get("face opacity");
+        return face != null && face.value instanceof Integer v && v >= 100;
+    }
+
+    /** True when the page's theme is glass: a glass theme sets its own face, so the two rows above do nothing. */
+    private boolean glass() {
+        Theme t = theme();
+        return t.frame() instanceof GlassFrame || GlassPalette.isGlass(t.palette());
+    }
+
+    /**
+     * Adds "Export as resource pack" to Advanced: {@code export} writes the look on show (family, chroma, variant,
+     * accent) as a pack for the host to save and report.
      */
     public ThemePickerPanel exportPack(Consumer<ThemeChoice> export) {
-        Box row = optionRow(VARIANT_ROW.x(), VARIANT_ROW.w());
-        add(new ButtonComponent(at(row), this.words.get("minuit.picker.export"), () -> export.accept(this.current))
-                .tooltip(this.words.get("minuit.picker.export_tip")));
+        advanced().action(this.words.get("minuit.picker.export"), this.words.get("minuit.picker.export_tip"),
+                this.words.get("minuit.picker.export_button"), () -> export.accept(this.current));
         return this;
+    }
+
+    // ---- settings over slots ----
+
+    /** The model's slot for {@code id}, now holding {@code value} and reaching {@code sink}. */
+    @SuppressWarnings("unchecked")
+    private <T> Slot<T> slot(String id, T value, Consumer<T> sink) {
+        Slot<T> slot = (Slot<T>) SLOTS.computeIfAbsent(model(), m -> new HashMap<>()).computeIfAbsent(id, k -> new Slot<>());
+        slot.value = value;
+        slot.sink = sink;
+        return slot;
+    }
+
+    /** The model's setting {@code id}, added on the first page built on the model. */
+    @SuppressWarnings("unchecked")
+    private <T> Setting<T> setting(String id, T defaultValue, Slot<T> slot) {
+        for (Setting<?> s : model().settings()) {
+            if (s.id().equals(id)) {
+                return (Setting<T>) s;
+            }
+        }
+        return model().add(Setting.of(id, defaultValue, () -> slot.value, v -> {
+            slot.value = v;
+            slot.sink.accept(v);
+        }));
+    }
+
+    /** One part of the theme choice as its own setting; "" while the mod wears its own look with no choice. */
+    private Setting<String> part(Slot<ThemeChoice> theme, String id, ThemeChoice fallback,
+                                 java.util.function.Function<ThemeChoice, String> of) {
+        for (Setting<?> s : model().settings()) {
+            if (s.id().equals(id)) {
+                @SuppressWarnings("unchecked")
+                Setting<String> found = (Setting<String>) s;
+                return found;
+            }
+        }
+        String own = this.own.id();
+        return model().add(Setting.of(id, fallback == null ? "" : of.apply(fallback),
+                () -> theme.value == null ? "" : of.apply(theme.value), v -> {
+                    theme.value = with(own, theme.value, id, v);
+                    theme.sink.accept(theme.value);
+                }));
+    }
+
+    /** {@code c} with one part replaced; a family on no choice starts from that family's first chroma. */
+    private static ThemeChoice with(String ownId, ThemeChoice c, String part, String v) {
+        if (part.equals("theme.family")) {
+            if (v == null || v.isEmpty()) {
+                return null;
+            }
+            if (c == null) {
+                ThemeFamily f = Themes.family(ownId, v);
+                return new ThemeChoice(v, f == null ? "" : f.first().id(), ThemeChoice.Variant.AUTO);
+            }
+            return new ThemeChoice(v, c.chroma(), c.variant(), c.accent());
+        }
+        if (c == null) {
+            return null;
+        }
+        return switch (part) {
+            case "theme.chroma" -> new ThemeChoice(c.family(), v, c.variant(), c.accent());
+            case "theme.variant" -> new ThemeChoice(c.family(), c.chroma(), ThemeChoice.Variant.parse(v), c.accent());
+            default -> c.withAccent(v);
+        };
+    }
+
+    /** Declares rows in tab {@code id} while a later tab exists. */
+    private void into(String id, Runnable rows) {
+        this.addingTo = id;
+        try {
+            rows.run();
+        } finally {
+            this.addingTo = null;
+        }
+    }
+
+    /** The Advanced tab, declared on first use so a page without its rows shows none. */
+    private ThemePickerPanel advanced() {
+        if (!this.advanced) {
+            tab(ADVANCED, this.words.get("minuit.picker.tab.advanced"));
+            this.advanced = true;
+        }
+        return this;
+    }
+
+    private static int indexOf(List<ScreenBackground> all, String id) {
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     private String backgroundName(String id) {
@@ -198,21 +390,13 @@ public final class ThemePickerPanel extends PanelComponent {
         return name == null || name.equals(key) ? id : name;
     }
 
-    @Override
-    public int width() {
-        return WIDTH;
-    }
-
-    @Override
-    public int height() {
-        return HEIGHT + this.rows * OPTION_ROW + VERSION_ROW;
-    }
+    // ---- rows of the theme ----
 
     /** One card of a grid: the look it shows, its name, what a click picks. */
     private record Card(Theme look, String name, ThemeChoice choice) {
     }
 
-    private void addFamilies() {
+    private void addFamilies(Setting<String> family, Setting<String> chroma) {
         List<Card> cards = new ArrayList<>();
         Card chosen = null;
         if (hasOwnLook()) {
@@ -225,25 +409,28 @@ public final class ThemePickerPanel extends PanelComponent {
             }
         }
         Card ownCard = chosen;
-        for (ThemeFamily family : Themes.families(this.own.id())) {
-            ThemeFamily.Chroma first = family.first();
-            Card card = new Card(look(family, first), this.words.get(family.nameKey()),
-                    new ThemeChoice(family.id(), first.id(), variant(), accent()));
+        for (ThemeFamily f : Themes.families(this.own.id())) {
+            ThemeFamily.Chroma first = f.first();
+            Card card = new Card(look(f, first), this.words.get(f.nameKey()),
+                    new ThemeChoice(f.id(), first.id(), variant(), accent()));
             cards.add(card);
-            if (ownCard == null && family == chosenFamily()) {
+            if (ownCard == null && f == chosenFamily()) {
                 chosen = card;
             }
         }
-        scrolled(FAMILY_SCROLL, FAMILY_GRID, COLUMNS, cards, chosen, CARD_H, ROW_STEP,
+        grid(cards, chosen, COLUMNS, CARD_W, CARD_H, ROW_STEP,
                 (d, theme, card, cell, glow, selected) -> ThemePreview.paint(d, theme, card.look(), card.name(), cell,
                         glow, selected));
+        tracks(family, chroma);
     }
 
-    private void addChromas() {
+    private void addChromas(Setting<String> chromaSetting) {
         ThemeFamily family = chosenFamily();
         if (family == null) {
+            group(this.words.get("minuit.picker.own_note"));
             return;
         }
+        group(this.words.get("minuit.picker.chroma"));
         List<Card> cards = new ArrayList<>();
         Card chosen = null;
         List<ThemeFamily.Chroma> chromas = new ArrayList<>();
@@ -261,74 +448,88 @@ public final class ThemePickerPanel extends PanelComponent {
                 chosen = card;
             }
         }
-        scrolled(CHROMA_SCROLL, CHROMA_GRID, CHIP_COLUMNS, cards, chosen, CHIP_H, CHIP_STEP,
+        grid(cards, chosen, CHIP_COLUMNS, 0, CHIP_H, CHIP_STEP,
                 (d, theme, card, cell, glow, selected) -> ThemePreview.paintPalette(d, theme, card.look(), card.name(),
                         cell, glow, selected));
+        tracks(chromaSetting);
     }
 
-    /** A grid of cards in a scroll box, opened scrolled to the chosen card. */
-    private void scrolled(Box box, Box grid, int columns, List<Card> cards, Card chosen, int cellH, int step,
-                          GridComponent.GlowingCell<Card> paint) {
-        ScrollComponent scroll = add(new ScrollComponent(at(box)));
-        scroll.bottomRoom = 4;
-        scroll.step = step;
-        GridComponent<Card> cells = scroll.add(new GridComponent<>(at(grid), columns, cellH, GAP, step - cellH, cards,
-                GridComponent.glowing(paint), card -> this.pick.accept(card.choice())).selected(chosen));
-        if (chosen != null) {
-            Box cell = cells.cell(cards.indexOf(chosen));
-            scroll.reveal(new Box("chosen", cell.x(), cell.y() - 2, cell.w(), cell.h() + 6));
-        }
+    /** A full-width block of cards; {@code cellW} 0 spreads the columns over the row. */
+    private void grid(List<Card> cards, Card chosen, int columns, int cellW, int cellH, int step,
+                      GridComponent.GlowingCell<Card> paint) {
+        int rows = (cards.size() + columns - 1) / columns;
+        int height = Math.max(1, rows) * step + 2;
+        block(height, box -> {
+            int w = cellW == 0 ? box.w() - 4 : columns * cellW + (columns - 1) * GAP;
+            return new GridComponent<>(new Box("cards", box.x() + 2, box.y() + 2, w, cellH), columns, cellH, GAP,
+                    step - cellH, cards, GridComponent.glowing(paint), card -> this.pick.accept(card.choice()))
+                    .selected(chosen)
+                    .deselectOnEmpty(false);
+        });
     }
 
-    private void addVariants() {
+    private void addVariants(Setting<String> variantSetting) {
         ThemeFamily family = chosenFamily();
         ThemeFamily.Chroma chroma = family == null ? null : chosenChroma(family);
         ThemeChoice.Variant[] variants = {ThemeChoice.Variant.LIGHT, ThemeChoice.Variant.DARK, ThemeChoice.Variant.GLASS,
                 ThemeChoice.Variant.AUTO};
-        Box[] cells = at(VARIANT_ROW).columns(variants.length, 4);
-        for (int i = 0; i < variants.length; i++) {
-            ThemeChoice.Variant variant = variants[i];
-            ButtonComponent button = add(new ButtonComponent(cells[i], this.words.get("minuit.picker." + variant.id()),
-                    () -> this.pick.accept(new ThemeChoice(this.current.family(), this.current.chroma(), variant, accent()))));
-            button.selected(chroma != null && variant == variant());
-            button.active(chroma != null && chroma.has(variant));
-            if (variant == ThemeChoice.Variant.AUTO) {
-                button.tooltip(this.words.get("minuit.picker.auto_tip"));
-            }
+        List<String> labels = new ArrayList<>(variants.length);
+        int w = 0;
+        for (ThemeChoice.Variant v : variants) {
+            String label = this.words.get("minuit.picker." + v.id());
+            labels.add(label);
+            w += TextMeasure.width(label) + 10;
         }
+        int width = w;
+        custom(this.words.get("minuit.picker.variant"), this.words.get("minuit.picker.variant_desc"), 14, box -> {
+            Set<Integer> on = new LinkedHashSet<>();
+            if (chroma != null) {
+                on.add(java.util.Arrays.asList(variants).indexOf(variant()));
+            }
+            ToggleGroupComponent group = new ToggleGroupComponent(
+                    new Box("variants", box.x() + box.w() - Math.min(width, box.w()), box.y(), Math.min(width, box.w()), box.h()),
+                    labels, ToggleGroupComponent.Mode.SINGLE, on, picked -> {
+                        if (!picked.isEmpty() && this.current != null) {
+                            ThemeChoice.Variant v = variants[picked.iterator().next()];
+                            this.pick.accept(new ThemeChoice(this.current.family(), this.current.chroma(), v, accent()));
+                        }
+                    }).required(true);
+            for (int i = 0; i < variants.length; i++) {
+                group.disabled(i, chroma == null || !chroma.has(variants[i]));
+            }
+            return group;
+        }).tracks(variantSetting).enabledWhen(() -> chroma != null);
     }
 
-    /**
-     * The accent overlay row: "None" as wide as two swatches, then a square per preset. A swatch's
-     * colour chip is the button's content, centred on its face.
-     */
-    private void addAccents() {
-        Box row = at(ACCENT_ROW);
+    /** A header, then "None" and a swatch per {@link Accent#presets()}. */
+    private void addAccents(Setting<String> accentSetting) {
         boolean on = chosenFamily() != null;
-        ButtonComponent none = add(new ButtonComponent(new Box("accent none", row.x(), row.y(), 2 * SWATCH + 4, SWATCH),
-                this.words.get("minuit.picker.accent_none"), () -> this.pick.accept(this.current.withAccent(""))));
-        none.selected(on && accent().isEmpty()).active(on);
-        int x = row.x() + 2 * SWATCH + 8;
-        for (Accent a : Accent.presets()) {
-            ButtonComponent swatch = add(new ButtonComponent(new Box("accent " + a.id(), x, row.y(), SWATCH, SWATCH), "",
-                    () -> this.pick.accept(this.current.withAccent(a.id()))));
-            swatch.selected(on && a.id().equals(accent())).active(on)
-                    .tooltip(this.words.get("minuit.picker.accent." + a.id()));
-            // The chip rides the face (h - lip), so it centres on what reads as the button and sinks with it.
-            swatch.content((dd, fx, fy, fw, fh, ink) -> {
-                Palette p = this.theme.palette();
-                int color = a.on(p);
-                if (!swatch.active) {
-                    color = Shapes.mix(color, p.disabled(), 0.6F);
+        List<Accent> presets = Accent.presets();
+        group(this.words.get("minuit.picker.accent"));
+        block(16, box -> {
+            SettingsPanel.Strip strip = new SettingsPanel.Strip(new Box("accent", box.x() + 2, box.y(), box.w() - 4, 14));
+            String noneLabel = this.words.get("minuit.picker.accent_none");
+            ButtonComponent none = strip.add(ButtonComponent.small(new Box("accent none", 0, 0,
+                    TextMeasure.width(noneLabel) + 12, 14), noneLabel, () -> this.pick.accept(this.current.withAccent(""))));
+            none.selected(on && accent().isEmpty());
+            int[] colours = new int[presets.size()];
+            String[] names = new String[presets.size()];
+            int at = -1;
+            for (int i = 0; i < presets.size(); i++) {
+                colours[i] = presets.get(i).on(this.theme.palette());
+                names[i] = this.words.get("minuit.picker.accent." + presets.get(i).id());
+                if (on && presets.get(i).id().equals(accent())) {
+                    at = i;
                 }
-                int side = fw - 8;
-                int cy = fy + (fh - side) / 2;
-                dd.fill(fx + 4, cy, fx + 4 + side, cy + side, color);
-            });
-            this.swatches.add(swatch);
-            x += SWATCH + 4;
-        }
+            }
+            strip.add(new SwatchPickerComponent(new Box("accents", 0, 0, 0, 0), colours, at,
+                    i -> this.pick.accept(this.current.withAccent(presets.get(i).id())))
+                    .columns(colours.length).names(names));
+            return strip;
+        }).tracks(accentSetting).enabledWhen(() -> on);
     }
+
+    // ---- the choice ----
 
     /** True when the mod registered a look of its own, one the player can go back to. */
     private boolean hasOwnLook() {
@@ -382,39 +583,4 @@ public final class ThemePickerPanel extends PanelComponent {
     private Theme look(ThemeFamily family, ThemeFamily.Chroma chroma) {
         return new Theme(family.id(), chroma.palette(variant()), family.frame());
     }
-
-    @Override
-    public List<Box> textBoxes() {
-        List<Box> boxes = new ArrayList<>(super.textBoxes());
-        boxes.add(at(new Box("title", titleX(), TITLE.y(), TITLE.w() - (titleX() - TITLE.x()), LINE)));
-        for (Box label : List.of(FAMILY_LABEL, CHROMA_LABEL, VARIANT_LABEL, ACCENT_LABEL)) {
-            boxes.add(at(label));
-        }
-        return boxes;
-    }
-
-    @Override
-    protected void drawBackground(Draw d, int mx, int my) {
-        Palette p = this.theme.palette();
-        FrameStyle frame = this.theme.frame();
-        frame.panel(d, p, this.left, this.top, WIDTH, height());
-        Box header = at(HEADER);
-        frame.header(d, p, header.x(), header.y(), header.w(), header.h());
-        d.textIn(this.words.get("minuit.picker.title"),
-                at(new Box("title", titleX(), TITLE.y(), TITLE.w() - (titleX() - TITLE.x()), LINE)), p.text());
-        d.textIn(this.words.get("minuit.picker.family"), at(FAMILY_LABEL), p.textSoft());
-        d.textIn(this.words.get("minuit.picker.variant"), at(VARIANT_LABEL), p.textSoft());
-        d.textIn(this.words.get("minuit.picker.accent"), at(ACCENT_LABEL), p.textSoft());
-        if (this.backgroundLabel != null) {
-            d.textIn(this.words.get("minuit.picker.background"), at(this.backgroundLabel), p.textSoft());
-        }
-        if (chosenFamily() == null) {
-            d.textIn(this.words.get("minuit.picker.own_note"), at(CHROMA_LABEL), p.textFaint());
-        } else {
-            d.textIn(this.words.get("minuit.picker.chroma"), at(CHROMA_LABEL), p.textSoft());
-        }
-        String version = "minuit " + dev.dryaides.minuit.internal.MinuitVersion.VERSION;
-        d.text(version, this.left + WIDTH - 8 - d.width(version), this.top + height() - 6 - 8, p.textFaint());
-    }
-
 }

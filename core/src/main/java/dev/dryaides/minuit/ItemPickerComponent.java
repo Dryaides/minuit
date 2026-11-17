@@ -76,7 +76,6 @@ public class ItemPickerComponent extends BaseComponent implements ItemSource, It
     private int scroll;
     /** The keyboard's cell in {@link #shown}, or -1 while the keyboard is in the field. */
     private int cursor = -1;
-    private List<String> itemLines;
 
     public ItemPickerComponent(Box box, Words words, ItemLookup items, Consumer<String> onPick) {
         super(box);
@@ -359,7 +358,6 @@ public class ItemPickerComponent extends BaseComponent implements ItemSource, It
         if (items.isEmpty()) {
             d.centered(this.words.get("minuit.items.none"), grid.x() + grid.w() / 2, grid.y() + (grid.h() - 8) / 2,
                     p.textFaint());
-            this.itemLines = null;
             return;
         }
         int over = hovered ? indexAt(mx, my) : -1;
@@ -387,8 +385,6 @@ public class ItemPickerComponent extends BaseComponent implements ItemSource, It
         int barX = barX(this.frame);
         boolean lit = this.bar.dragging() || this.active && this.bar.overThumb(mx, my, barX, grid.y() + 2, grid.h() - 4);
         this.bar.draw(d, theme, barX, grid.y() + 2, grid.h() - 4, lit);
-        // The game's lines go to tooltipAt, so the page's TipDelay draws them in the theme's popup.
-        this.itemLines = over < 0 ? null : d.itemTooltipLines(ItemView.of(items.get(over)));
     }
 
     @Override
@@ -403,11 +399,9 @@ public class ItemPickerComponent extends BaseComponent implements ItemSource, It
         if (index < 0) {
             return super.tooltipAt(mx, my);
         }
-        if (this.itemLines != null) {
-            return this.itemLines;
-        }
-        String name = this.lookup.name(shown().get(index));
-        return name == null || name.isBlank() ? null : List.of(name);
+        String id = shown().get(index);
+        String name = this.lookup.name(id);
+        return name == null || name.isBlank() ? null : TipLines.item(ItemView.of(id), name);
     }
 
     // --- input ---------------------------------------------------------------------------------

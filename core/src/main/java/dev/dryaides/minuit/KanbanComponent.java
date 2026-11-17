@@ -953,9 +953,6 @@ public class KanbanComponent<T> extends BaseComponent {
         if (dragged != null) {
             drawFloating(d, t);
         }
-        if (tipItem != null && tooltip == null) {
-            d.itemTooltip(tipItem, mx, my); // the item is the card's content: the game's own tooltip
-        }
     }
 
     private void drawColumn(Draw d, Theme t, int column, int mx, int my, boolean hovered) {
@@ -1182,8 +1179,11 @@ public class KanbanComponent<T> extends BaseComponent {
         if (!visible) {
             return null;
         }
-        if (dragged != null || armed != null || tipItem != null) {
+        if (dragged != null || armed != null) {
             return List.of();
+        }
+        if (tipItem != null) {
+            return tooltip == null ? ItemArt.nameTip(tipItem) : List.of();
         }
         if (active) {
             layout();

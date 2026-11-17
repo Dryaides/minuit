@@ -20,7 +20,7 @@ import java.util.List;
 public class EmptyStateComponent extends BaseComponent {
 
     private static final int GAP = 6;
-    private static final int BUTTON_H = 16;
+    private static final int BUTTON_H = ButtonComponent.CONTROL_HEIGHT;
     private static final int BUTTON_PAD = 12;
     private static final int SIDE = 6;
     /** Glyphs up to this size are built-in ones and drawn at twice their size. */

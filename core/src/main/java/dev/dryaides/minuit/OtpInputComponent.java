@@ -39,7 +39,6 @@ public class OtpInputComponent extends BaseComponent {
     private IntPredicate filter = c -> c >= '0' && c <= '9';
     private boolean mask;
     private boolean upper;
-    private boolean invalid;
     private int groupEvery;
     private Consumer<String> onComplete;
     private String lastComplete;
@@ -94,14 +93,25 @@ public class OtpInputComponent extends BaseComponent {
         return this;
     }
 
-    /** Marks the boxes as wrong, in red, until you say otherwise: for a code that was refused. */
+    /**
+     * Marks the boxes as wrong, in red, with {@code message} as their tip: for a code that was refused.
+     * No message clears it, as on {@link TextFieldComponent#invalid(String...)}; here {@code invalid()} alone is the
+     * getter, so clear with {@code invalid(new String[0])} or {@code invalid(false)}.
+     */
+    @Incubating
+    public OtpInputComponent invalid(String... message) {
+        markInvalid(message);
+        return this;
+    }
+
+    /** The same without a tip; {@link #invalid(String...)} is the one to use. */
     public OtpInputComponent invalid(boolean invalid) {
-        this.invalid = invalid;
+        markInvalid(invalid);
         return this;
     }
 
     public boolean invalid() {
-        return invalid;
+        return markedInvalid();
     }
 
     public OtpInputComponent active(boolean active) {
@@ -334,7 +344,6 @@ public class OtpInputComponent extends BaseComponent {
             return;
         }
         int ink = !active ? FormLook.fieldDisabled(p, frame) : frame.fieldText(p);
-        int alert = FormLook.alertEdge(p);
         for (int i = 0; i < length; i++) {
             int cx = cellX(i);
             boolean here = live && (i == caret || allMarked);
@@ -348,13 +357,22 @@ public class OtpInputComponent extends BaseComponent {
                 int mid = cx + boxW / 2;
                 d.fill(mid, RowLook.textY(y, h) - 1, mid + 1, RowLook.textY(y, h) + FormLook.FONT_H, ink);
             }
-            if (invalid) {
-                frame.plate(d, p, cx, y, boxW, h, 0, alert);
-            }
             if (groupEvery > 0 && groupEvery < length && i < length - 1 && (i + 1) % groupEvery == 0) {
                 int dashX = cx + boxW + (GROUP_GAP - DASH_W) / 2;
                 d.fill(dashX, y + h / 2, dashX + DASH_W, y + h / 2 + 1, active ? Ink.soft(p, FormLook.surface(p)) : p.disabledText());
             }
+        }
+    }
+
+    @Override
+    void drawInvalid(Draw d, Theme t) {
+        int boxW = boxW();
+        if (boxW < MIN_BOX) {
+            super.drawInvalid(d, t);
+            return;
+        }
+        for (int i = 0; i < length; i++) {
+            FormLook.invalidRing(d, t, cellX(i), y, boxW, h);
         }
     }
 

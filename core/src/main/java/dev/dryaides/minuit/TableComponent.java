@@ -34,7 +34,7 @@ import java.util.function.Function;
  * select it, double click or press Enter to activate it. While the table has focus (click it or Tab to
  * it) the up, down, Home, End, Page Up and Page Down keys move the selection.
  */
-public class TableComponent<T> extends BaseComponent implements ItemSource {
+public class TableComponent<T> extends BaseComponent implements ItemSource, Deselectable {
     /** The width kept for the scroll bar, when the rows overflow. */
     static final int BAR = ScrollBar.WIDTH;
     /** The row height that holds a 16 px item whole. */
@@ -141,6 +141,7 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
     private int sortColumn = -1;
     private SortDirection sortDirection = SortDirection.NONE;
     private T selected;
+    private final Deselectable.State deselection = new Deselectable.State();
     private int selectedIndex = -1;
 
     private final ScrollBar bar = new ScrollBar();
@@ -150,7 +151,6 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
     private Box[] cellBoxes = new Box[0];
     private final RowLook.HoverFade hover = new RowLook.HoverFade();
     private boolean itemTooltips = true;
-    private boolean itemTipShown;
     private int lastClickRow = -1;
     private long lastClickAt;
 
@@ -328,6 +328,26 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
         sortBy(column, next);
         BaseComponent.click();
         onSort.accept(sortColumn, sortDirection);
+    }
+
+    /** False keeps the selection when the player clicks the table's empty space or the panel clears ({@link Deselectable}). */
+    @Incubating
+    public TableComponent<T> deselectOnEmpty(boolean on) {
+        this.deselection.on = on;
+        return this;
+    }
+
+    /** Runs when the player clears the selection ({@link Deselectable}); {@link #onSelect} does not run. */
+    @Incubating
+    public TableComponent<T> onDeselect(Runnable callback) {
+        this.deselection.onDeselect = callback;
+        return this;
+    }
+
+    @Override
+    @Incubating
+    public boolean deselect() {
+        return this.deselection.clear(selected() != null, () -> select(null));
     }
 
     /** The selected item, or null. */
@@ -535,7 +555,6 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
         int[] edges = columnEdges();
         drawRows(d, theme, edges, mouseX, mouseY, hovered);
         drawHeader(d, theme, edges, mouseX, mouseY, hovered);
-        itemTipShown = active && hovered && !bar.dragging() && showItemTip(d, mouseX, mouseY);
         if (overflows() && rowsHeight() > 0 && RowLook.barFits(w, h, BAR)) {
             bar.draw(d, theme, barX(), trackY(), trackH(), active && hovered && inBar(mouseX, mouseY));
             if (!active) {
@@ -684,15 +703,6 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
         return col.icon == null ? null : col.icon.apply(view.get(row));
     }
 
-    /** The game's tooltip for the item cell under the pointer, when no tooltip of yours is set. */
-    private boolean showItemTip(Draw d, int mouseX, int mouseY) {
-        if (!itemTooltips || (tooltip != null && !tooltip.isEmpty())) {
-            return false;
-        }
-        IconArt art = artAt(mouseX, mouseY);
-        return art != null && ItemArt.hoverTooltip(d, art, mouseX, mouseY);
-    }
-
     /** The item of the cell under the pointer, for the recipe keys of JEI, REI or EMI. */
     @Override
     public ItemView itemAt(double mouseX, double mouseY) {
@@ -754,7 +764,7 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
             return own;
         }
         if (itemTooltips && active && artAt(mouseX, mouseY) instanceof ItemView item) {
-            return itemTipShown ? List.of() : ItemArt.nameTip(item);
+            return ItemArt.nameTip(item);
         }
         String cut = cutTextAt(mouseX, mouseY);
         return cut == null ? own : List.of(cut);
@@ -806,6 +816,7 @@ public class TableComponent<T> extends BaseComponent implements ItemSource {
         }
         int row = indexAt(mouseX, mouseY);
         if (row < 0) {
+            deselect();
             return true;
         }
         long now = BaseComponent.clock().getAsLong();

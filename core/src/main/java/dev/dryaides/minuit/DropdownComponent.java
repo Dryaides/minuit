@@ -1,12 +1,21 @@
 package dev.dryaides.minuit;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /**
  * A closed button with an arrow; a click lays its list over the panel through {@link PanelComponent#overlay}.
  * The list has group headers and entries, each with its own state and action. The list may be wider
  * than the button: it takes {@code listX} and {@code listW} from the panel.
+ *
+ * <p>For a plain select of a few options, {@link #of(Box, List, int, IntConsumer)} builds the entries and opens
+ * the list in the {@link OverlayLayer} itself, with no panel to hand it to:
+ * <pre>{@code
+ * add(DropdownComponent.of(new Box("mode", 10, 30, 90, 20), List.of("Easy", "Normal", "Hard"), 1, i -> mode = i));
+ * }</pre>
  */
 public final class DropdownComponent extends BaseComponent {
 
@@ -47,15 +56,89 @@ public final class DropdownComponent extends BaseComponent {
     public List<Line> lines = List.of();
     private final int listX;
     private final int listW;
-    private final Consumer<BaseComponent> show;
+    private Consumer<BaseComponent> show;
+    /** The list this dropdown opened in the overlay layer itself, when no panel took it. */
+    private BaseComponent openList;
+    private List<String> choices = List.of();
+    private int selected = -1;
+    private IntConsumer onSelect;
 
-    /** @param show the panel's overlay setter: the list to open it, null to close it */
+    /**
+     * @param show the panel's overlay setter: the list to open it, null to close it; null for none, and the
+     *             dropdown then opens its list in the {@link OverlayLayer} itself
+     */
     public DropdownComponent(Box box, String label, int listX, int listW, Consumer<BaseComponent> show) {
         super(box);
         this.label = label;
         this.listX = listX;
         this.listW = listW;
+        this.show = show != null ? show : open -> this.openList = open;
+    }
+
+    /**
+     * A plain select: one entry per label, the one at {@code selected} marked and shown on the button (none when
+     * out of range). A pick shows the new label, then calls {@code onSelect} with its index. A box of width 0
+     * takes {@link #closedWidth}, so no label is cut; a set width is the cap. The list is as wide as the box,
+     * 80 px at least, and opens under the box.
+     */
+    @Incubating
+    public static DropdownComponent of(Box box, List<String> labels, int selected, IntConsumer onSelect) {
+        if (box.w() <= 0) {
+            box = new Box(box.name(), box.x(), box.y(), closedWidth(labels), box.h());
+        }
+        DropdownComponent dropdown = new DropdownComponent(box, "", box.x(), Math.max(box.w(), 80), null);
+        dropdown.choices = List.copyOf(labels);
+        dropdown.onSelect = onSelect;
+        dropdown.fill(selected);
+        return dropdown;
+    }
+
+    /** As {@link #of(Box, List, int, IntConsumer)} over values, each shown by {@code label}. */
+    @Incubating
+    public static <T> DropdownComponent of(Box box, List<T> values, Function<T, String> label, T selected,
+                                           Consumer<T> onSelect) {
+        List<T> copy = List.copyOf(values);
+        List<String> labels = new ArrayList<>(copy.size());
+        for (T value : copy) {
+            labels.add(label.apply(value));
+        }
+        return of(box, labels, copy.indexOf(selected), onSelect == null ? null : i -> onSelect.accept(copy.get(i)));
+    }
+
+    /** The index picked in a dropdown built by {@code of}, -1 for none. */
+    @Incubating
+    public int selected() {
+        return this.selected;
+    }
+
+    /** Marks the entry at {@code index} of a dropdown built by {@code of}, without calling back. */
+    @Incubating
+    public DropdownComponent selected(int index) {
+        fill(index);
+        return this;
+    }
+
+    /** Opens the list through a panel's overlay instead of the layer: {@link SettingsPanel} keeps its own. */
+    DropdownComponent hostedBy(Consumer<BaseComponent> show) {
         this.show = show;
+        return this;
+    }
+
+    private void fill(int at) {
+        this.selected = at >= 0 && at < this.choices.size() ? at : -1;
+        this.label = this.selected >= 0 ? this.choices.get(this.selected) : "";
+        List<Line> entries = new ArrayList<>(this.choices.size());
+        for (int i = 0; i < this.choices.size(); i++) {
+            int index = i;
+            entries.add(new Entry(this.choices.get(i), "", "", "", i == this.selected ? State.SELECTED : State.SELECTABLE,
+                    -1F, null, () -> {
+                        fill(index);
+                        if (this.onSelect != null) {
+                            this.onSelect.accept(index);
+                        }
+                    }));
+        }
+        this.lines = entries;
     }
 
     /** The list's height for these lines, frame included, in the vanilla family. */
@@ -102,9 +185,44 @@ public final class DropdownComponent extends BaseComponent {
             textColor = this.primary ? p.primaryText() : Shapes.textFor(p, p.raisedText(), base);
         }
         IconArt caret = theme.icon(Icon.CARET);
-        d.textIn(this.label, new Box("", this.x + 5, this.y, this.w - 14 - caret.width(), this.h), textColor);
+        d.textIn(this.label, new Box("", this.x + TEXT_LEFT, this.y, this.w - CHROME + CARET_W - caret.width(), this.h),
+                textColor);
         caret.draw(d, this.x + this.w - 5 - caret.width(), Draw.iconTop(this.y + (this.h - 8) / 2, caret.height()),
                 textColor, this.active ? 1F : 0.55F);
+        BaseComponent open = this.openList;
+        if (open != null) {
+            open.placeOverlay(theme, FREE);
+            d.overlay(open, mx, my, (on, px, py) -> open.draw(on, theme, px, py, this.delta)).keys()
+                    .openWhile(() -> this.openList == open)
+                    .onClose(() -> {
+                        if (this.openList == open) {
+                            this.openList = null;
+                        }
+                    });
+        }
+    }
+
+    private static final int TEXT_LEFT = 5;
+    private static final int CARET_W = Icon.CARET.glyph().width();
+    /** What the closed box draws besides its label: 5 px left, the caret, 5 px around it and 4 px right. */
+    private static final int CHROME = 14 + CARET_W;
+
+    /** The closed width that shows the widest of {@code labels} whole beside the default caret. */
+    @Incubating
+    public static int closedWidth(List<String> labels) {
+        int widest = 0;
+        for (String label : labels) {
+            widest = Math.max(widest, TextMeasure.width(label));
+        }
+        return widest + CHROME;
+    }
+
+    /** No panel area to stay in: the self-hosted list always opens under the box. */
+    private static final Box FREE = new Box("", -100_000, -100_000, 200_000, 200_000);
+
+    /** The list opened by {@link #open}, while it is open and no panel took it. */
+    BaseComponent openList() {
+        return this.openList;
     }
 
     @Override

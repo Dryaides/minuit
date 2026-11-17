@@ -15,8 +15,6 @@ package dev.dryaides.minuit;
 public class HudWidget<C extends BaseComponent> extends HudPart {
 
     public final C component;
-    private long lastMs = Long.MIN_VALUE;
-    private float frameTicks = 1F;
 
     public HudWidget(String modId, String id, HudAnchor anchor, C component) {
         super(modId, id, anchor, component.w, component.h);
@@ -26,12 +24,6 @@ public class HudWidget<C extends BaseComponent> extends HudPart {
     @Override
     protected void update(Draw d, float partial) {
         size(this.component.w, this.component.h);
-        long now = BaseComponent.clock().getAsLong();
-        if (!this.shown) {
-            this.lastMs = Long.MIN_VALUE;
-        }
-        this.frameTicks = this.lastMs == Long.MIN_VALUE ? 1F : Math.max(0F, (now - this.lastMs) / 50F);
-        this.lastMs = now;
     }
 
     @Override
@@ -39,7 +31,7 @@ public class HudWidget<C extends BaseComponent> extends HudPart {
         int shiftX = x - this.component.x;
         int shiftY = y - this.component.y;
         d.push(shiftX, shiftY, 1F);
-        this.component.draw(d, theme, Integer.MIN_VALUE / 2, Integer.MIN_VALUE / 2, this.frameTicks);
+        this.component.draw(d, theme, Integer.MIN_VALUE / 2, Integer.MIN_VALUE / 2, frameTicks());
         d.pop();
     }
 }

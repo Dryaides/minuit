@@ -13,7 +13,9 @@ public enum Slide {
     /** From the right: on to the next screen, as a tab further right. */
     RIGHT(1, 0),
     UP(0, -1),
-    DOWN(0, 1);
+    DOWN(0, 1),
+    /** No motion: the panel is in its place at once. */
+    NONE(0, 0);
 
     private final int dirX;
     private final int dirY;

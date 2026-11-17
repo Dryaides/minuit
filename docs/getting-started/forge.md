@@ -1,17 +1,17 @@
 # Forge
 
-Add the Modrinth Maven to `build.gradle`:
+Add the Dryaides Maven to `build.gradle`:
 
 ```groovy
 repositories {
     exclusiveContent {
         forRepository {
             maven {
-                name = "Modrinth"
-                url = "https://api.modrinth.com/maven"
+                name = "Dryaides"
+                url = "https://maven.dryaides.com/releases"
             }
         }
-        filter { includeGroup "maven.modrinth" }
+        filter { includeGroup "dev.dryaides" }
     }
 }
 ```
@@ -19,7 +19,7 @@ repositories {
 ```groovy
 dependencies {
     // ForgeGradle
-    implementation fg.deobf("maven.modrinth:minuit:2.0.1+1.20.1-forge")
+    implementation fg.deobf("dev.dryaides:minuit-forge-1.20.1:2.0.0")
 }
 ```
 

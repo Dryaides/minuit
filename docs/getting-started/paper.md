@@ -8,7 +8,7 @@ come from minuit's own Maven, not Modrinth:
 
 ```groovy
 repositories {
-    maven { url = "<MINUIT_MAVEN_URL>" } // not published yet
+    maven { url = "https://maven.dryaides.com/releases" }
 }
 dependencies {
     implementation "dev.dryaides:minuit-paper-26.1.2:2.0.1" // its POM pulls minuit-protocol

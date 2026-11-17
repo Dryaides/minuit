@@ -44,6 +44,8 @@ package dev.dryaides.minuit;
  *                     current and done steps, carousel dot); 0 takes the accent ({@link #markInk()})
  * @param slot         the face of an inventory slot where it differs from the well (bedrock light keeps the
  *                     game's dark slot under a lighter well); 0 takes the well ({@link #slotFace()})
+ * @param value        an amount of money or worth: a price, a balance, a reward (emerald green); 0 takes good
+ *                     ({@link #valueInk()})
  */
 public record Palette(int frame, int frameDark, int frameLight, int trim,
                       int surface, int surfaceEdge, int section, int well, int wellEdge,
@@ -53,7 +55,25 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
                       int accent, int accentDeep,
                       int good, int warn, int bad,
                       int destructive, int destructiveHover, int destructiveText,
-                      int track, int disabled, int disabledText, int shadow, int link, int backdrop, int line, int mark, int slot) {
+                      int track, int disabled, int disabledText, int shadow, int link, int backdrop, int line, int mark, int slot, int value) {
+
+    /** The form from before the value role: value takes good ({@link #valueInk()}). */
+    public Palette(int frame, int frameDark, int frameLight, int trim,
+                   int surface, int surfaceEdge, int section, int well, int wellEdge,
+                   int text, int textSoft, int textFaint,
+                   int raised, int raisedHover, int raisedText,
+                   int primary, int primaryHover, int primaryText,
+                   int accent, int accentDeep,
+                   int good, int warn, int bad,
+                   int destructive, int destructiveHover, int destructiveText,
+                   int track, int disabled, int disabledText, int shadow, int link, int backdrop, int line, int mark,
+                   int slot) {
+        this(frame, frameDark, frameLight, trim, surface, surfaceEdge, section, well, wellEdge,
+                text, textSoft, textFaint, raised, raisedHover, raisedText,
+                primary, primaryHover, primaryText, accent, accentDeep, good, warn, bad,
+                destructive, destructiveHover, destructiveText, track, disabled, disabledText, shadow,
+                link, backdrop, line, mark, slot, 0);
+    }
 
     /** The 1.x form, before the link, backdrop, line, mark and slot roles: those take their fallbacks. */
     public Palette(int frame, int frameDark, int frameLight, int trim,
@@ -79,6 +99,12 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
     /** The face of an inventory slot: {@link #slot} when the chroma sets one, else the well. */
     public int slotFace() {
         return this.slot == 0 ? this.well : this.slot;
+    }
+
+    /** The colour of an amount (price, balance, reward): {@link #value} when the chroma sets one, else good. */
+    @Incubating
+    public int valueInk() {
+        return this.value == 0 ? this.good : this.value;
     }
 
     /** The colour of a primary mark on the panel: {@link #mark} when the chroma sets one, else the accent. */
@@ -143,7 +169,8 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
         BACKDROP,
         LINE,
         MARK,
-        SLOT
+        SLOT,
+        VALUE
     }
 
     /** The colour this palette gives a role. */
@@ -184,6 +211,7 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
             case LINE -> this.line;
             case MARK -> this.mark;
             case SLOT -> this.slot;
+            case VALUE -> this.value;
         };
     }
 
@@ -195,7 +223,7 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
     /**
      * A builder seeded from a base palette: {@code Palette.builder(Themes.VANILLA.palette()).set(Role.PRIMARY,
      * 0xFF6236C4).build()}. A role set to 0 keeps its fallback ({@link #linkInk()}, {@link #markInk()},
-     * {@link #slotFace()}).
+     * {@link #slotFace()}, {@link #valueInk()}).
      */
     public static Builder builder(Palette base) {
         return new Builder(base);
@@ -219,7 +247,7 @@ public record Palette(int frame, int frameDark, int frameLight, int trim,
 
         public Palette build() {
             int[] v = this.values;
-            return new Palette(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15], v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], v[25], v[26], v[27], v[28], v[29], v[30], v[31], v[32], v[33], v[34]);
+            return new Palette(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15], v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], v[25], v[26], v[27], v[28], v[29], v[30], v[31], v[32], v[33], v[34], v[35]);
         }
     }
 }

@@ -1,6 +1,7 @@
 package bench.render;
 
 import dev.dryaides.minuit.internal.HostState;
+import dev.dryaides.minuit.internal.LayoutFindings;
 import bench.api.Demo;
 import bench.api.Scene;
 import com.google.gson.JsonObject;
@@ -53,7 +54,10 @@ public final class Main {
         String onlyArg = null;
         boolean add = false;
         boolean list = false;
+        boolean check = false;
+        boolean checkFail = false;
         int scale = 2;
+        String lang = "en_us";
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--demo" -> demoFilter = args[++i];
@@ -63,6 +67,9 @@ public final class Main {
                 case "--add" -> add = true;
                 case "--list" -> list = true;
                 case "--scale" -> scale = Integer.parseInt(args[++i]);
+                case "--lang" -> lang = args[++i];
+                case "--check" -> check = true;
+                case "--check-fail" -> { check = true; checkFail = true; }
                 default -> throw new IllegalArgumentException("unknown option " + args[i]);
             }
         }
@@ -75,7 +82,8 @@ public final class Main {
         dev.dryaides.minuit.internal.ImageFamily.install(new BenchImages(textures));
         TextMeasure.font = font::width;
         loadThemes(assets);
-        Words words = loadWords(assets);
+        Words words = loadWords(assets, lang);
+        HostState.language(lang);
         System.out.println("font: " + (font.game ? "the game's bitmap font (" + mcJar + ")" : "stand-in (no game jar found)"));
 
         // --only draws just these looks while the stage heights still fit every look of --themes, so that
@@ -87,6 +95,21 @@ public final class Main {
             specs.forEach(sp -> System.out.println(sp.family + ":" + sp.chroma + ":" + sp.variant.id()));
             return;
         }
+        java.io.PrintWriter report = null;
+        if (check) {
+            Files.createDirectories(out.resolve("check"));
+            report = new java.io.PrintWriter(Files.newBufferedWriter(out.resolve("check").resolve("findings-" + lang + ".tsv"),
+                    StandardCharsets.UTF_8, add ? new java.nio.file.OpenOption[]{java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND} : new java.nio.file.OpenOption[]{
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                    java.nio.file.StandardOpenOption.WRITE}));
+            if (!add) {
+                report.println("# demo	state	theme	language	uiScaleStep	component	box x,y,w,h	shown	full");
+            }
+            LayoutFindings.enable(true);
+            LayoutFindings.logTo(line -> { });
+        }
+        java.util.Map<String, Integer> cuts = new java.util.TreeMap<>();
         List<Demo> demos = discover(Path.of(System.getProperty("bench.classes")));
         if (demos.isEmpty()) {
             System.out.println("no demo found in bench/demos");
@@ -138,6 +161,9 @@ public final class Main {
                     try {
                         img = render(s, spec, scale, sim, words, font, textures);
                         rendered++;
+                        if (report != null) {
+                            cuts.merge(name, collect(report, name, s.name, spec), Integer::sum);
+                        }
                     } catch (Throwable t) {
                         failed++;
                         error = t.toString();
@@ -159,6 +185,15 @@ public final class Main {
             }
         }
         Gallery.writeIndex(out, font.game, scale);
+        if (report != null) {
+            report.close();
+            int total = cuts.values().stream().mapToInt(Integer::intValue).sum();
+            cuts.forEach((k, v) -> System.out.println("check " + k + ": " + v + " cut texts"));
+            System.out.println("check: " + total + " cut texts in " + lang + ", report " + out.resolve("check").resolve("findings-" + lang + ".tsv"));
+            if (checkFail && total > 0) {
+                System.exit(2);
+            }
+        }
         System.out.println("rendered " + rendered + " pictures, " + failed + " failed");
         if (!textures.missing.isEmpty()) {
             System.out.println("textures not found (drawn in magenta and black): " + textures.missing);
@@ -198,6 +233,23 @@ public final class Main {
             h = best;
         }
         return h;
+    }
+
+    /** Writes the findings of the frame just drawn, one tab-separated line each; returns how many. */
+    static int collect(java.io.PrintWriter report, String demo, String state, Spec spec) {
+        int n = LayoutFindings.size();
+        for (int i = 0; i < n; i++) {
+            if (LayoutFindings.kind(i) != LayoutFindings.CUT) {
+                continue;
+            }
+            var c = LayoutFindings.component(i);
+            report.println(String.join("	", demo, state, spec.label(), LayoutFindings.language(i),
+                    String.valueOf(LayoutFindings.uiScaleStep(i)), c == null ? "?" : c.getClass().getSimpleName(),
+                    Math.round(LayoutFindings.box(i, 0)) + "," + Math.round(LayoutFindings.box(i, 1)) + ","
+                            + Math.round(LayoutFindings.box(i, 2)) + "," + Math.round(LayoutFindings.box(i, 3)),
+                    LayoutFindings.shown(i), LayoutFindings.full(i)));
+        }
+        return n;
     }
 
     static BufferedImage render(StateDef s, Spec spec, int scale, Scene.Sim sim, Words words, BenchFont font, Textures textures) {
@@ -271,7 +323,11 @@ public final class Main {
     }
 
     static Words loadWords(Path assets) throws IOException {
-        Path lang = assets.resolve("minuit/lang/en_us.json");
+        return loadWords(assets, "en_us");
+    }
+
+    static Words loadWords(Path assets, String code) throws IOException {
+        Path lang = assets.resolve("minuit/lang/" + code + ".json");
         JsonObject table = JsonParser.parseString(Files.readString(lang, StandardCharsets.UTF_8)).getAsJsonObject();
         return (key, a) -> {
             if (!table.has(key)) {

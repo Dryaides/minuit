@@ -22,10 +22,17 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     private static final int TITLE_COMPACT = 13;
     private static final int PAD = 4;
     private static final int GRIP = 6;
+    private static final int STRIP_GAP = 2;
     private static final float STEP = 0.05F;
 
     private final String key;
-    private final PanelComponent content;
+    private PanelComponent content;
+    private TabsComponent strip;
+    private BaseComponent trailing;
+    private Slide tabSlide;
+    private java.util.function.IntFunction<PanelComponent> pageFor;
+    private int shownTab;
+    private Glide pageGlide;
     private final int homeX;
     private final int homeY;
     private String title = "";
@@ -46,6 +53,11 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     private int dx;
     private int dy;
     private float scale = 1F;
+    private float defaultScale = 1F;
+    /** True once the player has a scale of their own, saved or set this session; only then does it beat defaultScale. */
+    private boolean savedScale;
+    private int laidW;
+    private int laidH;
     private Drag drag = Drag.NONE;
     private double grabX;
     private double grabY;
@@ -68,7 +80,8 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         if (saved != null) {
             this.dx = saved.dx();
             this.dy = saved.dy();
-            this.scale = Float.isFinite(saved.scale()) ? saved.scale() : 1F;
+            this.savedScale = Float.isFinite(saved.scale()) && saved.scale() > 0F;
+            this.scale = this.savedScale ? saved.scale() : 1F;
             this.savedCollapsed = saved.collapsed();
         }
         place();
@@ -173,6 +186,20 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     }
 
 
+    /**
+     * The scale the window opens at and {@link #reset} goes back to, and the fixed scale of a window
+     * that is not resizable; a scale the player saved still wins on open. 1 by default.
+     */
+    @Incubating
+    public WindowComponent defaultScale(float scale) {
+        this.defaultScale = Float.isFinite(scale) && scale > 0 ? scale : 1F;
+        if (!this.savedScale) {
+            this.scale = this.defaultScale;
+        }
+        place();
+        return this;
+    }
+
     public float scale() {
         return this.scale;
     }
@@ -202,11 +229,13 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     /** Applies scale bounds and keeps the window on screen; sets the widget's box. */
     private void place() {
         if (!this.resizable) {
-            this.scale = 1F;
+            this.scale = this.defaultScale;
         }
         this.scale = Maths.clamp(this.scale, minScale(), maxScale());
+        this.laidW = this.content.width();
+        this.laidH = this.content.height();
         this.w = Math.round(this.content.width() * this.scale) + 2 * PAD;
-        this.h = this.collapsed ? top() : top() + Math.round(this.content.height() * this.scale) + PAD;
+        this.h = this.collapsed ? titleH() : top() + Math.round(this.content.height() * this.scale) + PAD;
         int left = this.homeX + this.dx;
         int top = this.homeY + this.dy;
         if (this.screen != null) {
@@ -217,17 +246,32 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         }
         this.x = left;
         this.y = top;
+        placeStrip();
+    }
+
+    private void placeStrip() {
+        if (this.strip != null) {
+            this.strip.x = this.x + PAD;
+            this.strip.y = this.y + titleH() + STRIP_GAP / 2;
+            this.strip.w = this.w - 2 * PAD - (this.trailing == null ? 0 : this.trailing.w + 4);
+            this.strip.h = ButtonComponent.CONTROL_HEIGHT;
+            if (this.trailing != null) {
+                this.trailing.x = this.x + this.w - PAD - this.trailing.w;
+                this.trailing.y = this.strip.y + (ButtonComponent.CONTROL_HEIGHT - this.trailing.h) / 2;
+            }
+        }
     }
 
     private void save() {
-        layouts.put(this.key, new LayoutStore.Layout(this.dx, this.dy, this.scale, this.collapsed));
+        layouts.put(this.key, new LayoutStore.Layout(this.dx, this.dy, this.savedScale ? this.scale : 0F, this.collapsed));
     }
 
     /** Back to the default place and scale, saved as such. */
     public void reset() {
         this.dx = 0;
         this.dy = 0;
-        this.scale = 1F;
+        this.scale = this.defaultScale;
+        this.savedScale = false;
         place();
         save();
     }
@@ -236,8 +280,12 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         return this.x + PAD;
     }
 
-    private int top() {
+    private int titleH() {
         return this.titled ? this.compact ? TITLE_COMPACT : TITLE : PAD;
+    }
+
+    private int top() {
+        return titleH() + (this.strip == null ? 0 : ButtonComponent.CONTROL_HEIGHT + STRIP_GAP);
     }
 
     private int contentY() {
@@ -245,15 +293,15 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     }
 
     private double inX(double mx) {
-        return (mx - contentX()) / this.scale;
+        return (mx - contentX()) / this.scale - pageOffset(true);
     }
 
     private double inY(double my) {
-        return (my - contentY()) / this.scale;
+        return (my - contentY()) / this.scale - pageOffset(false);
     }
 
     private Box titleBar() {
-        return new Box("title", this.x, this.y, this.w, top());
+        return new Box("title", this.x, this.y, this.w, titleH());
     }
 
     /** The title bar's buttons from the right: close, fold, reset; slot 0 is the rightmost. */
@@ -311,12 +359,13 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+        relayout();
         Palette p = theme.palette();
         theme.frame().shadow(d, p, this.x + 2, this.y + 2, this.w, this.h, p.shadow());
         theme.frame().panel(d, p, this.x, this.y, this.w, this.h);
         if (this.titled) {
             int inset = this.compact ? 2 : PAD;
-            theme.frame().header(d, p, this.x + inset, this.y + inset, this.w - 2 * inset, top() - inset - 1);
+            theme.frame().header(d, p, this.x + inset, this.y + inset, this.w - 2 * inset, titleH() - inset - 1);
             int room = this.w - 2 * PAD - 6 - buttons() * (this.compact ? 10 : 12);
             if (this.compact) {
                 d.push(this.x + inset + 3, this.y + 3, 0.75F);
@@ -335,15 +384,34 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         if (this.content.theme() != null && theme != this.content.theme() && theme.frame() == this.content.theme().frame()) {
             this.content.retheme(theme);
         }
-        d.push(contentX(), contentY(), this.scale);
+        if (this.strip != null) {
+            placeStrip();
+            this.strip.draw(d, theme, mx, my, 1F);
+            if (this.trailing != null) {
+                this.trailing.draw(d, theme, mx, my, 1F);
+            }
+        }
+        boolean gliding = pageMoving();
+        if (gliding) {
+            d.scissor(contentX(), contentY(), contentX() + Math.round(contentW() * this.scale),
+                    contentY() + Math.round(contentH() * this.scale));
+        }
+        d.push(contentX() + pageOffset(true) * this.scale, contentY() + pageOffset(false) * this.scale, this.scale);
         this.content.draw(d, (int) Math.floor(inX(mx)), (int) Math.floor(inY(my)), 1F);
         d.pop();
+        if (gliding) {
+            d.endScissor();
+        }
         if (this.resizable) {
             Box g = grip();
             int color = g.contains(mx, my) || this.drag == Drag.SCALE ? p.raisedHover() : p.frameDark();
+            // Drawn inside the frame's border: on the outer corner the dots fall outside a chamfered or rounded frame.
+            Insets in = theme.frame().panelInsets();
+            int r = g.right() - in.right();
+            int b = g.bottom() - in.bottom();
             for (int i = 0; i < GRIP; i += 2) {
-                d.fill(g.right() - 1 - i, g.bottom() - 1, g.right() - i, g.bottom(), color);
-                d.fill(g.right() - 1, g.bottom() - 1 - i, g.right(), g.bottom() - i, color);
+                d.fill(r - 1 - i, b - 1, r - i, b, color);
+                d.fill(r - 1, b - 1 - i, r, b - i, color);
             }
         }
     }
@@ -376,11 +444,23 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             }
             return true;
         }
+        if (this.strip != null && this.strip.mouseClicked(mx, my, button)) {
+            return true;
+        }
+        if (this.trailing != null && this.trailing.visible && this.trailing.isOver(mx, my)
+                && this.trailing.mouseClicked(mx, my, button)) {
+            return true;
+        }
         if (button == 0 && this.resizable && grip().contains(mx, my)) {
             this.drag = Drag.SCALE;
             return true;
         }
         if (button == 0 && this.movable && this.titled && titleBar().contains(mx, my)) {
+            grab(mx, my);
+            return true;
+        }
+        if (button == 0 && this.movable && !this.titled && this.strip != null && stripRow().contains((int) mx, (int) my)
+                && !(this.trailing != null && this.trailing.visible && this.trailing.isOver(mx, my))) {
             grab(mx, my);
             return true;
         }
@@ -393,6 +473,11 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             }
         }
         return true;
+    }
+
+    /** The window's top band without a title bar: padding, the tab strip's row and its gap; tabs and trailing took their clicks first. */
+    private Box stripRow() {
+        return new Box("strip", this.x, this.y, this.w, top());
     }
 
     private void grab(double mx, double my) {
@@ -413,6 +498,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             case SCALE -> {
                 this.scale = (float) Math.max((mx - contentX()) / contentW(),
                         (my - contentY()) / contentH());
+                this.savedScale = true;
                 place();
                 return true;
             }
@@ -429,6 +515,12 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
             save();
             return true;
         }
+        if (this.strip != null) {
+            this.strip.mouseReleased(mx, my, button);
+            if (this.trailing != null) {
+                this.trailing.mouseReleased(mx, my, button);
+            }
+        }
         return this.content.mouseReleased(inX(mx), inY(my), button);
     }
 
@@ -443,6 +535,7 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         // Ctrl+wheel scales the window before the content scrolls; the host reports Ctrl in keys.
         if (this.resizable && heldKeys().ctrl() && amount != 0) {
             this.scale += amount > 0 ? STEP : -STEP;
+            this.savedScale = true;
             place();
             save();
             return true;
@@ -462,6 +555,9 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
      */
     @Override
     public boolean keyPressed(InputKey key, boolean shift) {
+        if (this.strip != null && !this.collapsed && key == InputKey.TAB && heldKeys().ctrl() && stepTab(shift ? -1 : 1)) {
+            return true;
+        }
         return !this.collapsed && this.content.keyPressed(key, shift);
     }
 
@@ -501,7 +597,19 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         if (!isOver(mx, my)) {
             return null;
         }
-        if (!this.collapsed && my >= contentY()) {
+        if (this.strip != null && !this.collapsed) {
+            java.util.List<String> tip = this.strip.tooltipAt(mx, my);
+            if (tip != null) {
+                return tip;
+            }
+            if (this.trailing != null && this.trailing.visible && this.trailing.isOver(mx, my)) {
+                java.util.List<String> own = this.trailing.tooltipAt(mx, my);
+                if (own != null) {
+                    return own;
+                }
+            }
+        }
+        if (!this.collapsed && my >= contentY() && !pageMoving()) {
             java.util.List<String> inner = this.content.tooltipAt(inX(mx), inY(my));
             if (inner != null) {
                 return inner;
@@ -513,5 +621,121 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
     @Override
     public void tick() {
         this.content.tickAll();
+        if (this.trailing != null) {
+            this.trailing.tick();
+        }
+        relayout();
+    }
+
+    /**
+     * Swaps the content for {@code next}, which glides in from the side {@code from} over 12 % of the content
+     * size, eased on the clock and clipped to the content area; null swaps with no motion, and nothing moves
+     * under reduced motion. The window keeps its key, place, scale, fold and title. The old page's open
+     * overlay is closed and its {@link PanelComponent#closing()} runs once; a page kept and shown again is
+     * drawn as it was left. A page of another size re-places the window at once, so pages of one window
+     * should share a size. The mouse is mapped through the glide, and tooltips wait until the page has landed.
+     */
+    @Incubating
+    public WindowComponent page(PanelComponent next, Slide from) {
+        if (next == null || next == this.content) {
+            return this;
+        }
+        PanelComponent old = this.content;
+        old.closeOverlay();
+        old.closing();
+        this.content = next;
+        if (from == null) {
+            this.pageGlide = null;
+        } else {
+            this.pageGlide = new Glide(from, TabsComponent.SLIDE_MS);
+            this.pageGlide.replay();
+        }
+        place();
+        return this;
+    }
+
+    /**
+     * Puts a tab strip on its own row under the title (the title stays) and wires it to {@link #page}: a click
+     * on tab {@code i} shows {@code page.apply(i)}, gliding in from the right when {@code i} is further right and
+     * from the left otherwise. The function runs on each switch; return a cached panel to keep a page's
+     * state. The constructor's content is the page at {@code index}; {@code page} is not called for it. Ctrl+Tab
+     * and Ctrl+Shift+Tab move to the next and previous enabled tab. The strip returned takes the usual setters
+     * ({@code badge}, {@code style}, {@code icon}, {@code disabled}). With {@link #titleBar} false the strip is
+     * the window's top.
+     */
+    @Incubating
+    public TabsComponent tabs(java.util.List<String> labels, int index, java.util.function.IntFunction<PanelComponent> page) {
+        this.pageFor = page;
+        this.shownTab = index;
+        this.strip = new TabsComponent(new Box("tabs", 0, 0, 10, ButtonComponent.CONTROL_HEIGHT), labels, index,
+                this::tabChosen);
+        place();
+        return this.strip;
+    }
+
+    /**
+     * {@link Slide#NONE} makes a tab switch show its page at once, with no glide; any other value (and the default)
+     * keeps the glide from the side of the tab. Call it after {@link #tabs}.
+     */
+    @Incubating
+    public WindowComponent tabSlide(Slide slide) {
+        this.tabSlide = slide;
+        return this;
+    }
+
+    /**
+     * A widget at the right end of the tab strip's row, such as a settings button; the tabs take the width that is
+     * left. It keeps its own size, is centred on the row, and takes the mouse and the tooltip. Call it after
+     * {@link #tabs}; null removes it.
+     */
+    @Incubating
+    public WindowComponent tabTrailing(BaseComponent widget) {
+        this.trailing = widget;
+        place();
+        return this;
+    }
+
+    private void tabChosen(int tab) {
+        Slide from = this.tabSlide == Slide.NONE ? null : tab > this.shownTab ? Slide.RIGHT : Slide.LEFT;
+        this.shownTab = tab;
+        page(this.pageFor.apply(tab), from);
+    }
+
+    private boolean stepTab(int dir) {
+        int count = this.strip.count();
+        for (int i = 1; i < count; i++) {
+            int tab = Math.floorMod(this.strip.index() + dir * i, count);
+            if (!this.strip.isDisabled(tab)) {
+                this.strip.select(tab);
+                tabChosen(tab);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean pageMoving() {
+        return this.pageGlide != null && this.pageGlide.moving();
+    }
+
+    private float pageOffset(boolean across) {
+        if (this.pageGlide == null) {
+            return 0F;
+        }
+        return across ? this.pageGlide.offsetX(contentW() * 0.12F) : this.pageGlide.offsetY(contentH() * 0.12F);
+    }
+
+    /** Passes the host's close to the content; the panel holding the window calls it from its own {@code closing()}. */
+    @Incubating
+    public void closing() {
+        this.content.closeOverlay();
+        this.content.closing();
+    }
+
+    /** Follows a content panel whose size changed since the last {@link #place}, keeping the window on screen. */
+    private void relayout() {
+        if (this.content.width() != this.laidW || this.content.height() != this.laidH) {
+            place();
+        }
     }
 }

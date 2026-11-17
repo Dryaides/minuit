@@ -50,7 +50,7 @@ public class DrawerComponent extends BaseComponent {
     private static final int GRIP_LENGTH = 24;
     private static final int GRIP_THICK = 2;
     private static final int CLOSE = 11;
-    private static final int BUTTON_H = 18;
+    private static final int BUTTON_H = ButtonComponent.CONTROL_HEIGHT;
     private static final int BUTTON_MIN = 50;
     private static final int BUTTON_PAD = 14;
     private static final int SCROLL_ROOM = ScrollComponent.BAR + 3;
@@ -73,12 +73,23 @@ public class DrawerComponent extends BaseComponent {
     private String title = "";
     private String message = "";
     private BaseComponent content;
+    private BaseComponent footer;
+    private int filledContentW = -1;
+    private int filledFooterW = -1;
+    private int laidContentH = -1;
+    private int laidFooterH = -1;
+    private Box footerBand = new Box("footerBand", 0, 0, 0, 0);
     private boolean modal = true;
     private boolean closeOnBackdrop = true;
     private boolean showsHandle = true;
     private boolean showsClose = true;
     private Runnable onOpen;
     private Runnable onClose;
+    private BaseComponent pushed;
+    private int pushX;
+    private int pushY;
+    private int pushW;
+    private int pushH;
 
     private PanelComponent host;
     private BaseComponent focusBefore;
@@ -130,9 +141,26 @@ public class DrawerComponent extends BaseComponent {
         return this;
     }
 
-    /** A child under the message, scrolled with it. Null removes it. Give it the size it wants first. */
+    /**
+     * A child under the message, scrolled with it; several go in a {@link StackComponent}. Null removes it.
+     * Give it the height it wants; a width of 0 fills the sheet's inner width, less the scroll bar's room when the body scrolls.
+     * A height that changes after the drawer opened is followed on the next frame.
+     */
     public DrawerComponent content(BaseComponent content) {
         this.content = content;
+        filledContentW = -1;
+        dirty = true;
+        return this;
+    }
+
+    /**
+     * A child pinned to the sheet's end, under the actions and outside the scroll, on a sunken band with a rule above it.
+     * Give it the height it wants; a width of 0 fills the sheet's inner width. Null removes it.
+     */
+    @Incubating
+    public DrawerComponent footer(BaseComponent footer) {
+        this.footer = footer;
+        filledFooterW = -1;
         dirty = true;
         return this;
     }
@@ -155,6 +183,54 @@ public class DrawerComponent extends BaseComponent {
     public DrawerComponent modal(boolean modal) {
         this.modal = modal;
         return this;
+    }
+
+    /**
+     * Makes the sheet push {@code sibling} aside instead of covering it: as the sheet slides in, the sibling's box
+     * shrinks on that side so its edge stays a gap away from the sheet, and grows back as it leaves. The box the
+     * sibling has now is its full size. Meant for a {@link #modal(boolean) modal(false)} sheet beside the content
+     * it details; a {@link GridComponent} with {@link GridComponent#minCellWidth} drops a column as it narrows.
+     * Null stops pushing and gives the sibling its full box back.
+     */
+    @Incubating
+    public DrawerComponent push(BaseComponent sibling) {
+        if (pushed != null) {
+            pushed.x = pushX;
+            pushed.y = pushY;
+            pushed.w = pushW;
+            pushed.h = pushH;
+        }
+        pushed = sibling;
+        if (sibling != null) {
+            pushX = sibling.x;
+            pushY = sibling.y;
+            pushW = sibling.w;
+            pushH = sibling.h;
+            pushSibling();
+        }
+        return this;
+    }
+
+    private void pushSibling() {
+        if (pushed == null) {
+            return;
+        }
+        int in = visible ? Math.round(shown.value() * reach()) : 0;
+        int room = in > 0 ? in + GAP : 0;
+        switch (side) {
+            case LEFT -> {
+                int cut = Math.max(0, x + room - pushX);
+                pushed.x = pushX + cut;
+                pushed.w = Math.max(0, pushW - cut);
+            }
+            case RIGHT -> pushed.w = Math.max(0, Math.min(pushW, x + w - room - pushX));
+            case TOP -> {
+                int cut = Math.max(0, y + room - pushY);
+                pushed.y = pushY + cut;
+                pushed.h = Math.max(0, pushH - cut);
+            }
+            case BOTTOM -> pushed.h = Math.max(0, Math.min(pushH, y + h - room - pushY));
+        }
     }
 
     /** False to keep a modal drawer open on a click on the dim. On by default. */
@@ -327,6 +403,21 @@ public class DrawerComponent extends BaseComponent {
         return side == SurfaceSide.RIGHT && showsHandle ? HANDLE : 0;
     }
 
+    Box viewBounds() {
+        layout();
+        return scroll == null ? null : new Box("view", scroll.x, scroll.y, scroll.w, scroll.h);
+    }
+
+    int scrollRange() {
+        layout();
+        return scroll == null ? 0 : scroll.contentHeight();
+    }
+
+    Box footerBounds() {
+        layout();
+        return footer == null ? null : new Box("footer", footer.x, footer.y, footer.w, footer.h);
+    }
+
     private int insetEnd() {
         return side == SurfaceSide.LEFT && showsHandle ? HANDLE : 0;
     }
@@ -336,7 +427,9 @@ public class DrawerComponent extends BaseComponent {
     }
 
     private void layout() {
-        if (!dirty && laidX == x && laidY == y && laidW == w && laidH == h) {
+        int contentH = content == null ? 0 : content.h;
+        int footerH = footer == null ? 0 : footer.h;
+        if (!dirty && laidX == x && laidY == y && laidW == w && laidH == h && laidContentH == contentH && laidFooterH == footerH) {
             return;
         }
         dirty = false;
@@ -344,6 +437,8 @@ public class DrawerComponent extends BaseComponent {
         laidY = y;
         laidW = w;
         laidH = h;
+        laidContentH = contentH;
+        laidFooterH = footerH;
         int reach = reach();
         sheet = switch (side) {
             case LEFT -> new Box("sheet", x, y, reach, h);
@@ -368,7 +463,8 @@ public class DrawerComponent extends BaseComponent {
         int headH = Math.max(titleLines.size() * LINE - (titleLines.isEmpty() ? 0 : 2), showsClose ? CLOSE - 5 : 0);
         int flowTop = top + headH + (headH > 0 ? GAP : 0);
         int actionsH = actions.isEmpty() ? 0 : BUTTON_H + GAP;
-        int room = Math.max(LINE, bottom - actionsH - flowTop);
+        int footerReserve = footer == null ? 0 : footerH + GAP;
+        int room = Math.max(LINE, bottom - footerReserve - actionsH - flowTop);
 
         List<String> lines = wrap(inner);
         int viewW = inner;
@@ -394,6 +490,10 @@ public class DrawerComponent extends BaseComponent {
             flowY += lines.size() * LINE + (content != null ? GAP : 0);
         }
         if (content != null) {
+            if (content.w == 0 || content.w == filledContentW) {
+                content.w = viewW;
+                filledContentW = viewW;
+            }
             content.x = left;
             content.y = flowY;
             flow.add(content);
@@ -407,8 +507,20 @@ public class DrawerComponent extends BaseComponent {
         body.clearWidgets();
         body.place(sheet.x(), sheet.y(), sheet.w(), sheet.h());
         flow.forEach(body::put);
-        buttons = buildButtons(left, inner, bottom);
+        buttons = buildButtons(left, inner, bottom - footerReserve);
         buttons.forEach(body::put);
+        if (footer != null) {
+            if (footer.w == 0 || footer.w == filledFooterW) {
+                footer.w = inner;
+                filledFooterW = inner;
+            }
+            footer.x = left;
+            footer.y = bottom - footerH;
+            body.put(footer);
+            int bandX = sheet.x() + insetStart();
+            int bandTop = footer.y - GAP;
+            footerBand = new Box("footerBand", bandX, bandTop, sheet.w() - insetStart() - insetEnd(), sheet.bottom() - insetBottom() - bandTop);
+        }
         syncActive();
     }
 
@@ -497,6 +609,7 @@ public class DrawerComponent extends BaseComponent {
     @Override
     protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
         settle();
+        pushSibling();
         if (!visible || body == null) {
             return;
         }
@@ -520,6 +633,10 @@ public class DrawerComponent extends BaseComponent {
         d.scissor(x, y, x + w, y + h);
         d.push(ox, oy, 1F);
         drawSheet(d, t, frame);
+        if (footer != null) {
+            d.fill(footerBand.x(), footerBand.y(), footerBand.right(), footerBand.bottom(), p.well() | 0xFF000000);
+            d.fill(footerBand.x(), footerBand.y(), footerBand.right(), footerBand.y() + 1, p.line() | 0xFF000000);
+        }
         if (showsHandle && sheet.w() > 0 && sheet.h() > 0) {
             drawGrip(d, p, live && handleBox().contains(mx, my));
         }
@@ -615,6 +732,7 @@ public class DrawerComponent extends BaseComponent {
     @Override
     public void tick() {
         settle();
+        pushSibling();
         if (visible && body != null) {
             body.tickAll();
         }

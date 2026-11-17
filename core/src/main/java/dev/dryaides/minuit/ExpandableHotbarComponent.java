@@ -28,6 +28,12 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
     /** A full unfold or fold, in ms. */
     public static final int UNFOLD_MS = 150;
 
+    /** How far the bar drops while the game's HUD is hidden and it is not wanted, px. */
+    public static final int SLIM_DROP = 24;
+
+    /** The strip left at the edge by a dropped bar, px. */
+    public static final int SLIM_STRIP = 3;
+
     public final HotbarComponent bar;
     public final SlotGridComponent rows;
     /** False unfolds only through {@link #hold}. */
@@ -37,8 +43,17 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
     private final int rowCount;
     /** The first main-inventory row shown, 0 to 2 (vanilla index 9 + 9 * firstRow). */
     private final int firstRow;
-    private final int distance;
+    private final int restBarY;
+    private final int barW;
+    private final int barH;
+    private int distance;
+    private int gap = SlotLayout.HOTBAR_GAP;
+    private int barShift;
+    private boolean wholeRows;
+    private boolean slim;
+    private int slimShift;
     private final Glide fold;
+    private final Glide drop;
     private Box menuInventory;
     private boolean held;
     private Supplier<List<ItemDropTarget.Drop>> targets = List::of;
@@ -64,8 +79,9 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
         this.bar = hud ? HotbarComponent.hud("hotbar", barX, barY)
                 : new HotbarComponent(new Box("hotbar", barX, barY, 9 * SlotLayout.PITCH, SlotLayout.PITCH));
         this.bar.selected = -1;
-        int barW = hud ? SlotLayout.HUD_HOTBAR_W : 9 * SlotLayout.PITCH;
-        int barH = hud ? SlotLayout.HUD_HOTBAR_H : SlotLayout.PITCH;
+        this.barW = hud ? SlotLayout.HUD_HOTBAR_W : 9 * SlotLayout.PITCH;
+        this.barH = hud ? SlotLayout.HUD_HOTBAR_H : SlotLayout.PITCH;
+        this.restBarY = barY;
         int rowsX = barX + (barW - 9 * SlotLayout.PITCH) / 2;
         int rowsY = direction == Unfold.UP ? barY - SlotLayout.HOTBAR_GAP - rows * SlotLayout.PITCH
                 : barY + barH + SlotLayout.HOTBAR_GAP;
@@ -73,6 +89,7 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
         this.distance = rows * SlotLayout.PITCH + SlotLayout.HOTBAR_GAP;
         this.fold = new Glide(direction == Unfold.UP ? Slide.DOWN : Slide.UP, UNFOLD_MS);
         this.fold.snap(false);
+        this.drop = new Glide(direction == Unfold.UP ? Slide.DOWN : Slide.UP, UNFOLD_MS);
     }
 
     /**
@@ -96,6 +113,94 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
         int barH = hud ? SlotLayout.HUD_HOTBAR_H : SlotLayout.PITCH;
         int rowsH = rows * SlotLayout.PITCH + SlotLayout.HOTBAR_GAP;
         return new Box("hotbar", barX, direction == Unfold.UP ? barY - rowsH : barY, barW, barH + rowsH);
+    }
+
+    /**
+     * The space between the bar and the nearest row, px (default {@link SlotLayout#HOTBAR_GAP}, 4). The rows
+     * keep their place and the fold distance follows.
+     */
+    public ExpandableHotbarComponent rowsGap(int px) {
+        this.gap = Math.max(0, px);
+        layout();
+        return this;
+    }
+
+    /**
+     * Moves the bar alone by {@code dy} px from its place, positive down, whole pixels: a host that hides the
+     * bar when the game's HUD is hidden sets it on every frame. The rows stay where they are, so they and the
+     * fold distance are not affected; {@link #offset} is still the rows' slide only.
+     */
+    public ExpandableHotbarComponent barShift(int dy) {
+        this.barShift = dy;
+        layout();
+        return this;
+    }
+
+    /**
+     * True keeps every row cell in {@link #menuWells} while the rows show, even a cell still under the bar
+     * while it slides; false drops a cell until it lies wholly clear of the bar.
+     */
+    public ExpandableHotbarComponent wholeRows(boolean whole) {
+        this.wholeRows = whole;
+        return this;
+    }
+
+    /**
+     * True makes the bar drop {@value #SLIM_DROP} px off its edge while the game's HUD is hidden (F1) and the
+     * pointer is away from it, leaving a {@value #SLIM_STRIP} px translucent strip that fades out as the bar
+     * comes back. The pointer on the bar's place brings it back, then the rows unfold as usual; leaving folds
+     * the rows, then drops the bar. Default false: the bar stays put.
+     */
+    public ExpandableHotbarComponent slimWhenHidden(boolean on) {
+        this.slim = on;
+        if (!on) {
+            this.drop.snap(true);
+            this.slimShift = 0;
+            layout();
+        }
+        return this;
+    }
+
+    /** True while the game's HUD is hidden; the host's F1 state. */
+    protected boolean hudHidden() {
+        return HudLayer.mode() == HudMode.HIDDEN;
+    }
+
+    private Box restBar() {
+        return new Box("hotbar", this.bar.x, this.restBarY + this.barShift, this.barW, this.barH);
+    }
+
+    private void slide() {
+        if (!this.slim) {
+            return;
+        }
+        boolean onBar = restBar().contains(this.pointerX, this.pointerY);
+        if (hudHidden() && !onBar && this.fold.away() && !this.held) {
+            this.drop.hide();
+        } else {
+            this.drop.show();
+        }
+        int now = Math.round(this.drop.offsetY(SLIM_DROP)) * (this.direction == Unfold.UP ? 1 : -1);
+        if (now != this.slimShift) {
+            this.slimShift = now;
+            layout();
+        }
+    }
+
+    private void layout() {
+        int rowsH = this.rowCount * SlotLayout.PITCH;
+        this.distance = rowsH + this.gap;
+        this.bar.y = this.restBarY + this.barShift + this.slimShift;
+        if (this.direction == Unfold.UP) {
+            int top = this.restBarY - this.gap - rowsH;
+            this.rows.y = top;
+            this.y = top;
+            this.h = this.bar.y + this.barH - top;
+        } else {
+            this.rows.y = this.restBarY + this.barH + this.gap;
+            this.y = this.bar.y;
+            this.h = this.rows.y + rowsH - this.bar.y;
+        }
     }
 
     /**
@@ -151,7 +256,7 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
 
     /** True while the rows slide; a host that redraws on its clock keeps drawing. */
     public boolean animating() {
-        return this.fold.moving();
+        return this.fold.moving() || this.slim && this.drop.moving();
     }
 
     /** True while any part of the rows shows. */
@@ -166,7 +271,10 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
 
     /** What the bar covers now: the bar folded, the bar and its rows while they show. */
     public Box coveredArea() {
-        return unfolded() ? box() : this.bar.box();
+        if (unfolded()) {
+            return box();
+        }
+        return this.slim && this.drop.progress() < 1F ? restBar() : this.bar.box();
     }
 
     @Override
@@ -225,7 +333,7 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
                 }
                 int i = r * 9 + (index - 9) % 9;
                 Box drawn = this.rows.cellBox(i).offset(0, off);
-                if (!clearOfBar(drawn)) {
+                if (!this.wholeRows && !clearOfBar(drawn)) {
                     continue;
                 }
                 drawnX = drawn.x() + 1;
@@ -257,6 +365,7 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
         this.pointerX = mx;
         this.pointerY = my;
         follow();
+        slide();
         if (unfolded()) {
             int off = offset();
             Box b = this.bar.box();
@@ -272,10 +381,26 @@ public class ExpandableHotbarComponent extends BaseComponent implements ItemSour
             d.pop();
             d.endScissor();
         }
-        this.bar.draw(d, theme, mx, my, this.delta);
+        if (!this.slim || !this.drop.away()) {
+            this.bar.draw(d, theme, mx, my, this.delta);
+        }
+        if (this.slim && this.drop.progress() < 1F) {
+            drawStrip(d);
+        }
         if (cued(mx, my) != null) {
             d.fill(mx - 8, my - 8, mx + 8, my + 8, Shapes.SLOT_HOVER_FRONT);
         }
+    }
+
+    private void drawStrip(Draw d) {
+        Box rest = restBar();
+        boolean up = this.direction == Unfold.UP;
+        int y0 = up ? rest.bottom() - SLIM_STRIP : rest.y();
+        int edge = up ? y0 : y0 + SLIM_STRIP - 1;
+        d.pushAlpha(1F - this.drop.progress());
+        d.fill(rest.x() + 1, y0, rest.right() - 1, y0 + SLIM_STRIP, 0xA0000000);
+        d.fill(rest.x() + 1, edge, rest.right() - 1, edge + 1, 0x50FFFFFF);
+        d.popAlpha();
     }
 
     @Override

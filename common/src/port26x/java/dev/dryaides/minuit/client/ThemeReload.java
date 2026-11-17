@@ -1,7 +1,12 @@
 package dev.dryaides.minuit.client;
 
+import net.minecraft.client.Minecraft;
+import java.util.concurrent.ConcurrentHashMap;
+import dev.dryaides.minuit.port.mc.GameIds;
+import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.internal.ThemeFiles;
+import dev.dryaides.minuit.internal.WholeGame;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -28,8 +33,12 @@ public final class ThemeReload implements ResourceManagerReloadListener {
 
     private static final Logger LOG = LoggerFactory.getLogger("minuit");
 
+    private static final Map<String, Boolean> TEXTURES = new ConcurrentHashMap<>();
+
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
+        TEXTURES.clear();
+        HostState.language(Minecraft.getInstance().getLanguageManager().getSelected());
         Map<Identifier, Resource> found = manager.listResources(ThemeFiles.ROOT, id -> id.getPath().endsWith(".json"));
         List<ThemeFiles.Entry> entries = new ArrayList<>();
         for (Map.Entry<Identifier, Resource> e : found.entrySet()) {
@@ -43,5 +52,19 @@ public final class ThemeReload implements ResourceManagerReloadListener {
             }
         }
         LOG.info(ThemeFiles.reload(entries, LOG::warn));
+        WholeGame.reloaded(manager);
+    }
+
+    /** Whether the loaded packs hold {@code texture}, looked up once per texture between two reloads. */
+    public static boolean hasTexture(String texture) {
+        return TEXTURES.computeIfAbsent(texture, ThemeReload::lookUp);
+    }
+
+    private static boolean lookUp(String texture) {
+        try {
+            return Minecraft.getInstance().getResourceManager().getResource(GameIds.id(texture)).isPresent();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 }

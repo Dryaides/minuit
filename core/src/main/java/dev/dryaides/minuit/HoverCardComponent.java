@@ -370,7 +370,7 @@ public class HoverCardComponent extends BaseComponent {
         line += head + (head > 0 ? TEXT_GAP : 0);
         for (int i = 0; i < shownLines && line + FONT_H <= y + h; i++) {
             String row = lines.get(i);
-            d.text(i == shownLines - 1 && shownLines < lines.size() ? d.ellipsize(row + Draw.ELLIPSIS, inner) : row, x + PAD, line, soft);
+            d.text(i == shownLines - 1 && shownLines < lines.size() ? d.ellipsize(row + Draw.ELLIPSIS, inner, text) : row, x + PAD, line, soft);
             line += LINE;
         }
         d.endScissor();

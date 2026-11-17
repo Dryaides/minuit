@@ -94,7 +94,7 @@ public final class ThemePackExport {
         lang.addProperty("minuit.chroma." + id, name);
 
         Map<String, String> files = new LinkedHashMap<>();
-        files.put("pack.mcmeta", mcmeta(name));
+        files.put("pack.mcmeta", mcmeta("minuit theme: " + name));
         String root = "assets/" + NAMESPACE + "/" + ThemeFiles.ROOT + "/";
         files.put(root + "chromas/" + id + ".json", chromaFile.toString());
         files.put(root + "themes/" + id + "/family.json", familyFile.toString());
@@ -102,9 +102,10 @@ public final class ThemePackExport {
         return files;
     }
 
-    private static String mcmeta(String name) {
+    /** A {@code pack.mcmeta} every supported game version lists as made for it. */
+    static String mcmeta(String description) {
         JsonObject pack = new JsonObject();
-        pack.addProperty("description", "minuit theme: " + name);
+        pack.addProperty("description", description);
         pack.addProperty("pack_format", MIN_FORMAT);
         pack.addProperty("min_format", MIN_FORMAT);
         pack.addProperty("max_format", MAX_FORMAT);

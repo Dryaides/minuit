@@ -3,6 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
+import dev.dryaides.minuit.PressStyle;
 import dev.dryaides.minuit.TabsComponent;
 import java.util.List;
 
@@ -33,5 +34,12 @@ public final class TabsDemo implements Demo {
         });
 
         stage.state("one disabled", W, H, s -> s.add(row(0).disabled(1, true)));
+
+        stage.state("count badges", W, H, s -> s.add(row(0).badge(0, 45).badge(1, "3")));
+
+        stage.state("line style, middle shown, last hovered", W, H, s -> {
+            s.add(row(1).style(PressStyle.LINE).badge(1, 3));
+            s.move(W - 30, 18);
+        });
     }
 }

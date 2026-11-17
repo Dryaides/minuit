@@ -9,6 +9,7 @@ import net.minecraftforge.client.settings.KeyModifier;
 import org.lwjgl.input.Keyboard;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -28,6 +29,12 @@ public final class MinuitKeys {
             @Override
             public String keyName() {
                 return mapping.getDisplayName();
+            }
+
+            @Override
+            public int mouseButton() {
+                int code = mapping.getKeyCode();
+                return code < 0 ? code + 100 : -1;
             }
 
             @Override
@@ -71,6 +78,20 @@ public final class MinuitKeys {
             public void reset() {
                 mapping.setToDefault();
                 saved();
+            }
+
+            @Override
+            public Object state() {
+                return Arrays.asList(mapping.getKeyCode(), mapping.getKeyModifier());
+            }
+
+            @Override
+            public void restore(Object state) {
+                if (state instanceof List && ((List<?>) state).size() == 2) {
+                    List<?> held = (List<?>) state;
+                    mapping.setKeyModifierAndCode((KeyModifier) held.get(1), (Integer) held.get(0));
+                    saved();
+                }
             }
 
             private void saved() {
