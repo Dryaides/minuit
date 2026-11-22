@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsSectionsTest {
 
     /** Every string drawn. */
-    private static final class Texts extends Draw {
+    private static class Texts extends Draw {
         final List<String> drawn = new ArrayList<>();
 
         @Override protected void rect(int x0, int y0, int x1, int y1, int argb) { }
@@ -157,6 +157,44 @@ class SettingsSectionsTest {
         drawn(panel);
         assertTrue(panel.tabs().get(0).rows.get(0).built.y < firstY, "the rows moved up");
         assertEquals(switchY, above[0].y);
+    }
+
+    /** Title x of "Mod on" (above the rows), "Toggle 0" and "Toggle 1", from the first layout of one panel. */
+    private static int[] titleXs(boolean lead) {
+        SettingsModel model = new SettingsModel();
+        boolean[] on = {true};
+        SettingsPanel panel = panel(model).tab("world", "World")
+                .aboveRowsToggle(model.add(Setting.of("on", true, () -> on[0], v -> on[0] = v)), "Mod on");
+        toggles(panel, model, "t", 2);
+        if (lead) {
+            panel.lead(Icon.FLAME.glyph16(), 16);
+        }
+        model.begin();
+        int[] x = {-1, -1, -1};
+        Texts d = new Texts() {
+            @Override protected void string(String text, int tx, int y, int argb) {
+                if (text.equals("Mod on")) {
+                    x[0] = tx;
+                } else if (text.startsWith("Toggle ")) {
+                    x[1 + text.charAt(7) - '0'] = tx;
+                }
+            }
+        };
+        panel.draw(d, -1, -1, 0F);
+        return x;
+    }
+
+    /**
+     * A toggle above the rows belongs to no tab (the first layout threw on the tab lookup). A pictured row below
+     * moves its whole group's titles right by the slot, and leaves the row above, which is in no group, where it was.
+     */
+    @Test
+    void rowAboveTheRowsBuildsBesideAPicturedGroup() {
+        int[] plain = titleXs(false);
+        int[] pictured = titleXs(true);
+        assertEquals(pictured[1], pictured[2], "the group aligns on its widest slot");
+        assertTrue(pictured[1] >= plain[1] + 16, "titles clear the 16 px slot");
+        assertEquals(plain[0], pictured[0], "a row outside any group is not shifted");
     }
 
     /** The mod changes what the title supplier returns; the next frame draws the new title on the same row. */

@@ -7,7 +7,7 @@
 Rules for code that uses minuit:
 
 - Depend on minuit, never bundle it. Gradle: Modrinth Maven `https://api.modrinth.com/maven`, coordinates
-  `maven.modrinth:minuit:2.3.0+<mc>-<loader>` (loader `fabric`, `forge`, `neoforge`). Version range `[2.3,3.0)`.
+  `maven.modrinth:minuit:2.3.1+<mc>-<loader>` (loader `fabric`, `forge`, `neoforge`). Version range `[2.3,3.0)`.
 - API: public types in `dev.dryaides.minuit`, `.client`, `.server`, `.form`. Never use `internal` packages or `wire`.
   `@Incubating` types may change in a minor release.
 - Register a theme at client init: `Themes.register(Themes.defaultTheme().as("mymod"), "My Mod")`.

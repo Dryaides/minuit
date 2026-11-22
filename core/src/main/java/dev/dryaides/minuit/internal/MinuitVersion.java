@@ -2,7 +2,7 @@ package dev.dryaides.minuit.internal;
 
 /** minuit's own version, shown in the theme picker; MinuitVersionTest holds it to gradle.properties. */
 public final class MinuitVersion {
-    public static final String VERSION = "2.3.0";
+    public static final String VERSION = "2.3.1";
 
     /** Read by whoever opens this jar's classes; the full note is FAIR_USE.md at the jar's root. */
     public static final String FAIR_USE = "minuit is under the PolyForm Shield License 1.0.0 and made to be integrated in mods. Its author asks"

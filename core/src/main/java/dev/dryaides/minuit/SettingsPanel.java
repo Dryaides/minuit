@@ -1092,6 +1092,9 @@ public class SettingsPanel extends PanelComponent {
 
     /** The widest lead slot among the rows of {@code row}'s group that have an icon; 0 when none has. */
     private static int leadSlot(Row row) {
+        if (row.tab == null) {
+            return 0;
+        }
         List<Row> rows = row.tab.rows;
         int at = rows.indexOf(row);
         if (at < 0) {
