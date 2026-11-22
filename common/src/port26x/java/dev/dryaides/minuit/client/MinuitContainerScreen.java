@@ -8,6 +8,7 @@ import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.SlotLayout;
 import dev.dryaides.minuit.SlotPlacement;
 import dev.dryaides.minuit.internal.ContainerLogic;
+import dev.dryaides.minuit.internal.ScreenLogic;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -291,7 +292,8 @@ public abstract class MinuitContainerScreen<M extends AbstractContainerMenu> ext
     @Override
     public void extractTransparentBackground(GuiGraphicsExtractor graphics) {
         if (drawsBackground()) {
-            super.extractTransparentBackground(graphics);
+            ScreenLogic.gameBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null,
+                    () -> super.extractTransparentBackground(graphics), this.width, this.height);
         }
     }
 

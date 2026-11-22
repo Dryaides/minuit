@@ -33,6 +33,8 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
 
     /** Room kept on the right for the scrollbar. */
     public static final int BAR = 6;
+    /** Blank px above the first row and below the last, so the rows keep the gap the well leaves on their left. */
+    private static final int PAD = 2;
 
     private final int rowHeight;
     private final RowRenderer<T> renderer;
@@ -112,11 +114,15 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
     }
 
     private int contentHeight() {
+        return rowsHeight() + 2 * PAD;
+    }
+
+    private int rowsHeight() {
         return this.tops != null ? this.tops[this.items.size()] : this.items.size() * this.rowHeight;
     }
 
     private int top(int index) {
-        return this.tops != null ? this.tops[index] : index * this.rowHeight;
+        return PAD + (this.tops != null ? this.tops[index] : index * this.rowHeight);
     }
 
     private int heightOf(int index) {
@@ -124,7 +130,8 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
     }
 
     /** The row holding content offset {@code offset}; equals the row count past the last row. */
-    private int rowIndexAt(int offset) {
+    private int rowIndexAt(int content) {
+        int offset = Math.max(0, content - PAD);
         if (this.tops == null) {
             return offset / this.rowHeight;
         }
@@ -281,9 +288,10 @@ public class ListComponent<T> extends BaseComponent implements Deselectable {
             EffectSet cellNow = null;
             Box cell = null;
             if (fx != null && this.active) {
-                cell = rowBox(i, scroll);
+                // effects draw 1 px inside their box: this one makes the tint land exactly on the highlight band
+                cell = new Box("row", this.x + 1, ry, this.w - 2 - ScrollBar.room(this.frame), heightOf(i));
                 int held = (rowHover ? 1 << On.HOVER.ordinal() : 0) | (isSelected ? 1 << On.SELECTED.ordinal() : 0);
-                cellNow = fx.step(item, cell, held, theme.frame(), jump, Redraw.quietClock());
+                cellNow = fx.step(item, cell, held, theme.frame(), jump, motion() == MotionStyle.BOUNCY, Redraw.quietClock());
                 CellEffects.begin(d, theme, cellNow, cell);
             }
             if (isSelected || glow > 0F) {

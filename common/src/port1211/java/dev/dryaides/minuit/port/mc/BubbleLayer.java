@@ -30,7 +30,7 @@ public final class BubbleLayer {
 
     public static void render(GuiGraphics graphics, DeltaTracker delta) {
         float partial = delta.getGameTimeDeltaPartialTick(false);
-        if (WorldBubbles.said().isEmpty() && !WorldTags.any()) {
+        if (WorldBubbles.quiet() && !WorldTags.any()) {
             return;
         }
         GuiDraw d = new GuiDraw(graphics);

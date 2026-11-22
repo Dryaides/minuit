@@ -40,7 +40,9 @@ public final class MinuitFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        dev.dryaides.minuit.client.ItemTipDraw.mixinPath = true;
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(FabricModIcons::file);
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
         KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
         ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
@@ -71,6 +73,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
             byte[] bytes = WirePayload.read(buf);
             client.execute(() -> ClientForms.screen(bytes));
         });
+        // No chat event in this Fabric API: the Gui.handleChat mixin feeds the chat bubbles.
+        dev.dryaides.minuit.internal.ChatBubbles.fromGameChat = true;
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             joined = false;
             client.execute(ClientForms::left);

@@ -76,16 +76,14 @@ public abstract class MinuitScreen extends Screen {
     }
     final ScreenLogic logic = new ScreenLogic(this.host);
 
+    public MinuitScreen parent(Screen parent) { this.logic.parent = parent; return this; }
+
     protected MinuitScreen(Component title) {
         super(title);
     }
 
     protected MinuitScreen(String titleKey) {
         super(GameScreens.translatable(titleKey));
-    }
-
-    void slideFrom(Slide from) {
-        this.logic.slideFrom(from);
     }
 
     /** False hides the theme tab beside the panel; read on every frame and click. */
@@ -139,7 +137,7 @@ public abstract class MinuitScreen extends Screen {
     public void render(PoseStack pose, int mouseX, int mouseY, float partial) {
         // Screen.render draws no background here: each screen asks for it.
         if (drawsBackground() && !ScreenLogic.ownsBackdrop(this.panel)) {
-            this.renderBackground(pose);
+            ScreenLogic.gameBackdrop(new GuiDraw(pose), this.panel, this.minecraft.level != null, () -> this.renderBackground(pose), this.width, this.height);
         }
         super.render(pose, mouseX, mouseY, partial);
         if (this.panel != null) {
@@ -211,7 +209,7 @@ public abstract class MinuitScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (!this.logic.closeOverlay(this.panel)) {
+        if (!this.logic.closeOrReturn(this.panel, s -> show((Screen) s))) {
             super.onClose();
         }
     }
@@ -248,7 +246,7 @@ public abstract class MinuitScreen extends Screen {
      */
     public static void show(Screen screen, Slide from) {
         if (screen instanceof MinuitScreen next) {
-            next.slideFrom(from);
+            next.logic.slideFrom(from);
         }
         show(screen);
     }

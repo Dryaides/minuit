@@ -47,6 +47,9 @@ public final class DropdownComponent extends BaseComponent {
      */
     public record Entry(String name, String detail, String size, String ram, State state, float fraction,
                         List<String> tooltip, Runnable action) implements Line {
+        public Entry {
+            tooltip = tooltip == null ? List.of() : tooltip;
+        }
     }
 
     public static final int LINE = 12;
@@ -312,7 +315,7 @@ public final class DropdownComponent extends BaseComponent {
         BaseComponent open = this.openList;
         if (open != null) {
             open.placeOverlay(theme, FREE);
-            d.overlay(open, mx, my, (on, px, py) -> open.draw(on, theme, px, py, this.delta)).keys()
+            d.overlay(open, mx, my, (on, px, py) -> open.draw(on, theme, px, py, this.delta)).keys().anchor(this)
                     .openWhile(() -> this.openList == open)
                     .onClose(() -> {
                         if (this.openList == open) {
@@ -386,6 +389,11 @@ public final class DropdownComponent extends BaseComponent {
         /** The ringed line, an index into the dropdown's lines; -1 before the first arrow. */
         private int keyed = -1;
         private Insets in = PopupList.inset(FrameStyles.VANILLA);
+
+        @Override
+        BaseComponent overlayOpener() {
+            return DropdownComponent.this;
+        }
 
         Popup() {
             super(DropdownComponent.this.listX, DropdownComponent.this.y + DropdownComponent.this.h + 1, DropdownComponent.this.listW,

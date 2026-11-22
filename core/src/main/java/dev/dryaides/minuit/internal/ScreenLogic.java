@@ -80,17 +80,21 @@ public final class ScreenLogic {
                      int screenHeight) {
         this.subtitlesDue = this.subtitles != null && current != null && behind != null && current.fullScreen();
         if (current != null && behind != null) {
+            // A drag with peekOnDrag lifts minuit's own dim and background with the panel, so the world shows.
+            float kept = 1F - current.peekShown();
             if (current.fullScreen()) {
                 FullScreen.Look own = look(current);
                 FullScreen.Look.Resolved look = own.resolve();
-                int dim = Math.round(255 * look.dim() / 100F);
+                int dim = Math.round(255 * kept * look.dim() / 100F);
                 if (dim > 0) {
                     d.fill(0, 0, screenWidth, screenHeight, dim << 24);
                 }
                 behind = own.backgroundOf(look.background());
             }
-            if (!behind.id().equals(ScreenBackground.NONE)) {
+            if (!behind.id().equals(ScreenBackground.NONE) && kept > 0F) {
+                d.pushAlpha(kept);
                 behind.paint(d, current.theme().palette(), screenWidth, screenHeight);
+                d.popAlpha();
             }
         }
         draw(d, current, mouseX, mouseY);
@@ -126,8 +130,61 @@ public final class ScreenLogic {
         return current != null && current.fullScreen();
     }
 
-    /** True when the game's blur stays under the full-screen {@code current}: its blur resolves on and its face is not opaque. */
+    /** The game's in-world screen dim on 1.12.2 to 1.20.1 (Screen.renderBackground's gradient), top and bottom. */
+    public static final int GAME_DIM_TOP = 0xC0101010;
+    public static final int GAME_DIM_BOTTOM = 0xD0101010;
+
+    /**
+     * The game's background under a non-full-screen {@code current} on 1.12.2 to 1.20.1: the game's own call, except
+     * during a peekOnDrag fade in a world, where its gradient is painted here at the kept opacity, since the game's
+     * call cannot fade. Outside a world (the menu tile) the game's call stays: there is no world to show.
+     */
+    public static void gameBackdrop(Draw d, PanelComponent current, boolean inWorld, Runnable game, int screenWidth,
+                                    int screenHeight) {
+        float peek = current == null || !inWorld ? 0F : current.peekShown();
+        if (peek <= 0F) {
+            game.run();
+            return;
+        }
+        if (peek < 1F) {
+            d.pushAlpha(1F - peek);
+            d.gradient(0, 0, screenWidth, screenHeight, GAME_DIM_TOP, GAME_DIM_TOP, GAME_DIM_BOTTOM, GAME_DIM_BOTTOM);
+            d.popAlpha();
+        }
+    }
+
+    /** The game's tiled menu background in a world on 1.20.5 and up (Screen.INWORLD_MENU_BACKGROUND, 32 by 32). */
+    public static final String GAME_MENU_TILE = "minecraft:textures/gui/inworld_menu_background.png";
+    private static final int GAME_MENU_TILE_SIZE = 32;
+
+    /**
+     * The game's blur and menu tile under a non-full-screen {@code current} on 1.20.5 and up: the game's own call,
+     * except during a peekOnDrag fade in a world, where the game's tile is drawn here at the kept opacity and the blur
+     * is left out, since neither the game's call nor its blur can fade. {@code afterGame} runs what the game's call
+     * draws after the backdrop (the deferred subtitles on 26.x), so the peek keeps it.
+     */
+    public static void gameMenuBackdrop(Draw d, PanelComponent current, boolean inWorld, Runnable game,
+                                        Runnable afterGame, int screenWidth, int screenHeight) {
+        float peek = current == null || !inWorld ? 0F : current.peekShown();
+        if (peek <= 0F) {
+            game.run();
+            return;
+        }
+        if (peek < 1F) {
+            d.blit(GAME_MENU_TILE, 0, 0, 0, 0, screenWidth, screenHeight, GAME_MENU_TILE_SIZE, GAME_MENU_TILE_SIZE,
+                    1F - peek);
+        }
+        afterGame.run();
+    }
+
+    /**
+     * True when the game's blur stays under the full-screen {@code current}: its blur resolves on, its face is not
+     * opaque and no peekOnDrag fade is under way (the game's blur cannot fade, so it goes as the drag starts).
+     */
     public static boolean keepsBlur(PanelComponent current) {
+        if (current != null && current.peekShown() > 0F) {
+            return false;
+        }
         FullScreen.Look.Resolved look = look(current).resolve();
         return look.blur() && (look.faceOpacity() < 100 || look.barsOnly());
     }
@@ -319,6 +376,24 @@ public final class ScreenLogic {
     /** A controller's back button reaches the screen's {@code onClose} without a key: it closes an open overlay first. */
     public boolean closeOverlay(PanelComponent current) {
         return current != null && current.closeOverlay();
+    }
+
+    /** The screen Escape goes back to, untyped since each game version has its own screen class; null closes. */
+    public Object parent;
+
+    /**
+     * Escape: closes an open overlay, else hands {@link #parent} to {@code show}; false when there is neither, so
+     * the screen closes the game's way.
+     */
+    public boolean closeOrReturn(PanelComponent current, java.util.function.Consumer<Object> show) {
+        if (closeOverlay(current)) {
+            return true;
+        }
+        if (this.parent == null) {
+            return false;
+        }
+        show.accept(this.parent);
+        return true;
     }
 
     public boolean charTyped(PanelComponent current, int codepoint) {

@@ -3,6 +3,7 @@ package dev.dryaides.minuit.client;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.internal.showcase.DemoTips;
 import dev.dryaides.minuit.internal.showcase.ShowcasePanel;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -23,6 +24,7 @@ public final class DemoScreen extends MinuitScreen {
         super("minuit.demo.title");
         this.parent = parent;
         this.ownThemeId = ownThemeId;
+        DemoTips.install("minecraft:planks");
     }
 
     @Override

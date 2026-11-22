@@ -1,24 +1,33 @@
 package bench.demos;
 
 import bench.api.Demo;
+import bench.api.Scene;
 import bench.api.Stage;
+import dev.dryaides.minuit.AccordionComponent;
 import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.ButtonComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.CardComponent;
 import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.DrawerComponent;
 import dev.dryaides.minuit.Effect;
 import dev.dryaides.minuit.Effects;
 import dev.dryaides.minuit.Glide;
 import dev.dryaides.minuit.GridComponent;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.ListComponent;
+import dev.dryaides.minuit.MotionStyle;
 import dev.dryaides.minuit.On;
+import dev.dryaides.minuit.Palette;
+import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.ScrollComponent;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.SlotComponent;
+import dev.dryaides.minuit.SurfaceSide;
 import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.WindowComponent;
 import dev.dryaides.minuit.internal.HostState;
+import dev.dryaides.minuit.internal.showcase.SiteScenes;
 import java.util.List;
 
 /**
@@ -75,6 +84,58 @@ public final class EffectsDemo implements Demo {
 
     private static CardComponent card() {
         return new CardComponent(new Box("c", 8, 10, 184, 44)).title("Hover me").text("It rises two pixels.");
+    }
+
+    private static int windowKeys;
+
+    /** A drawer open on a card as its content; the pointer is on the card, or in the corner. */
+    private static void drawerCard(Scene s, boolean hovered) {
+        CardComponent c = new CardComponent(new Box("c", 0, 0, 0, 40)).title("Hover me").text("It rises two pixels.");
+        DrawerComponent d = s.add(new DrawerComponent(new Box("area", 0, 0, W, 110), SurfaceSide.RIGHT, 150).title("Details").content(c));
+        d.open(s.panel());
+        s.waitMs(300);
+        if (hovered) {
+            s.move(c.x + 20, c.y + 10);
+        } else {
+            s.move(4, 4);
+        }
+        s.waitMs(200);
+    }
+
+    /** An open accordion block whose card starts at the top edge of the block's clip, hovered or not. */
+    private static void accordionCard(Scene s, boolean hovered) {
+        CardComponent c = new CardComponent(new Box("c", 0, 0, 150, 30)).title("Hover me").text("It rises.");
+        AccordionComponent a = s.add(new AccordionComponent(new Box("a", 8, 8, 184, 70), AccordionComponent.Mode.MULTIPLE));
+        a.item("Flush card", "").add(c, 0, -3);
+        a.setOpen(0, true);
+        s.waitMs(300);
+        if (hovered) {
+            s.move(c.x + 20, c.y + 10);
+        } else {
+            s.move(4, 80);
+        }
+        s.waitMs(200);
+    }
+
+    /**
+     * A window whose second page (a card filling it) glides in, so the content clip is open, 100 ms into the 170 ms
+     * glide with the lift done. The card box equals the page, so it is flush with the clip on every side.
+     */
+    private static void windowCard(Scene s, float scale, boolean hovered) {
+        PanelComponent first = new SiteScenes.Plain(s.theme(), 0, 0, 120, 50, null);
+        PanelComponent next = new SiteScenes.Plain(s.theme(), 0, 0, 120, 50, null) {
+            {
+                add(new CardComponent(new Box("c", 0, 0, 120, 50)).title("Hover me").text("It rises."));
+            }
+        };
+        WindowComponent win = new WindowComponent("minuit_demo:effects/" + windowKeys++, first, new Box("w", 8, 8, 0, 0))
+                .title("Room").defaultScale(scale);
+        s.add(win);
+        s.move(215, 125);
+        win.page(next, Slide.RIGHT);
+        s.move(hovered ? win.x + win.w / 2 : 215, hovered ? win.y + win.h / 2 : 125);
+        s.waitMs(100);
+        s.settle(0);
     }
 
     @Override
@@ -262,6 +323,137 @@ public final class EffectsDemo implements Demo {
             box.setScroll(34);
             s.move(40, 24);
             s.waitMs(200);
+        });
+
+        stage.state("custom widget hover outline", W, 50, s -> {
+            s.add(tile("Outlined on hover")).effect(On.HOVER, Effects.outline(1));
+            s.move(40, 24);
+            s.waitMs(200);
+        });
+
+        stage.state("custom widget hover outline in the accent colour", W, 50, s -> {
+            s.add(tile("Accent outline")).effect(On.HOVER, Effects.outline(2).color(Palette.Role.ACCENT));
+            s.move(40, 24);
+            s.waitMs(200);
+        });
+
+        stage.state("outline half way at 16 ms", W, 50, s -> {
+            s.add(tile("Fading in")).effect(On.HOVER, Effects.outline(1));
+            s.move(40, 24);
+            s.settle(16);
+        });
+
+        stage.state("custom widget hover glow", W, 50, s -> {
+            s.add(tile("Glows on hover")).effect(On.HOVER, Effects.glow(3));
+            s.move(40, 24);
+            s.waitMs(200);
+        });
+
+        stage.state("button hover glow", W, 40, s -> {
+            s.add(new ButtonComponent(new Box("b", 8, 10, 100, 20), "Glows", () -> { })).effect(On.HOVER, Effects.glow(2));
+            s.move(40, 20);
+            s.waitMs(200);
+        });
+
+        stage.state("glowing widget at the left of a scroll box not cut", W, 70, s -> {
+            ScrollComponent box = s.add(new ScrollComponent(new Box("sc", 8, 10, 184, 52)));
+            box.add(new Tile(new Box("t", 8, 10, 150, 24), "Glows past the edge")).effect(On.HOVER, Effects.glow(3));
+            box.add(new Tile(new Box("u", 8, 40, 150, 24), "Below"));
+            s.move(40, 22);
+            s.waitMs(200);
+        });
+
+        stage.state("card hover grow", W, 70, s -> {
+            s.add(new CardComponent(new Box("c", 12, 14, 176, 40)).title("Grows").text("Its words stay put."))
+                    .effect(On.HOVER, Effects.grow(2));
+            s.move(40, 30);
+            s.waitMs(200);
+        });
+
+        stage.state("card grow at 16 ms", W, 70, s -> {
+            s.add(new CardComponent(new Box("c", 12, 14, 176, 40)).title("Grows").text("Its words stay put."))
+                    .effect(On.HOVER, Effects.grow(2));
+            s.move(40, 30);
+            s.settle(16);
+        });
+
+        stage.state("bouncy lift past its end at 112 ms", W, 62, s -> {
+            s.add(card()).motionStyle(MotionStyle.BOUNCY);
+            s.move(40, 30);
+            s.settle(112);
+        });
+
+        stage.state("bouncy lift settled", W, 62, s -> {
+            s.add(card()).motionStyle(MotionStyle.BOUNCY);
+            s.move(40, 30);
+            s.waitMs(300);
+        });
+
+        stage.state("bouncy grow past its end at 112 ms", W, 70, s -> {
+            s.add(new CardComponent(new Box("c", 12, 14, 176, 40)).title("Grows").text("Its words stay put."))
+                    .effect(On.HOVER, Effects.grow(2)).motionStyle(MotionStyle.BOUNCY);
+            s.move(40, 30);
+            s.settle(112);
+        });
+
+        stage.state("grid with the hovered cell outlined", W, 82, s -> {
+            s.add(new GridComponent<String>(new Box("g", 8, 10, 184, 0), 3, 30, 4, 4,
+                    List.of("Lake", "Ridge", "Dune", "Mesa", "Fjord", "Delta"),
+                    (d, t, item, c, hov, sel) -> cell(d, t, item, c), (String x) -> { }))
+                    .cellEffect(On.HOVER, Effects.outline(1));
+            s.move(100, 24);
+            s.waitMs(200);
+        });
+
+        stage.state("shake at 30 ms", W, 50, s -> {
+            s.add(tile("Wrong code")).fire(Effects.shake(2));
+            s.move(150, 40);
+            s.settle(30);
+        });
+
+        stage.state("shake at 90 ms", W, 50, s -> {
+            s.add(tile("Wrong code")).fire(Effects.shake(2));
+            s.move(150, 40);
+            s.settle(90);
+        });
+
+        stage.state("shake reduced motion", W, 50, s -> {
+            Tile t = s.add(tile("Wrong code"));
+            t.motionStyle(MotionStyle.NONE);
+            t.fire(Effects.shake(2));
+            s.move(150, 40);
+            s.settle(30);
+        });
+
+        stage.state("pulse at 200 ms", W, 50, s -> {
+            s.add(tile("Saved")).fire(Effects.pulse(4));
+            s.move(150, 40);
+            s.settle(200);
+        });
+
+        stage.state("fired glow at 45 ms", W, 50, s -> {
+            s.add(tile("New")).fire(Effects.glow(3).ms(180));
+            s.move(150, 40);
+            s.settle(45);
+        });
+
+        stage.state("card inside a drawer, inset by its padding, hovered", W, 110, s -> drawerCard(s, true));
+        stage.state("card inside a drawer, inset by its padding, not hovered", W, 110, s -> drawerCard(s, false));
+
+        stage.state("card flush with an open accordion block top hovered", W, 86, s -> accordionCard(s, true));
+        stage.state("card flush with an open accordion block top not hovered", W, 86, s -> accordionCard(s, false));
+
+        stage.state("card flush with a window page edge hovered mid glide", 220, 130, s -> windowCard(s, 1F, true));
+        stage.state("card flush with a window page edge not hovered mid glide", 220, 130, s -> windowCard(s, 1F, false));
+        stage.state("card flush with a window page edge hovered mid glide at scale 1.5", 220, 130, s -> windowCard(s, 1.5F, true));
+        stage.state("card flush with a window page edge not hovered mid glide at scale 1.5", 220, 130, s -> windowCard(s, 1.5F, false));
+
+        stage.state("bouncy card hover at 120 ms flush with a scroll box top", W, 70, s -> {
+            ScrollComponent box = s.add(new ScrollComponent(new Box("sc", 8, 10, 184, 52)));
+            box.add(new CardComponent(new Box("c", 12, 10, 150, 40)).title("Hover me").text("It rises."))
+                    .motionStyle(MotionStyle.BOUNCY);
+            s.move(40, 22);
+            s.settle(120);
         });
 
         stage.state("no effects", W, 50, s -> {

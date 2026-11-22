@@ -20,6 +20,7 @@ public class CountdownComponent extends BaseComponent {
     public static final int BAR_HEIGHT = 14;
 
     private static final int BAR_H = 4;
+    private final BarLook look = new BarLook();
     private static final int DEFAULT_WARN_S = 10;
 
     private long totalMs;
@@ -163,7 +164,45 @@ public class CountdownComponent extends BaseComponent {
         if (this.bar) {
             float share = this.totalMs == 0L ? 0F : left / (float) this.totalMs;
             int fill = !this.active ? p.disabled() : left <= this.warnAtS * 1000L ? p.warn() : p.accent();
-            t.frame().bar(d, p, this.x, this.y + this.h - BAR_H, this.w, BAR_H, share, fill);
+            Palette bp = this.look.palette(p);
+            int by = this.y + this.h - BAR_H;
+            t.frame().bar(d, bp, this.x, by, this.w, BAR_H, this.look.reach(share), fill);
+            this.look.paint(d, bp, this.x, by, this.w, BAR_H, 0, 1, this.x, by);
         }
+    }
+
+    /** Marks the part of the bar from {@code from} to {@code to} (0 to 1) as out of reach: the empty track with {@link #lockedPattern} over it; the fill stops at {@code from}. */
+    @Incubating
+    public CountdownComponent locked(float from, float to) {
+        this.look.locked(from, to);
+        return this;
+    }
+
+    /** The pattern of the {@link #locked} range, {@link FillPattern#HATCH} by default. */
+    @Incubating
+    public CountdownComponent lockedPattern(FillPattern pattern) {
+        this.look.pattern(pattern);
+        return this;
+    }
+
+    /** The pattern's ink; 0, the default, takes {@link FillPattern#ink}. */
+    @Incubating
+    public CountdownComponent lockedInk(int ink) {
+        this.look.lockInk = ink;
+        return this;
+    }
+
+    /** The colour of the empty part of the bar, in place of the theme's; 0 keeps the theme's. Wins over {@link #trackShade}. */
+    @Incubating
+    public CountdownComponent trackColor(int argb) {
+        this.look.trackColor = argb;
+        return this;
+    }
+
+    /** Darkens the theme's track colour by {@code amount}, 0 (unchanged, the default) to 1 (black). */
+    @Incubating
+    public CountdownComponent trackShade(float amount) {
+        this.look.shade(amount);
+        return this;
     }
 }

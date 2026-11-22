@@ -19,7 +19,7 @@ repositories {
 ```groovy
 dependencies {
     // ForgeGradle
-    implementation fg.deobf("dev.dryaides:minuit-forge-1.20.1:2.2.1")
+    implementation fg.deobf("dev.dryaides:minuit-forge-1.20.1:2.0.0")
 }
 ```
 
@@ -29,7 +29,7 @@ Declare it in `mods.toml`:
 [[dependencies.mymod]]
 modId = "minuit"
 mandatory = true
-versionRange = "[2.2,3.0)"
+versionRange = "[2.0,3.0)"
 ordering = "NONE"
 side = "BOTH"
 ```

@@ -70,6 +70,16 @@ MAP = {
     "PIN": "Map_Markers_Location_Pin_Big",
     "EYE": "Media_Eyeball_Vision_Shown",
     "TARGET": "RPG_Stat_Accuracy_Ranged_Target",
+    "HEART": "RPG_Stat_HP_Health_Heart_Small",
+    "SWORD_BIG": "RPG_Item_Weapon_Sword_Attack_Melee_Slashing_Damage",
+    "SWORD_ONE_HAND": "RPG_Item_Weapon_Shortsword_Melee",
+    "SHIELD": "RPG_Item_Stat_Shield_Defense_Armor",
+    "BOW": "RPG_Item_Weapon_Bow_Ranged_Shooting",
+    "STAR": "RPG_Stat_MP_Mana_Star_Small",
+    "DROP": "Weather_Water_Droplet_Liquid_Rain_Element_Small",
+    "BOLT": "Software_Power_Electricity_Battery_Thunder_Lightning_Bolt_Zap",
+    "ARROW_SHOT": "RPG_Item_Weapon_Arrow_Ranged_Pierce_Damage",
+    "BOOTS": "RPG_Stat_Dexterity_Agility_Boots_Movement_Speed_Small",
 }
 
 # Rows redrawn by hand after reading the sprite: icon name -> {row index: row}.

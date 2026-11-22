@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.client;
 
+import dev.dryaides.minuit.internal.ScreenLogic;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -39,7 +40,7 @@ public abstract class MinuitContainerScreen<M extends AbstractContainerMenu> ext
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         // 1.20.1's container render draws no dim background: each screen asks for it, as 1.21.1 does by itself.
         if (drawsBackground()) {
-            this.renderBackground(graphics);
+            ScreenLogic.gameBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null, () -> this.renderBackground(graphics), this.width, this.height);
         }
         super.render(graphics, mouseX, mouseY, partial);
     }

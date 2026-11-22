@@ -81,6 +81,8 @@ public abstract class MinuitScreen extends Screen {
         this.logic.subtitles(dev.dryaides.minuit.port.mc.GameScreens::extractDeferredSubtitles);
     }
 
+    public MinuitScreen parent(Screen parent) { this.logic.parent = parent; return this; }
+
     protected MinuitScreen(Component title) {
         super(title);
     }
@@ -185,13 +187,26 @@ public abstract class MinuitScreen extends Screen {
         return ScreenLogic.ownsBackdrop(this.panel) || super.isInGameUi();
     }
 
+    /** The game's in-game dim, reached from Screen.extractBackground when the screen is in-game UI. */
+    @Override
+    public void extractTransparentBackground(GuiGraphicsExtractor graphics) {
+        ScreenLogic.gameBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null,
+                () -> super.extractTransparentBackground(graphics), this.width, this.height);
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial) {
         if (!drawsBackground()) {
             return;
         }
         if (!ScreenLogic.ownsBackdrop(this.panel)) {
-            super.extractBackground(graphics, mouseX, mouseY, partial);
+            if (isInGameUi()) {
+                super.extractBackground(graphics, mouseX, mouseY, partial);
+            } else {
+                ScreenLogic.gameMenuBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null,
+                        () -> super.extractBackground(graphics, mouseX, mouseY, partial),
+                        dev.dryaides.minuit.port.mc.GameScreens::extractDeferredSubtitles, this.width, this.height);
+            }
             return;
         }
         if (this.minecraft.level == null) {
@@ -278,7 +293,7 @@ public abstract class MinuitScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (!this.logic.closeOverlay(this.panel)) {
+        if (!this.logic.closeOrReturn(this.panel, s -> show((Screen) s))) {
             super.onClose();
         }
     }

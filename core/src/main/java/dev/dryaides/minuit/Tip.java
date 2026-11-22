@@ -174,6 +174,63 @@ public final class Tip {
         return new Builder();
     }
 
+    /**
+     * This tip with each of {@code more} under its own parts, a gap before each, their titles as plain lines and
+     * their other header fields left out; held parts are dropped. For a port that draws several tips in one box.
+     */
+    @Internal
+    public Tip under(List<Tip> more) {
+        if (more == null || more.isEmpty()) {
+            return this;
+        }
+        List<Part> all = new ArrayList<>(this.parts);
+        for (Tip tip : more) {
+            all.add(new Gap(3));
+            if (tip.title != null) {
+                all.add(new Text(tip.title, false));
+            }
+            all.addAll(tip.parts);
+        }
+        return new Tip(this.icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines, List.copyOf(all),
+            this.decor, this.decorRole, this.decorRgb, this.iconFramed, this.subtitle, this.titleInk, this.titleRgb,
+            this.badgeFill, this.badgeFillRgb, null, this.extra);
+    }
+
+    /** This tip with {@code icon} as its picture and {@code parts} as its body, held parts dropped; the rest of the header kept. */
+    @Internal
+    public Tip withBody(IconArt icon, List<Part> parts) {
+        return new Tip(icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines, List.copyOf(parts),
+            this.decor, this.decorRole, this.decorRgb, this.iconFramed, this.subtitle, this.titleInk, this.titleRgb,
+            this.badgeFill, this.badgeFillRgb, null, this.extra);
+    }
+
+    /**
+     * This tip's short form with at most {@code max} of its parts, key hints left out, header kept; null
+     * {@code more} or an empty one adds nothing, else {@code more} closes the parts when some were cut. For a
+     * compact card that shows a tip in little room.
+     */
+    @Internal
+    public Tip firstParts(int max, Part more) {
+        List<Part> kept = new ArrayList<>();
+        boolean cut = false;
+        for (Part part : this.parts) {
+            if (part instanceof Hint) {
+                continue;
+            }
+            if (kept.size() == max) {
+                cut = true;
+                break;
+            }
+            kept.add(part);
+        }
+        if (cut && more != null && !kept.isEmpty()) {
+            kept.set(kept.size() - 1, more);
+        }
+        return new Tip(this.icon, this.title, this.badge, this.badgeInk, this.width, this.titleLines, List.copyOf(kept),
+            this.decor, this.decorRole, this.decorRgb, this.iconFramed, this.subtitle, this.titleInk, this.titleRgb,
+            this.badgeFill, this.badgeFillRgb, null, this.extra);
+    }
+
     public boolean isEmpty() {
         return this.icon == null && this.title == null && this.badge == null && this.parts.isEmpty();
     }

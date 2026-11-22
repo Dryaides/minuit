@@ -2,7 +2,8 @@ package dev.dryaides.minuit;
 
 /**
  * The trailing loss of a bar: when the value drops, the part just lost holds for {@link #DELAY_MS} then drains to
- * the new value over {@link #DRAIN_MS}. A gain past the trail clears it; {@link MotionStyle#NONE} never shows one.
+ * the new value over {@link #DRAIN_MS}. A drop while a trail still shows does not restart that timeline, so a bar
+ * that loses a little every frame keeps a short trail that catches up instead of a trail that only grows. A gain past the trail clears it; {@link MotionStyle#NONE} never shows one.
  */
 final class BarTrail {
 
@@ -40,7 +41,7 @@ final class BarTrail {
             lostAt = NEVER;
             return;
         }
-        if (next < value) {
+        if (next < value && shown <= value) {
             from = shown;
             lostAt = now;
         }

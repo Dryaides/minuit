@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.Accent;
+import dev.dryaides.minuit.internal.ImageFamily;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -30,6 +32,7 @@ public class ProductCellComponent extends BaseComponent {
     private Product product;
     private String[] lockedWhy;
     private boolean selected;
+    private Mark mark = Mark.TINT;
     private Consumer<Product> onPick;
     private BiConsumer<Product, Integer> onPickMany;
     private int many;
@@ -75,6 +78,15 @@ public class ProductCellComponent extends BaseComponent {
         return this;
     }
 
+    /** How a selected cell shows: the family's ring, a square one-pixel outline, or the cell face tinted with the primary (default). */
+    public enum Mark { RING, OUTLINE, TINT }
+
+    /** Picks how {@link #selected} shows; the default is {@link Mark#TINT}, {@link Mark#RING} follows the family's corners. */
+    public ProductCellComponent mark(Mark mark) {
+        this.mark = mark == null ? Mark.TINT : mark;
+        return this;
+    }
+
     /** Draws the cell with the primary ring, for the product in the cart or being looked at. */
     public ProductCellComponent selected(boolean selected) {
         this.selected = selected;
@@ -109,8 +121,29 @@ public class ProductCellComponent extends BaseComponent {
         boolean live = active && state == State.AVAILABLE;
         boolean over = active && isOver(mx, my);
         frame.well(d, p, x, y, w, h, false, over && live);
-        if (selected) {
-            frame.panelEdge(d, p, x, y, w, h, 1, live ? p.primary() : p.disabledText());
+        boolean raised = bedrock(frame);
+        int face = raised && over && live ? litWell(p) : p.well();
+        boolean tinted = selected && mark == Mark.TINT;
+        if (tinted) {
+            int color = live ? p.primary() : p.disabledText();
+            face = Shapes.mix(p.well() | 0xFF000000, color | 0xFF000000, 0.3F);
+            d.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
+        } else if (raised && over && live) {
+            d.fill(x + 1, y + 1, x + w - 1, y + h - 1, face);
+        }
+        if (raised) {
+            relief(d, p, face);
+        }
+        if (selected && !tinted) {
+            int color = live ? p.primary() : p.disabledText();
+            if (mark == Mark.OUTLINE) {
+                Shapes.ring(d, x, y, w, h, 0, color);
+            } else {
+                frame.panelEdge(d, p, x, y, w, h, 1, color);
+                if (raised && h >= 5) {
+                    lip(d, color | 0xFF000000);
+                }
+            }
         }
         IconArt art = product.picture() == null ? null : product.picture().art();
         ItemArt.fit(d, p, art, x + (w - ITEM) / 2, y + PAD, ITEM, p.text(), live);
@@ -120,10 +153,10 @@ public class ProductCellComponent extends BaseComponent {
             String text = soldOutText();
             d.textShrink(text, x + 2, band, w - 4, room, 0.6F, p.disabledText());
         } else {
-            int face = p.well() | 0xFF000000;
+            int priceFace = p.well() | 0xFF000000;
             boolean dim = !active || state == State.LOCKED;
-            int ink = dim ? p.disabledText() : Shapes.readable(p.accent(), face);
-            int glyph = dim ? ink : SeriesColors.reach(p.accent(), face, 0D, 3D);
+            int ink = dim ? p.disabledText() : Shapes.readable(p.accent(), priceFace);
+            int glyph = dim ? ink : SeriesColors.reach(p.accent(), priceFace, 0D, 3D);
             long price = product.unitPrice();
             int width = PriceTag.width(t, currency, price);
             if (width <= w - 4) {
@@ -138,6 +171,50 @@ public class ProductCellComponent extends BaseComponent {
             d.nextLayer();
             lock.draw(d, lx, y + 2, p.text(), 1F);
         }
+    }
+
+    /**
+     * Bedrock's well is sunken (shaded top, lit bottom) for slots; a product tile stands up instead, so its edge rows
+     * swap: lit top, shaded bottom, both taken from {@code face} so a tinted cell keeps the same relief in its hue.
+     */
+    private void relief(Draw d, Palette p, int face) {
+        if (h < 5) {
+            return;
+        }
+        int rows = h >= 10 ? 2 : 1;
+        boolean dark = Accent.dark(p);
+        d.fill(x + 1, y + 1, x + w - 1, y + 1 + rows, Shapes.mix(face, 0xFFFFFFFF, dark ? 0.12F : 0.25F));
+        d.fill(x + 1, y + h - 1 - rows, x + w - 1, y + h - 1, Shapes.mix(face, p.wellEdge(), 0.45F));
+    }
+
+    /**
+     * The ring's thick bottom on a raised tile. Bedrock's panelEdge leaves the trim ledge it repaints in the surface
+     * colour at (1, h-5), (1..2, h-4) and their mirrors, between the side lines and the lip: those take the mark too.
+     * Row h-2 starts at x+2 because the ring's chamfer does there.
+     */
+    private void lip(Draw d, int color) {
+        int rows = h >= 10 ? 2 : 1;
+        if (rows == 2) {
+            d.fill(x + 1, y + h - 3, x + w - 1, y + h - 2, color);
+        }
+        d.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, color);
+        if (w >= 8 && h >= 9) {
+            d.fill(x + 1, y + h - 5, x + 2, y + h - 4, color);
+            d.fill(x + w - 2, y + h - 5, x + w - 1, y + h - 4, color);
+            d.fill(x + 1, y + h - 4, x + 3, y + h - 3, color);
+            d.fill(x + w - 3, y + h - 4, x + w - 1, y + h - 3, color);
+        }
+    }
+
+    /** The product tile's fill under the mouse: 10 percent above the shared Bedrock well's hover (0.07 / 0.08). */
+    private static int litWell(Palette p) {
+        boolean dark = Accent.dark(p);
+        return Shapes.mix(p.well(), dark ? 0xFFFFFFFF : 0xFF000000, dark ? 0.077F : 0.088F);
+    }
+
+    private static boolean bedrock(FrameStyle style) {
+        FrameStyle shape = style instanceof GlassFrame glass ? glass.base() : style;
+        return (shape instanceof ImageFamily images ? images.base() : shape) == FrameStyles.BEDROCK;
     }
 
     @Override

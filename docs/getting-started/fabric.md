@@ -21,16 +21,16 @@ Depend on the build for your game version:
 ```groovy
 dependencies {
     // 1.21.1 and older (Loom remaps the jar)
-    modImplementation "dev.dryaides:minuit-fabric-1.21.1:2.2.1"
+    modImplementation "dev.dryaides:minuit-fabric-1.21.1:2.0.0"
     // 26.x
-    implementation "dev.dryaides:minuit-fabric-26.1.2:2.2.1"
+    implementation "dev.dryaides:minuit-fabric-26.1.2:2.0.0"
 }
 ```
 
 Declare it in `fabric.mod.json` so the launcher asks the player for minuit:
 
 ```json
-"depends": { "minuit": ">=2.2.0 <3.0.0" }
+"depends": { "minuit": ">=2.0.0 <3.0.0" }
 ```
 
 Register your theme in your client entry point, then open a screen:

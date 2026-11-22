@@ -16,7 +16,7 @@ public final class TextStyle {
     public enum Align { LEFT, CENTER, RIGHT, JUSTIFY }
 
     /** Left, no extra spacing, no indent, at least 2 words on a paragraph's last line, no line limit. */
-    public static final TextStyle DEFAULT = new TextStyle(Align.LEFT, 0, 0, 0, 0, 2, 0);
+    public static final TextStyle DEFAULT = new TextStyle(Align.LEFT, 0, 0, 0, 0, 2, 0, true);
 
     private final Align align;
     private final int lineSpacing;
@@ -25,9 +25,10 @@ public final class TextStyle {
     private final int hangingIndent;
     private final int minLastWords;
     private final int maxLines;
+    private final boolean breakLongWords;
 
     private TextStyle(Align align, int lineSpacing, int paragraphSpacing, int firstIndent, int hangingIndent,
-                      int minLastWords, int maxLines) {
+                      int minLastWords, int maxLines, boolean breakLongWords) {
         this.align = align == null ? Align.LEFT : align;
         this.lineSpacing = Math.max(0, lineSpacing);
         this.paragraphSpacing = Math.max(0, paragraphSpacing);
@@ -35,6 +36,7 @@ public final class TextStyle {
         this.hangingIndent = Math.max(0, hangingIndent);
         this.minLastWords = Math.max(0, minLastWords);
         this.maxLines = Math.max(0, maxLines);
+        this.breakLongWords = breakLongWords;
     }
 
     @Incubating
@@ -81,46 +83,58 @@ public final class TextStyle {
         return this.maxLines;
     }
 
+    /** Whether a word wider than a line is broken across lines (true) or cut to the line with "..." (false). */
+    @Incubating
+    public boolean breakLongWords() {
+        return this.breakLongWords;
+    }
+
     @Incubating
     public TextStyle withAlign(Align align) {
         return new TextStyle(align, this.lineSpacing, this.paragraphSpacing, this.firstIndent, this.hangingIndent,
-                this.minLastWords, this.maxLines);
+                this.minLastWords, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withLineSpacing(int px) {
         return new TextStyle(this.align, px, this.paragraphSpacing, this.firstIndent, this.hangingIndent,
-                this.minLastWords, this.maxLines);
+                this.minLastWords, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withParagraphSpacing(int px) {
         return new TextStyle(this.align, this.lineSpacing, px, this.firstIndent, this.hangingIndent,
-                this.minLastWords, this.maxLines);
+                this.minLastWords, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withFirstIndent(int px) {
         return new TextStyle(this.align, this.lineSpacing, this.paragraphSpacing, px, this.hangingIndent,
-                this.minLastWords, this.maxLines);
+                this.minLastWords, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withHangingIndent(int px) {
         return new TextStyle(this.align, this.lineSpacing, this.paragraphSpacing, this.firstIndent, px,
-                this.minLastWords, this.maxLines);
+                this.minLastWords, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withMinLastWords(int words) {
         return new TextStyle(this.align, this.lineSpacing, this.paragraphSpacing, this.firstIndent, this.hangingIndent,
-                words, this.maxLines);
+                words, this.maxLines, this.breakLongWords);
     }
 
     @Incubating
     public TextStyle withMaxLines(int lines) {
         return new TextStyle(this.align, this.lineSpacing, this.paragraphSpacing, this.firstIndent, this.hangingIndent,
-                this.minLastWords, lines);
+                this.minLastWords, lines, this.breakLongWords);
+    }
+
+    @Incubating
+    public TextStyle withBreakLongWords(boolean on) {
+        return new TextStyle(this.align, this.lineSpacing, this.paragraphSpacing, this.firstIndent, this.hangingIndent,
+                this.minLastWords, this.maxLines, on);
     }
 
     @Override
@@ -128,7 +142,7 @@ public final class TextStyle {
         return o instanceof TextStyle s && s.align == this.align && s.lineSpacing == this.lineSpacing
                 && s.paragraphSpacing == this.paragraphSpacing && s.firstIndent == this.firstIndent
                 && s.hangingIndent == this.hangingIndent && s.minLastWords == this.minLastWords
-                && s.maxLines == this.maxLines;
+                && s.maxLines == this.maxLines && s.breakLongWords == this.breakLongWords;
     }
 
     @Override
@@ -139,13 +153,14 @@ public final class TextStyle {
         h = 31 * h + this.firstIndent;
         h = 31 * h + this.hangingIndent;
         h = 31 * h + this.minLastWords;
-        return 31 * h + this.maxLines;
+        h = 31 * h + this.maxLines;
+        return 31 * h + (this.breakLongWords ? 1 : 0);
     }
 
     @Override
     public String toString() {
         return "TextStyle[" + this.align + ", line +" + this.lineSpacing + ", paragraph +" + this.paragraphSpacing
                 + ", indent " + this.firstIndent + "/" + this.hangingIndent + ", last words " + this.minLastWords
-                + ", max lines " + this.maxLines + "]";
+                + ", max lines " + this.maxLines + (this.breakLongWords ? "" : ", long words cut") + "]";
     }
 }

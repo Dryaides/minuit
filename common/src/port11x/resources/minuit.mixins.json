@@ -7,8 +7,16 @@
   "mixins": [],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.ClientTextTooltipMixin",
+    "client.CreativeItemTipMixin",
     "client.GameRendererFovMixin",
+    "client.GuiChatMixin",
+    "client.GuiComponentAccessor",
+    "client.GuiHighlightAccessor",
     "client.MinecraftMixin",
+    "client.ScreenItemTipMixin",
+    "client.ScreenTooltipAccessor",
+    "client.ScreenTooltipMixin",
     "client.WorldTagInputMixin"
   ],
   "injectors": {

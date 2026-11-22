@@ -1,5 +1,6 @@
 package dev.dryaides.minuit;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -58,6 +59,9 @@ public class AlertComponent extends BaseComponent {
     private Runnable onDismiss;
 
     private List<String> lines = List.of();
+    private TextLayout laid;
+    private TextStyle textStyle = TextStyle.DEFAULT;
+    private TextStyle laidStyle;
     private String laidMessage;
     private int laidRoom = -1;
     private boolean holding;
@@ -118,7 +122,7 @@ public class AlertComponent extends BaseComponent {
     public int preferredHeight() {
         h = Math.max(h, iconBox() + 2);
         wrap(textRoom());
-        int textH = (title.isEmpty() ? 0 : LINE) + lines.size() * LINE;
+        int textH = (title.isEmpty() ? 0 : LINE) + (laid == null ? 0 : laid.height() + 2);
         return Math.max(iconBox(), textH - 2) + 2 * PAD;
     }
 
@@ -148,6 +152,13 @@ public class AlertComponent extends BaseComponent {
 
     public AlertComponent message(String message) {
         this.message = message == null ? "" : message;
+        return this;
+    }
+
+    /** How the message is laid out: alignment, spacing, indents, the last-line rule. */
+    @Incubating
+    public AlertComponent textStyle(TextStyle style) {
+        this.textStyle = style == null ? TextStyle.DEFAULT : style;
         return this;
     }
 
@@ -240,12 +251,20 @@ public class AlertComponent extends BaseComponent {
     }
 
     private void wrap(int room) {
-        if (room == laidRoom && message.equals(laidMessage)) {
+        if (room == laidRoom && message.equals(laidMessage) && textStyle.equals(laidStyle)) {
             return;
         }
         laidRoom = room;
         laidMessage = message;
-        lines = message.isEmpty() || room <= 0 ? List.of() : TextMeasure.wrapAll(message, room);
+        laidStyle = textStyle;
+        laid = message.isEmpty() || room <= 0 ? null : TextLayout.lay(TextMeasure.draw(), message, 0, room, LINE, textStyle);
+        List<String> plain = new ArrayList<>();
+        if (laid != null) {
+            for (TextLayout.Line line : laid.lines()) {
+                plain.add(line.plain());
+            }
+        }
+        lines = plain;
     }
 
     // ---- drawing ----
@@ -376,9 +395,11 @@ public class AlertComponent extends BaseComponent {
         int left = textLeft();
         int titleH = title.isEmpty() ? 0 : LINE;
         // Whole lines only, with at least one pixel to spare at the top and the bottom.
-        int fit = Math.max(0, (h - 2 + 2 - titleH) / LINE);
-        int count = Math.min(fit, lines.size());
-        int textH = titleH + count * LINE - 2;
+        int count = 0;
+        while (count < lines.size() && titleH + laid.lines().get(count).y() + LINE <= h) {
+            count++;
+        }
+        int textH = titleH + (count == 0 ? -2 : laid.lines().get(count - 1).y() + 8);
         int top = !hasTwoLines() || textH > h - 2 * PAD ? y + (h - textH) / 2 : y + PAD;
         int ink = active ? Ink.on(p, under) : p.disabledText();
         int soft = active ? Ink.soft(p, under) : p.disabledText();
@@ -389,12 +410,14 @@ public class AlertComponent extends BaseComponent {
             line += LINE;
         }
         for (int i = 0; i < count; i++) {
-            String text = lines.get(i);
+            TextLayout.Line row = laid.lines().get(i);
             if (i == count - 1 && count < lines.size()) {
-                text = d.ellipsize(text + Draw.ELLIPSIS, room, message);
+                d.text(d.ellipsize(row.plain() + Draw.ELLIPSIS, room - row.left(), message), left + row.left(), line + row.y(), soft);
+                continue;
             }
-            d.text(text, left, line, soft);
-            line += LINE;
+            for (TextLayout.Placed piece : row.runs()) {
+                d.text(piece.run().text(), left + piece.x(), line + row.y(), soft);
+            }
         }
         cut |= count < lines.size();
     }

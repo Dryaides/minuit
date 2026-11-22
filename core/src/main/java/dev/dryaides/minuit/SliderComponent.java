@@ -33,6 +33,9 @@ public class SliderComponent extends BaseComponent {
     private boolean gameLook;
     private boolean keyLit;
     private boolean labelAbove;
+    private Integer origin;
+    private Integer defaultValue;
+    private boolean markChanged;
 
     public SliderComponent(Box box, int min, int max, int value, IntConsumer onChange) {
         super(box);
@@ -94,6 +97,14 @@ public class SliderComponent extends BaseComponent {
     }
 
     /** The text written for a value, in place of the bare number. */
+    /** The value room of every slider in one column, so their tracks end on one x; 0 for its own. */
+    int valueColumn;
+
+    /** The width its value text needs at the widest, the minimum or the maximum, so the track never moves. */
+    int valueWidth() {
+        return Math.max(TextMeasure.width(this.label.apply(this.min)), TextMeasure.width(this.label.apply(this.max))) + 4;
+    }
+
     public SliderComponent label(IntFunction<String> format) {
         this.label = format;
         return this;
@@ -114,6 +125,74 @@ public class SliderComponent extends BaseComponent {
     public SliderComponent onCommit(IntConsumer commit) {
         this.onCommit = commit;
         return this;
+    }
+
+    /**
+     * True: while the player drags this widget or changes it with the keys, the rest of its panel fades so the world
+     * behind the screen shows (see {@link PanelComponent#peekOnDrag}); false keeps the panel whole even where the
+     * panel turns it on. Unset, the panel decides.
+     */
+    @Incubating
+    public SliderComponent peekOnDrag(boolean on) {
+        this.peekChoice = on;
+        return this;
+    }
+
+    /**
+     * The value the fill starts from, in place of the left end: 0 on a -1 to 1 offset fills from the centre to the
+     * knob, on whichever side it is.
+     */
+    @Incubating
+    public SliderComponent origin(int value) {
+        this.origin = Maths.clamp(value, this.min, this.max);
+        return this;
+    }
+
+    /** The default value: a tick on the track marks it, and {@link #resetToDefault} and {@link #changed} read it. */
+    @Incubating
+    public SliderComponent defaultValue(int value) {
+        this.defaultValue = Maths.clamp(value, this.min, this.max);
+        return this;
+    }
+
+    /** Sets the {@link #defaultValue} back, firing onChange and onCommit when it moved: a SettingRow's onReset. */
+    @Incubating
+    public void resetToDefault() {
+        if (this.defaultValue != null && this.value != this.defaultValue) {
+            set(this.defaultValue);
+            this.onCommit.accept(this.value);
+        }
+    }
+
+    /** True while a {@link #defaultValue} is set and the value differs from it. */
+    @Incubating
+    public boolean changed() {
+        return this.defaultValue != null && this.value != this.defaultValue;
+    }
+
+    /**
+     * True writes the value in the accent while it is {@link #changed}, and a SettingRow holding this slider puts a
+     * dot before its title.
+     */
+    @Incubating
+    public SliderComponent markChanged(boolean on) {
+        this.markChanged = on;
+        return this;
+    }
+
+    @Incubating
+    public boolean marksChanged() {
+        return this.markChanged;
+    }
+
+    /** The accent span of the groove, {from, to} pixels from the track start: from the origin (or the start) to the handle. */
+    int[] fillSpan() {
+        int at = handleOffset();
+        if (this.origin == null) {
+            return new int[] {0, at};
+        }
+        int o = Math.round(fraction(this.origin) * trackWidth());
+        return new int[] {Math.min(o, at), Math.max(o, at)};
     }
 
     /** True from the press on the track until the release, so a screen can hold back a server update. */
@@ -218,12 +297,13 @@ public class SliderComponent extends BaseComponent {
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
         String number = this.label.apply(this.value);
+        int ink = !this.active ? p.disabledText() : this.markChanged && changed() ? p.accent() : 0;
         FrameStyle style = theme.frame();
         this.gameLook = style.gameWidgets();
         int by = this.y;
         int bh = this.h;
         if (this.labelAbove) {
-            d.textFit(number, this.x, this.y, this.w, this.active ? p.text() : p.disabledText());
+            d.textFit(number, this.x, this.y, this.w, ink != 0 ? ink : p.text());
             by += ABOVE;
             bh = Math.max(0, bh - ABOVE);
         }
@@ -236,11 +316,11 @@ public class SliderComponent extends BaseComponent {
             }
             int fit = Math.min(d.width(number), this.w - 4);
             d.textFit(number, this.x + (this.w - fit) / 2, this.y + (this.h - 8) / 2 + 1, this.w - 4,
-                    this.active ? p.raisedText() : p.disabledText());
+                    ink != 0 ? ink : p.raisedText());
             return;
         }
         int wanted = this.notches != null || this.labelAbove ? 0
-                : Math.max(d.width(this.label.apply(this.min)), d.width(this.label.apply(this.max))) + 4;
+                : Math.max(this.valueColumn, valueWidth());
         this.valueRoom = labelRoom(wanted, VALUE_ROOM, this.w - 8 - TRACK_MIN_W, LABEL_FLOOR_W);
         int tx = this.x + 4;
         int tw = trackWidth();
@@ -248,7 +328,16 @@ public class SliderComponent extends BaseComponent {
         int ty = by + mid - 2;
         int filled = handleOffset();
         int steps = ticks();
-        theme.frame().groove(d, p, tx - 2, ty, tw + 4, 4, filled + 2, steps, this.active);
+        if (this.origin == null) {
+            theme.frame().groove(d, p, tx - 2, ty, tw + 4, 4, filled + 2, steps, this.active);
+        } else {
+            int[] span = fillSpan();
+            theme.frame().grooveSpan(d, p, tx - 2, ty, tw + 4, 4, span[0] + 2, span[1] + 2, steps, this.active);
+        }
+        if (this.defaultValue != null) {
+            int at = tx + Math.round(fraction(this.defaultValue) * tw);
+            d.fill(at, ty - 3, at + 1, ty - 1, p.textFaint());
+        }
         if (this.capped) {
             d.fill(tx + tw + 2, ty - 2, tx + tw + 4, ty + 6, p.frame());
         }
@@ -261,7 +350,7 @@ public class SliderComponent extends BaseComponent {
         if (this.valueRoom > 0) {
             String shown = d.ellipsize(number, this.valueRoom - 4);
             d.text(shown, this.x + this.w - 2 - d.width(shown), this.y + (this.h - 8) / 2 + 1,
-                    this.active ? p.text() : p.disabledText());
+                    ink != 0 ? ink : p.text());
         }
     }
 
@@ -305,6 +394,7 @@ public class SliderComponent extends BaseComponent {
         }
         this.dragging = true;
         this.pressValue = this.value;
+        Peek.hold(this, this.peekChoice);
         update(mx);
         return true;
     }
@@ -322,6 +412,7 @@ public class SliderComponent extends BaseComponent {
     public boolean mouseReleased(double mx, double my, int button) {
         boolean was = this.dragging;
         this.dragging = false;
+        Peek.release(this);
         if (was && this.value != this.pressValue) {
             this.onCommit.accept(this.value);
         }
@@ -362,6 +453,7 @@ public class SliderComponent extends BaseComponent {
         int before = this.value;
         set(snap(target, this.min, this.max, this.step));
         if (this.value != before) {
+            Peek.nudge(this, this.peekChoice);
             this.onCommit.accept(this.value);
         }
         return true;

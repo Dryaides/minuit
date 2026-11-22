@@ -408,7 +408,8 @@ public class CardComponent extends BaseComponent {
         int cy = y;
 
         // The panel's look, not the section's: in bedrock a section is one rule, which does not read as a block.
-        frame.panel(d, p, x, cy, w, h);
+        Box fb = effectFrameBox();
+        frame.panel(d, p, fb.x(), fb.y(), fb.w(), fb.h());
         drawTint(d, t, x, cy, w, h);
         d.scissor(x, cy, x + w, cy + h);
         drawMedia(d, t, p, cy);
@@ -421,10 +422,10 @@ public class CardComponent extends BaseComponent {
         d.endScissor();
         if (selected) {
             int color = active ? p.primary() : p.disabledText();
-            frame.panelEdge(d, p, x, cy, w, h, 2, color);
+            frame.panelEdge(d, p, fb.x(), fb.y(), fb.w(), fb.h(), 2, color);
         }
         if (claimable && active && !selected) {
-            frame.panelEdge(d, p, x, cy, w, h, 2, p.good());
+            frame.panelEdge(d, p, fb.x(), fb.y(), fb.w(), fb.h(), 2, p.good());
         }
         // The buttons stand where they are seen, so that their focus ring and tooltips follow the face.
         boolean back = faceDx() != 0 || faceDy() != 0;

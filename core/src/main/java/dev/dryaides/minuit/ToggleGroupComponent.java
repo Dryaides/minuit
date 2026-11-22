@@ -66,6 +66,7 @@ public class ToggleGroupComponent extends BaseComponent {
         this.placedX = this.x;
         this.placedY = this.y;
         this.placedW = this.w;
+        layoutCells();
         set(on);
     }
 
@@ -80,12 +81,8 @@ public class ToggleGroupComponent extends BaseComponent {
      */
     private void place() {
         if (this.w != this.placedW) {
-            Box[] cells = new Box("group", this.placedX, this.placedY, this.w, this.h).columns(this.items.size(), 0);
-            for (int i = 0; i < cells.length; i++) {
-                this.items.get(i).x = cells[i].x();
-                this.items.get(i).w = cells[i].w();
-            }
             this.placedW = this.w;
+            layoutCells();
         }
         int dx = this.x - this.placedX;
         int dy = this.y - this.placedY;
@@ -100,10 +97,100 @@ public class ToggleGroupComponent extends BaseComponent {
         this.placedY = this.y;
     }
 
+    /**
+     * Cuts the group into cells starting at placedX: equal, unless a label would be cut in its equal cell. Then each
+     * such cell gets the width its label needs, taken evenly from the cells with room to spare, none below its own need.
+     * When the needs do not all fit in the width, the cells stay equal.
+     */
+    private void layoutCells() {
+        int n = this.items.size();
+        Box[] cells = new Box("group", this.placedX, this.placedY, this.w, this.h).columns(n, 0);
+        int[] widths = new int[n];
+        for (int i = 0; i < n; i++) {
+            widths[i] = cells[i].w();
+        }
+        int[] need = new int[n];
+        int[] full = new int[n];
+        boolean cutSomewhere = false;
+        long needSum = 0;
+        long fullSum = 0;
+        for (int i = 0; i < n; i++) {
+            need[i] = cellNeed(i, widths[i], 0.75F);
+            full[i] = Math.max(need[i], cellNeed(i, widths[i], 1F));
+            cutSomewhere |= need[i] > widths[i];
+            needSum += need[i];
+            fullSum += full[i];
+        }
+        if (cutSomewhere && fullSum <= this.w) {
+            need = full;
+            needSum = fullSum;
+        }
+        if (cutSomewhere && needSum <= this.w) {
+            boolean[] fixed = new boolean[n];
+            int free = this.w;
+            int open = n;
+            for (int i = 0; i < n; i++) {
+                if (need[i] > widths[i]) {
+                    fixed[i] = true;
+                    widths[i] = need[i];
+                    free -= need[i];
+                    open--;
+                }
+            }
+            boolean again = open > 0;
+            while (again) {
+                again = false;
+                int share = free / open;
+                for (int i = 0; i < n; i++) {
+                    if (!fixed[i] && need[i] > share) {
+                        fixed[i] = true;
+                        widths[i] = need[i];
+                        free -= need[i];
+                        open--;
+                        again = open > 0;
+                    }
+                }
+            }
+            if (open > 0) {
+                int share = free / open;
+                int extra = free - share * open;
+                for (int i = 0; i < n; i++) {
+                    if (!fixed[i]) {
+                        widths[i] = share + (extra-- > 0 ? 1 : 0);
+                    }
+                }
+            } else {
+                widths[n - 1] += free;
+            }
+        }
+        int left = this.placedX;
+        for (int i = 0; i < n; i++) {
+            this.items.get(i).x = left;
+            this.items.get(i).w = widths[i];
+            left += widths[i];
+        }
+    }
+
+    /**
+     * The width item {@code i} needs to show its label uncut at {@code scale} of its size (the face keeps 6 px of
+     * padding and shrinks a label down to 0.75 before cutting it); a themed icon's size is unknown here, so that
+     * cell keeps {@code equal}.
+     */
+    private int cellNeed(int i, int equal, float scale) {
+        String label = this.items.get(i).label;
+        if (label.isEmpty() || this.themeIcons.get(i) != null) {
+            return equal;
+        }
+        IconArt icon = this.icons.get(i);
+        int iconW = icon == null ? 0 : icon.width() + 3;
+        return (int) Math.ceil(TextMeasure.width(label) * scale) + 6 + iconW;
+    }
+
     /** Draws {@code icon} on item {@code index}, left of its label, or alone when the label is empty. */
     @Incubating
     public ToggleGroupComponent icon(int index, IconArt icon) {
         this.icons.set(index, icon);
+        this.placedW = -1;
         return this;
     }
 

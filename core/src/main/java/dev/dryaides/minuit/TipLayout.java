@@ -3,7 +3,6 @@ package dev.dryaides.minuit;
 import dev.dryaides.minuit.internal.Redraw;
 import dev.dryaides.minuit.internal.ThemeGeneration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -657,70 +656,45 @@ public final class TipLayout {
     }
 
     /**
-     * Rows of at most {@code max} px, broken at spaces; rows after the first have {@code max - indent} and drop their
-     * leading spaces. A word wider than a row is broken where it overflows.
+     * Rows of at most {@code max} px through {@link TextLayout#breakItems}; rows after the first have
+     * {@code max - indent} and drop their leading spaces. A word wider than a row is cut into row-wide pieces first.
      */
     private static List<List<Atom>> wrap(Draw d, List<Atom> atoms, int max, int indent) {
-        List<List<Atom>> rows = new ArrayList<>();
-        List<Atom> row = new ArrayList<>();
         int rest = Math.max(16, max - indent);
-        int pen = 0;
-        int avail = max;
-        int i = 0;
-        while (i < atoms.size()) {
-            int spacesFrom = i;
-            int spaceW = 0;
-            while (i < atoms.size() && atoms.get(i).kind() == SPACE) {
-                spaceW += atoms.get(i).w();
-                i++;
+        List<Atom> items = new ArrayList<>(atoms.size());
+        List<Integer> kinds = new ArrayList<>(atoms.size());
+        for (Atom a : atoms) {
+            if (a.kind() != WORD || a.w() <= rest || a.text().length() <= 1) {
+                items.add(a);
+                kinds.add(a.kind() == SPACE ? TextLayout.ITEM_SPACE : TextLayout.ITEM_WORD);
+                continue;
             }
-            int segFrom = i;
-            int segW = 0;
-            while (i < atoms.size() && atoms.get(i).kind() != SPACE) {
-                segW += atoms.get(i).w();
-                i++;
-            }
-            if (segFrom == i) {
-                break;
-            }
-            if (!row.isEmpty() && pen + spaceW + segW > avail) {
-                rows.add(row);
-                row = new ArrayList<>();
-                pen = 0;
-                avail = rest;
-            } else if (!row.isEmpty() || rows.isEmpty()) {
-                row.addAll(atoms.subList(spacesFrom, segFrom));
-                pen += spaceW;
-            }
-            for (int k = segFrom; k < i; k++) {
-                Atom a = atoms.get(k);
-                if (pen + a.w() > avail && pen > 0) {
-                    rows.add(row);
-                    row = new ArrayList<>();
-                    pen = 0;
-                    avail = rest;
+            String left = a.text();
+            while (!left.isEmpty()) {
+                int end = 1;
+                while (end < left.length() && d.styledWidth(left.substring(0, end + 1), a.style()) <= rest) {
+                    end++;
                 }
-                while (a.kind() == WORD && a.w() > avail - pen && a.text().length() > 1) {
-                    int end = 1;
-                    while (end < a.text().length() - 1
-                            && d.styledWidth(a.text().substring(0, end + 1), a.style()) <= avail - pen) {
-                        end++;
-                    }
-                    String head = a.text().substring(0, end);
-                    String tail = a.text().substring(end);
-                    row.add(new Atom(WORD, head, a.style(), a.color(), null, d.styledWidth(head, a.style())));
-                    rows.add(row);
-                    row = new ArrayList<>();
-                    pen = 0;
-                    avail = rest;
-                    a = new Atom(WORD, tail, a.style(), a.color(), null, d.styledWidth(tail, a.style()));
+                String head = left.substring(0, end);
+                left = left.substring(end);
+                if (!items.isEmpty() && kinds.get(kinds.size() - 1) == TextLayout.ITEM_FRAGMENT) {
+                    items.add(new Atom(SPACE, "", 0, a.color(), null, 0));
+                    kinds.add(TextLayout.ITEM_SPACE);
                 }
-                row.add(a);
-                pen += a.w();
+                items.add(new Atom(WORD, head, a.style(), a.color(), null, d.styledWidth(head, a.style())));
+                kinds.add(TextLayout.ITEM_FRAGMENT);
             }
         }
-        if (!row.isEmpty() || rows.isEmpty()) {
-            rows.add(row);
+        int[] widths = new int[items.size()];
+        int[] kindArr = new int[items.size()];
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = items.get(i).w();
+            kindArr[i] = kinds.get(i);
+        }
+        TextStyle style = TextStyle.DEFAULT.withHangingIndent(max - rest);
+        List<List<Atom>> rows = new ArrayList<>();
+        for (int[] r : TextLayout.breakItems(widths, kindArr, max, style)) {
+            rows.add(new ArrayList<>(items.subList(r[0], r[1])));
         }
         return rows;
     }
@@ -765,7 +739,7 @@ public final class TipLayout {
         return RichText.ofRuns(runs);
     }
 
-    /** The game's lines for the item: as runs from the renderer, else as coded strings, else its name. */
+    /** The game's lines for the item from the renderer, else its name. */
     private static List<RichText> itemLines(Draw d, ItemTipLook look, ItemView item) {
         List<RichText> out = new ArrayList<>();
         List<List<Span>> lines = d.itemTip(item);
@@ -773,13 +747,6 @@ public final class TipLayout {
             for (int i = 0; i < lines.size(); i++) {
                 int base = i == 0 ? look.get(Palette.Role.TEXT) : look.get(Palette.Role.TEXT_SOFT);
                 out.add(spans(look, lines.get(i), base));
-            }
-            return out;
-        }
-        List<String> coded = d.itemTooltipLines(item);
-        if (coded != null) {
-            for (String line : coded) {
-                out.add(RichText.parse(line));
             }
             return out;
         }
@@ -791,32 +758,19 @@ public final class TipLayout {
     }
 
     /**
-     * A bold title broken at spaces into at most {@code lines} rows of {@code room} px; a word wider than a row,
-     * or what the last row cannot hold, ends in "...".
+     * A bold title laid out by {@link TextLayout} over at most {@code lines} rows of {@code room} px; what the last
+     * row cannot hold ends in "...".
      */
     static List<String> titleRows(Draw d, String text, int room, int lines) {
         if (d.styledWidth(text, RichText.BOLD) <= room || lines <= 1) {
             return List.of(text);
         }
         List<String> rows = new ArrayList<>();
-        String[] words = text.trim().split(" +");
-        int i = 0;
-        while (i < words.length) {
-            if (rows.size() == lines - 1) {
-                rows.add(fitWord(d, String.join(" ", Arrays.copyOfRange(words, i, words.length)), room));
-                break;
-            }
-            StringBuilder row = new StringBuilder(words[i++]);
-            while (i < words.length && d.styledWidth(row + " " + words[i], RichText.BOLD) <= room) {
-                row.append(' ').append(words[i++]);
-            }
-            rows.add(fitWord(d, row.toString(), room));
+        TextStyle style = TextStyle.DEFAULT.withMaxLines(lines);
+        for (TextLayout.Line line : TextLayout.lay(d, text.trim(), RichText.BOLD, room, PITCH, style).lines()) {
+            rows.add(line.plain());
         }
         return rows;
-    }
-
-    private static String fitWord(Draw d, String text, int room) {
-        return d.styledWidth(text, RichText.BOLD) <= room ? text : fitBold(d, text, room);
     }
 
     private static String fitBold(Draw d, String text, int room) {

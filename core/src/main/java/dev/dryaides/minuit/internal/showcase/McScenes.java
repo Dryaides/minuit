@@ -1,7 +1,9 @@
 package dev.dryaides.minuit.internal.showcase;
 
+import dev.dryaides.minuit.ButtonComponent;
 import dev.dryaides.minuit.EntityPreviewComponent;
 import dev.dryaides.minuit.EntityView;
+import dev.dryaides.minuit.IconTileComponent;
 import dev.dryaides.minuit.ItemLookup;
 import dev.dryaides.minuit.ItemPickerComponent;
 import dev.dryaides.minuit.ItemView;
@@ -16,6 +18,7 @@ import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.ToastComponent;
 import dev.dryaides.minuit.ToastSpec;
 import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.internal.ToastLeave;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Scene;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Stage;
 
@@ -30,7 +33,7 @@ import java.util.List;
 public final class McScenes {
 
     public static final List<String> ALL = List.of("itempicker/search", "itempicker/empty", "richtext/codes",
-            "toast/stack", "entity/turn", "keybind/states");
+            "toast/stack", "toast/real", "entity/turn", "keybind/states");
 
     /**
      * 40 vanilla ids, each with a flat texture under data/tex (tools/extract_items.py), then 9 of Mekanism's
@@ -288,14 +291,76 @@ public final class McScenes {
         return s;
     }
 
+    /**
+     * One button that fires a real toast through {@code Toasts.show}, in the theme of the "minuit" mod, and two that
+     * switch how it leaves ({@link ToastLeave}) for the session.
+     */
+    public static Scene realToastScene(Theme t) {
+        Scene s = new Scene(t, "Real toast");
+        s.put(new ButtonComponent(s.place(12, 24, 120, 16), "Show toast", () -> {
+            dev.dryaides.minuit.client.Toasts.show("minuit", ToastSpec.of("Demo toast", "Fired from the showcase")
+                    .icon(ItemView.of("minecraft:diamond")).millis(2000).key("minuit-demo-toast"));
+            dev.dryaides.minuit.internal.GameLog.info("minuit demo: toast shown themed");
+        }));
+        // Session only: the demo switches how toasts leave without saving over the player's choice.
+        s.put(new ButtonComponent(s.place(140, 24, 90, 16), "Leave: fade", () -> leave(ToastLeave.FADE)));
+        s.put(new ButtonComponent(s.place(236, 24, 90, 16), "Leave: slide", () -> leave(ToastLeave.SLIDE)));
+        s.h = 52;
+        return s;
+    }
+
+    private static void leave(ToastLeave mode) {
+        dev.dryaides.minuit.internal.HostState.toastLeave(mode);
+        dev.dryaides.minuit.internal.GameLog.info("minuit demo: toast leave "
+                + mode.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     public static Scene entityScene(Theme t) {
         Scene s = new Scene(t, "Entity preview");
-        s.put(new EntityPreviewComponent(s.place(12, 26, 80, 120), words, EntityView.of("minecraft:pig")));
-        EntityPreviewComponent turned = s.put(new EntityPreviewComponent(s.place(110, 26, 80, 120), words,
-                EntityView.player()));
-        turned.yaw = 150F;
-        s.put(new EntityPreviewComponent(s.place(208, 26, 80, 120), words, EntityView.block("minecraft:oak_log")))
-                .pitch = 20F;
+        List<EntityPreviewComponent> all = new ArrayList<>();
+        all.add(s.put(new EntityPreviewComponent(s.place(12, 26, 80, 120), words, EntityView.of("minecraft:pig"))));
+        all.add(s.put(new EntityPreviewComponent(s.place(110, 26, 80, 120), words, EntityView.player())));
+        all.get(1).yaw = 150F;
+        all.add(s.put(new EntityPreviewComponent(s.place(208, 26, 80, 120), words, EntityView.block("minecraft:oak_log"))));
+        all.get(2).pitch = 20F;
+        // A ghast's tentacles hang below its hitbox; a horse's head reaches well ahead of its feet.
+        all.add(s.put(new EntityPreviewComponent(s.place(12, 158, 80, 120), words, EntityView.of("minecraft:ghast"))));
+        all.add(s.put(new EntityPreviewComponent(s.place(110, 158, 80, 120), words, EntityView.of("minecraft:horse"))));
+        all.get(4).yaw = 120F;
+        // One button per quarter turn: every preview takes the yaw, so a script can compare sizes at each.
+        for (int i = 0; i < 4; i++) {
+            int deg = i * 90;
+            s.put(new ButtonComponent(s.place(12 + i * 72, 286, 66, 16), deg + " deg", () -> {
+                for (EntityPreviewComponent e : all) {
+                    e.yaw(deg);
+                }
+                logYaw(deg);
+            }));
+        }
+        s.h = 310;
+        return s;
+    }
+
+    private static void logYaw(int deg) {
+        dev.dryaides.minuit.internal.GameLog.info("minuit showcase: entity yaw " + deg);
+    }
+
+    /** The flattened ids of {@code entity/ids}, in the order they are laid out. */
+    static final List<String> ID_TABLE = List.of("minecraft:oak_log", "minecraft:light_gray_concrete",
+            "minecraft:red_banner", "minecraft:blue_orchid", "minecraft:enchanted_golden_apple",
+            "minecraft:creeper_head", "minecraft:charcoal", "minecraft:lapis_lazuli", "minecraft:red_sand",
+            "minecraft:magenta_stained_glass", "minecraft:spruce_planks", "minecraft:snow_block");
+
+    /** Two columns by six rows of 135 by 40 tiles from (12, 26), pitch 147 by 44: an item icon by id, its id under it. */
+    public static Scene idsScene(Theme t) {
+        Scene s = new Scene(t, "Item ids");
+        for (int i = 0; i < ID_TABLE.size(); i++) {
+            String id = ID_TABLE.get(i);
+            s.put(new IconTileComponent(s.place(12 + (i % 2) * 147, 26 + (i / 2) * 44, 135, 40),
+                    id.substring(id.indexOf(':') + 1), () -> { })).icon(ItemView.of(id));
+        }
+        s.h = 26 + 6 * 44 + 4;
+        dev.dryaides.minuit.internal.GameLog.info("minuit showcase: ids scene " + ID_TABLE.size() + " items");
         return s;
     }
 
@@ -334,7 +399,9 @@ public final class McScenes {
             case "itempicker/empty" -> bench(id, t, pickerScene(t, "zzz"), -1, -1);
             case "richtext/codes" -> bench(id, t, richScene(t), -1, -1);
             case "toast/stack" -> bench(id, t, toastScene(t), -1, -1);
+            case "toast/real" -> bench(id, t, realToastScene(t), -1, -1);
             case "entity/turn" -> bench(id, t, entityScene(t), 50, 80);
+            case "entity/ids" -> bench(id, t, idsScene(t), -1, -1);
             case "keybind/states" -> bench(id, t, keybindScene(t), -1, -1);
             default -> null;
         };

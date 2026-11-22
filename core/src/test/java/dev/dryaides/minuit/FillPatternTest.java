@@ -44,12 +44,30 @@ class FillPatternTest {
         assertEquals(0.4F, bar.reach(0.4F));
     }
 
-    /** Records every pixel a fill covers. */
+    @Test
+    void trackColorReplacesThePaletteTrackInTheDrawLayer() {
+        Theme base = Themes.MINIMALIST;
+        // Minimalist's outline has the track's own colour, so give it another one to tell the face from the rim.
+        Theme theme = new Theme(base.id(), base.palette().with(Palette.Role.LINE, 0xFF654321), base.frame());
+        int own = theme.palette().track();
+        int custom = 0xFF123456;
+        Pixels plain = new Pixels();
+        new ProgressComponent(new Box("a", 0, 0, 100, 8)).fraction(0F).draw(plain, theme, -1, -1, 0F);
+        Pixels dark = new Pixels();
+        new ProgressComponent(new Box("b", 0, 0, 100, 8)).fraction(0F).trackColor(custom).draw(dark, theme, -1, -1, 0F);
+        assertTrue(plain.colors.contains(own));
+        assertFalse(dark.colors.contains(own));
+        assertTrue(dark.colors.contains(custom));
+    }
+
+    /** Records every pixel a fill covers and the colours it used. */
     private static final class Pixels extends Draw {
         final Set<Long> lit = new HashSet<>();
+        final Set<Integer> colors = new HashSet<>();
 
         @Override
         protected void rect(int x0, int y0, int x1, int y1, int argb) {
+            colors.add(argb);
             for (int y = y0; y < y1; y++) {
                 for (int x = x0; x < x1; x++) {
                     lit.add(((long) x << 32) | (y & 0xFFFFFFFFL));

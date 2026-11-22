@@ -1,9 +1,11 @@
 package dev.dryaides.minuit.port.mc;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.dryaides.minuit.HeldItemCard;
 import dev.dryaides.minuit.HudLayer;
 import dev.dryaides.minuit.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitItems;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.ItemStack;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -41,13 +44,16 @@ public final class HudFeed {
     }
 
     public static void render(PoseStack pose, float partial) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player != null) {
+            HeldItemCard.held(player.getMainHandItem(), ItemStack::isEmpty, MinuitItems::view);
+        }
         HudLayer layer = HudLayer.main();
         if (layer.idle()) {
             effectsSeen = -1;
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        LocalPlayer player = client.player;
         if (player == null || client.options.hideGui) {
             return;
         }
@@ -99,6 +105,7 @@ public final class HudFeed {
         hud.chatBottom = 40;
         hud.subtitles = options.showSubtitles;
         hud.sidebar = client.level != null && client.level.getScoreboard().getDisplayObjective(1) != null;
+        hud.playerList = GamePlayers.listShown(client);
         hud.crosshair = options.getCameraType().isFirstPerson();
     }
 

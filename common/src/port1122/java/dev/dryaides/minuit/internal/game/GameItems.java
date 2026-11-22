@@ -60,7 +60,8 @@ public final class GameItems implements ItemLookup {
     @Override
     public boolean tagged(String id, String tag) {
         ItemStack stack = GameIds.stack(id);
-        String ore = oreName(tag);
+        // a bare ore name, or a namespaced tag mapped to one
+        String ore = tag.indexOf(':') < 0 ? tag : oreName(tag);
         if (stack.isEmpty() || ore == null || !OreDictionary.doesOreNameExist(ore)) {
             return false;
         }
@@ -127,5 +128,14 @@ public final class GameItems implements ItemLookup {
         }
         this.blocks = Collections.unmodifiableList(new ArrayList<>(placed));
         this.items = Collections.unmodifiableList(new ArrayList<>(all));
+    }
+
+    @Override
+    public Wear wear(dev.dryaides.minuit.ItemView item) {
+        if (!(item.stack() instanceof ItemStack)) {
+            return null;
+        }
+        ItemStack stack = (ItemStack) item.stack();
+        return stack.isItemStackDamageable() && stack.getMaxDamage() > 0 ? new Wear(stack.getItemDamage(), stack.getMaxDamage()) : null;
     }
 }

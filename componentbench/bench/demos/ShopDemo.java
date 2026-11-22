@@ -91,6 +91,7 @@ public final class ShopDemo implements Demo {
             s.move(0, 0);
             s.move(8 + 2 * 38 + 17, 66 + 17);
         });
+        stage.state("shop ring compare", 420, 238, ShopDemo::ringCompare);
         stage.state("cell: available, sale, locked, sold out, short price", 220, 60, s -> {
             Product[] shown = {BREAD, SWORD, APPLE, PICK, Product.of("nether_star", "Nether star", Picture.item("minecraft:nether_star"), 1_250_000)};
             for (int i = 0; i < shown.length; i++) {
@@ -220,6 +221,29 @@ public final class ShopDemo implements Demo {
         cart.add(CATALOGUE.get(2), 1);
         CartComponent view = s.add(new CartComponent(new Box("cart", 244, 38, 168, 190), cart, COINS).balance(balance));
         view.refresh();
+    }
+
+    /** The market grid's cells three times: the family ring, an outline, a tinted cell (default); cell 2 selected, cell 3 forced hovered (the bench has one mouse). */
+    private static void ringCompare(Scene s) {
+        String[] labels = {"ring", "outline", "tinted cell"};
+        ProductCellComponent.Mark[] marks = {ProductCellComponent.Mark.RING, ProductCellComponent.Mark.OUTLINE, ProductCellComponent.Mark.TINT};
+        String[] ids = {"iron_ingot", "gold_ingot", "diamond", "oak_log", "stone", "coal"};
+        long[] prices = {24, 40, 320, 6, 2, 4};
+        for (int k = 0; k < 3; k++) {
+            int top = 8 + k * 76;
+            String label = labels[k];
+            s.paint((d, t) -> d.text(label, 8, top, t.palette().text()));
+            Box[] places = CardComponent.grid(new Box("g" + k, 8, top + 12, 228, 0), 6, 4, 40, ids.length);
+            for (int i = 0; i < ids.length; i++) {
+                Product p = Product.of(ids[i], ids[i].replace('_', ' '), Picture.item("minecraft:" + ids[i]), prices[i]);
+                boolean under = i == 3;
+                s.add(new ProductCellComponent(places[i], p, COINS) {
+                    @Override public boolean isOver(double mx, double my) {
+                        return under;
+                    }
+                }.selected(i == 2).mark(marks[k]));
+            }
+        }
     }
 
     private static void checkout(Scene s, long balance) {

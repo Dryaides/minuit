@@ -21,8 +21,10 @@ import java.util.function.BooleanSupplier;
  * <h2>Input</h2>
  * The root host offers each event to the topmost open popup first, mapped back into the coordinates it was drawn
  * in, so the nested hosts between the root and the popup (scroll boxes, windows, a stage view) never see it. A
- * popup that answers {@link BaseComponent#isOver} gets the click; a click outside it closes it and goes no
- * further. A {@linkplain Entry#keys() keyed} popup takes every key; the others leave keys to the focused widget
+ * popup that answers {@link BaseComponent#isOver} gets the click; a click outside it closes it and goes on to the
+ * widgets beneath in the same click (one click on a button below an open dropdown closes the list and presses the
+ * button), except a click on the popup's {@linkplain Entry#anchor opener}, which only closes it. A popup with no
+ * close action swallows an outside click. A modal {@link DialogComponent} is no popup here and keeps its backdrop. A {@linkplain Entry#keys() keyed} popup takes every key; the others leave keys to the focused widget
  * and only close on an Escape nothing else used. The queue of the last flushed frame answers input, so a popup
  * stops taking events the moment its {@linkplain Entry#openWhile owner reports it closed}.
  */
@@ -44,6 +46,7 @@ public final class OverlayLayer {
         final float scale;
         boolean keys;
         boolean pass;
+        BaseComponent anchor;
         BooleanSupplier open;
         Runnable close;
         boolean closed;
@@ -69,6 +72,15 @@ public final class OverlayLayer {
          */
         public Entry passClicks() {
             this.pass = true;
+            return this;
+        }
+
+        /**
+         * The widget that opened the popup. A click on it only closes the popup; every other click outside the
+         * popup closes it and goes on to the widget beneath, so the opener does not reopen it.
+         */
+        public Entry anchor(BaseComponent opener) {
+            this.anchor = opener;
             return this;
         }
 
@@ -215,11 +227,12 @@ public final class OverlayLayer {
         if (e.pass) {
             return e.target.mouseClicked(x, y, button);
         }
-        if (e.close != null) {
-            e.closed = true;
-            e.close.run();
+        if (e.close == null) {
+            return true;
         }
-        return true;
+        e.closed = true;
+        e.close.run();
+        return e.anchor != null && e.anchor.isOver(x, y);
     }
 
     /** Offered to the topmost popup; the host sends the release on to its widgets either way. */

@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.neoforge;
 
+import dev.dryaides.minuit.client.ItemTipHook;
 import dev.dryaides.minuit.client.ThemeScreen;
 import dev.dryaides.minuit.internal.ContainerTab;
 import net.neoforged.fml.ModContainer;
@@ -75,11 +76,18 @@ public final class MinuitNeoForgeClient {
 
     public MinuitNeoForgeClient(IEventBus modBus, ModContainer container) {
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(NeoForgeModIcons::file);
         TipPipe.install(TIPS);
         WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLEnvironment.production);
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(ThemeKey.KEY));
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+                net.neoforged.neoforge.client.event.ClientChatReceivedEvent.class, event -> {
+                    if (!event.isSystem()) {
+                        chatBubble(event.getSender(), event.getMessage());
+                    }
+                });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ThemeKey.tick());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
@@ -99,6 +107,10 @@ public final class MinuitNeoForgeClient {
         ClientForms.connect((channel, bytes) -> PacketDistributor.sendToServer(WirePayload.of(channel, bytes)), FormScreen.HOST);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RenderTooltipEvent.Color.class,
                 MinuitNeoForgeClient::themedTooltip);
+        // Lowest, so a REPLACE tip clears the lines other mods added too.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                net.neoforged.neoforge.client.event.RenderTooltipEvent.GatherComponents.class,
+                event -> ItemTipHook.gather(event.getItemStack(), event.getTooltipElements()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Minecraft.getInstance().execute(ClientForms::left));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class, event -> {
@@ -124,6 +136,20 @@ public final class MinuitNeoForgeClient {
             event.setBackground(0);
             event.setBorderStart(0);
             event.setBorderEnd(0);
+        }
+    }
+
+    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
+    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
+        Minecraft client = Minecraft.getInstance();
+        if (sender == null || client.level == null || client.getCameraEntity() == null
+                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
+        if (speaker != null) {
+            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
+                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
         }
     }
 }

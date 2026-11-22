@@ -470,14 +470,14 @@ public final class WindowComponent extends BaseComponent implements ItemSource, 
         }
         boolean gliding = pageMoving();
         if (gliding) {
-            d.scissor(contentX(), contentY(), contentX() + Math.round(contentW() * this.scale),
+            d.clipChildren(contentX(), contentY(), contentX() + Math.round(contentW() * this.scale),
                     contentY() + Math.round(contentH() * this.scale));
         }
         d.push(contentX() + pageOffset(true) * this.scale, contentY() + pageOffset(false) * this.scale, this.scale);
         this.content.draw(d, (int) Math.floor(inX(mx)), (int) Math.floor(inY(my)), 1F);
         d.pop();
         if (gliding) {
-            d.endScissor();
+            d.endClipChildren();
         }
         if (this.resizable) {
             Box g = grip();

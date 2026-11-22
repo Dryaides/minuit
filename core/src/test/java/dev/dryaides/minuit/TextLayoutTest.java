@@ -68,11 +68,12 @@ class TextLayoutTest {
         return out;
     }
 
-    /** Meccha's Supporter card: the greedy wrap leaves "5." alone; the fix moves "and" down. */
+    /** Meccha's Supporter card: the greedy wrap (rule off) leaves "5." alone; the fix moves "and" down. */
     @Test
     void mecchaSentenceNoLongerEndsOnALoneWord() {
         String sentence = "Supporters get 5 a day and 30 a month instead of 2 and 5.";
-        assertEquals(List.of("Supporters get 5 a day and", "30 a month instead of 2 and", "5."), FIXED.wrapAll(sentence, 166));
+        assertEquals(List.of("Supporters get 5 a day and", "30 a month instead of 2 and", "5."),
+                plain(TextLayout.lay(FIXED, sentence, 0, 166, 10, TextStyle.DEFAULT.withMinLastWords(0))));
         List<String> lines = plain(TextLayout.lay(FIXED, sentence, 0, 166, 10, TextStyle.DEFAULT));
         assertEquals(List.of("Supporters get 5 a day and", "30 a month instead of 2", "and 5."), lines);
         assertEquals(sentence, String.join(" ", lines));

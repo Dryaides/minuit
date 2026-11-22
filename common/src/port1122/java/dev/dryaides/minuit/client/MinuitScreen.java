@@ -64,6 +64,8 @@ public abstract class MinuitScreen extends GuiScreen {
     private int lastX;
     private int lastY;
 
+    public MinuitScreen parent(GuiScreen parent) { this.logic.parent = parent; return this; }
+
     protected MinuitScreen(String titleKey) {
         this.title = I18n.format(titleKey);
     }
@@ -123,7 +125,7 @@ public abstract class MinuitScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partial) {
         if (drawsBackground() && !ScreenLogic.ownsBackdrop(this.panel)) {
-            drawDefaultBackground();
+            ScreenLogic.gameBackdrop(new GuiDraw(), this.panel, this.mc.world != null, this::drawDefaultBackground, this.width, this.height);
         }
         super.drawScreen(mouseX, mouseY, partial);
         if (this.panel != null) {
@@ -220,7 +222,7 @@ public abstract class MinuitScreen extends GuiScreen {
 
     /** Escape: closes the screen; a screen opened over another one goes back to it instead. */
     public void onClose() {
-        if (this.logic.closeOverlay(this.panel)) {
+        if (this.logic.closeOrReturn(this.panel, s -> show((GuiScreen) s))) {
             return;
         }
         show(null);

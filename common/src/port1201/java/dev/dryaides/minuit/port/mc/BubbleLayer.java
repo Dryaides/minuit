@@ -27,7 +27,7 @@ public final class BubbleLayer {
     }
 
     public static void render(GuiGraphics graphics, float partial) {
-        if (WorldBubbles.said().isEmpty() && !WorldTags.any()) {
+        if (WorldBubbles.quiet() && !WorldTags.any()) {
             return;
         }
         GuiDraw d = new GuiDraw(graphics);

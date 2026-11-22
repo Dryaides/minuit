@@ -90,6 +90,7 @@ public final class ThemedToast implements Toast {
             return;
         }
         ToastArt.draw(new GuiDraw(graphics), Themes.byId(this.modId), this.toast, 0, 0,
-                this.timer.age(fullyVisibleForMs));
+                this.timer.age(fullyVisibleForMs), false,
+                this.timer.leftMs());
     }
 }

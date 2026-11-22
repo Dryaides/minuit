@@ -104,9 +104,18 @@ public final class ThemePackExport {
 
     /** A {@code pack.mcmeta} every supported game version lists as made for it. */
     static String mcmeta(String description) {
+        return mcmeta(description, MIN_FORMAT);
+    }
+
+    /**
+     * Same, with the main {@code pack_format} given. A game from 1.20.2 on warns "Multi-version packs cannot
+     * support minimum version of less than 15" when the main format is under 15 and a range is declared, so a pack
+     * that only loads on such games passes 15 or more (it must stay inside the range).
+     */
+    static String mcmeta(String description, int packFormat) {
         JsonObject pack = new JsonObject();
         pack.addProperty("description", description);
-        pack.addProperty("pack_format", MIN_FORMAT);
+        pack.addProperty("pack_format", packFormat);
         pack.addProperty("min_format", MIN_FORMAT);
         pack.addProperty("max_format", MAX_FORMAT);
         com.google.gson.JsonArray range = new com.google.gson.JsonArray();

@@ -60,6 +60,8 @@ public abstract class MinuitScreen extends MinuitScreenBody {
         }
     }
 
+    public MinuitScreen parent(Screen parent) { this.logic.parent = parent; return this; }
+
     protected MinuitScreen(Component title) {
         super(title);
     }
@@ -110,7 +112,8 @@ public abstract class MinuitScreen extends MinuitScreenBody {
             return;
         }
         if (!ScreenLogic.ownsBackdrop(this.panel)) {
-            super.renderBackground(graphics, mouseX, mouseY, partial);
+            ScreenLogic.gameMenuBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null,
+                    () -> super.renderBackground(graphics, mouseX, mouseY, partial), () -> { }, this.width, this.height);
             return;
         }
         if (this.minecraft.level == null) {

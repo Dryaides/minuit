@@ -5,10 +5,12 @@ import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
+import dev.dryaides.minuit.Span;
 import dev.dryaides.minuit.SpriteIcon;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
+import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.internal.PartTable;
 import dev.dryaides.minuit.port.mc.EntityDraw;
@@ -112,7 +114,7 @@ public final class GuiDraw extends Draw {
         if (stack == null) {
             // no world yet: the library's stand-in rather than a crash
             super.item(item, x, y);
-        } else if (!stack.isEmpty()) {
+        } else if (!stack.isEmpty() && itemShown()) {
             this.g.item(stack, x, y);
         }
     }
@@ -120,7 +122,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (stack != null && !stack.isEmpty()) {
+        if (stack != null && !stack.isEmpty() && itemShown()) {
             this.g.itemDecorations(this.font, stack, x, y);
         }
     }
@@ -128,7 +130,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y, String count) {
         ItemStack stack = stack(item);
-        if (stack != null && !stack.isEmpty()) {
+        if (stack != null && !stack.isEmpty() && itemShown()) {
             // an empty string hides the count: the game draws its own for a null one
             this.g.itemDecorations(this.font, stack, x, y, count == null ? "" : count);
         }
@@ -142,6 +144,26 @@ public final class GuiDraw extends Draw {
         }
         this.g.setTooltipForNextFrame(this.font, stack, screenX(mx), screenY(my));
         return true;
+    }
+
+    /** The game's item tooltip lines, colours and formats kept; null when all are blank. */
+    @Override
+    public List<List<Span>> itemTip(ItemView item) {
+        ItemStack stack = stack(item);
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        ItemTipLines out = new ItemTipLines();
+        for (Component line : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) {
+            out.line();
+            line.visit((style, text) -> {
+                net.minecraft.network.chat.TextColor c = style.getColor();
+                out.run(text, c == null ? ItemTipLines.NO_COLOR : c.getValue(), style.isBold(), style.isItalic(),
+                        style.isUnderlined(), style.isStrikethrough(), style.isObfuscated());
+                return java.util.Optional.empty();
+            }, Style.EMPTY);
+        }
+        return out.lines();
     }
 
     /** The game places the tip on screen; {@code area} is not used here. */

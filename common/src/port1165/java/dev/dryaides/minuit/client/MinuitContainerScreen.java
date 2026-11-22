@@ -9,6 +9,7 @@ import dev.dryaides.minuit.PanelComponent;
 import dev.dryaides.minuit.SlotLayout;
 import dev.dryaides.minuit.SlotPlacement;
 import dev.dryaides.minuit.internal.ContainerLogic;
+import dev.dryaides.minuit.internal.ScreenLogic;
 import dev.dryaides.minuit.port.mc.GameInput;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
@@ -270,7 +271,7 @@ public abstract class MinuitContainerScreen<M extends AbstractContainerMenu> ext
     public void render(PoseStack pose, int mouseX, int mouseY, float partial) {
         // The container render draws no dim background here: each screen asks for it.
         if (drawsBackground()) {
-            this.renderBackground(pose);
+            ScreenLogic.gameBackdrop(new GuiDraw(pose), this.panel, this.minecraft.level != null, () -> this.renderBackground(pose), this.width, this.height);
         }
         super.render(pose, mouseX, mouseY, partial);
         this.renderTooltip(pose, mouseX, mouseY);

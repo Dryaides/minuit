@@ -45,10 +45,16 @@ public class FloatingParticlesComponent extends BaseComponent {
         /** Climbs with a sway and fades out. */
         RISE,
         /** Stays where it appeared: grows through its frames, holds, shrinks back; one frame fades in and out. */
-        TWINKLE
+        TWINKLE,
+        /**
+         * Minecraft's critical-hit look: a small cross flies outward from where it appeared, shrinks through its
+         * frames and fades. Each sprite takes its own shade of white and grey unless {@link #color(int)} is set; a
+         * soft dark pixel shadow keeps it readable on a light theme.
+         */
+        CRIT
     }
 
-    private record Particle(int dx, int dy, int sway, long start) {
+    private record Particle(int dx, int dy, int sway, long start, int vx, int vy, int grey) {
     }
 
     private static final Glyph SPARK_1 = new Glyph(
@@ -80,6 +86,15 @@ public class FloatingParticlesComponent extends BaseComponent {
             ".h.X.h.",
             "...X...");
 
+    private static final Glyph CRIT_1 = new Glyph(
+            "..X..",
+            "..X..",
+            "XXXXX",
+            "..X..",
+            "..X..");
+    private static final Glyph CRIT_2 = SPARK_2;
+    private static final Glyph CRIT_3 = SPARK_1;
+
     private IconArt[] frames;
     private int spriteW;
     private int spriteH;
@@ -107,14 +122,20 @@ public class FloatingParticlesComponent extends BaseComponent {
     }
 
     /**
-     * A twinkling 1-bit sparkle over {@code target}'s box, in the theme's accent unless {@link #color(int)} says
-     * otherwise: the glint over a slot. The box is copied now; nothing shows until {@link #every(long)} or
+     * Critical-hit specks over {@code target}'s box, white to light grey by default ({@link #color(int)} sets one
+     * tint, such as the theme's accent): the glint over a slot. The box is copied now; nothing shows until {@link #every(long)} or
      * {@link #burst()}.
      */
     @Incubating
     public static FloatingParticlesComponent over(BaseComponent target) {
-        return new FloatingParticlesComponent(target.box(), sparkle()[0]).frames(sparkle())
-                .spawn(Spawn.ANYWHERE).flight(Flight.TWINKLE).lifeMs(700);
+        return new FloatingParticlesComponent(target.box(), crit()[0]).frames(crit())
+                .spawn(Spawn.ANYWHERE).flight(Flight.CRIT).lifeMs(600);
+    }
+
+    /** The critical-hit speck as three pixel frames, a cross, a plus, a dot (all 5x5). */
+    @Incubating
+    public static IconArt[] crit() {
+        return new IconArt[] {CRIT_1, CRIT_2, CRIT_3};
     }
 
     /** The kit's sparkle as four pixel frames, a dot to a full star (5x5, 5x5, 7x7, 7x7), tinted like any glyph. */
@@ -160,7 +181,10 @@ public class FloatingParticlesComponent extends BaseComponent {
         return this;
     }
 
-    /** The tint of a kit glyph; 0 for the palette's accent. A texture sprite keeps its own colours. */
+    /**
+     * The tint of a kit glyph; 0 for the default: the palette's accent, or white to grey for {@link Flight#CRIT}.
+     * A texture sprite keeps its own colours.
+     */
     public FloatingParticlesComponent color(int argb) {
         this.color = argb;
         return this;
@@ -259,7 +283,11 @@ public class FloatingParticlesComponent extends BaseComponent {
                 dy = this.random.nextInt(Math.max(1, this.h - this.spriteH));
             }
         }
-        this.live.add(new Particle(dx, dy, 2 + this.random.nextInt(3), start));
+        double angle = this.random.nextDouble() * Math.PI * 2;
+        double reach = 3 + this.random.nextInt(4);
+        int grey = 0xB0 + this.random.nextInt(0x50);
+        this.live.add(new Particle(dx, dy, 2 + this.random.nextInt(3), start,
+                (int) Math.round(Math.cos(angle) * reach), (int) Math.round(Math.sin(angle) * reach), grey));
     }
 
     /** Lets go the ambient sprites due by {@code now}; called once per drawn frame. */
@@ -329,7 +357,9 @@ public class FloatingParticlesComponent extends BaseComponent {
                 continue;
             }
             float t = age / (float) this.lifeMs;
-            if (this.flight == Flight.TWINKLE) {
+            if (this.flight == Flight.CRIT) {
+                drawCrit(d, p, t);
+            } else if (this.flight == Flight.TWINKLE) {
                 drawTwinkle(d, p, t, tint);
             } else {
                 float eased = 1F - (1F - t) * (1F - t);
@@ -341,6 +371,17 @@ public class FloatingParticlesComponent extends BaseComponent {
             }
         }
         Redraw.ask();
+    }
+
+    private void drawCrit(Draw d, Particle p, float t) {
+        float out = 1F - (1F - t) * (1F - t);
+        int px = this.x + p.dx() + Math.round(p.vx() * out);
+        int py = this.y + p.dy() + Math.round(p.vy() * out);
+        int tint = this.color != 0 ? this.color : 0xFF000000 | p.grey() * 0x010101;
+        float alpha = Math.min(1F, (1F - t) * 2.5F);
+        IconArt f = this.frames[Math.min(this.frames.length - 1, (int) (t * this.frames.length))];
+        drawFrame(d, f, px + 1, py + 1, 0x000000, alpha * 0.4F);
+        drawFrame(d, f, px, py, tint, alpha);
     }
 
     private void drawTwinkle(Draw d, Particle p, float t, int tint) {

@@ -14,6 +14,7 @@ public final class SettingRowDemo implements Demo {
     private static final int W = 376;
     private static final int X = 12;
     private static final int RW = W - 2 * X;
+    private static final int STACKED = SettingRowComponent.heightFor(Shape.STACKED, true, 12);
     private static final String LONG = "Plays a soft click on every button, tab and toggle, and a longer chime when a"
             + " panel opens, so a blind run can be followed by ear";
 
@@ -45,6 +46,23 @@ public final class SettingRowDemo implements Demo {
                 s.add(new SettingRowComponent(new Box("r", X, 6, RW, SettingRowComponent.heightFor(Shape.STACKED, true, 12)),
                         "Volume", "Applies to every sound the mod makes", slider())
                         .shape(Shape.STACKED).onReset(() -> { }).changed(true)));
+        stage.state("stacked rows, dragging with peek", W, 3 * STACKED + 12, s -> {
+            s.panel().peekOnDrag(true);
+            SliderComponent dragged = null;
+            for (int i = 0; i < 3; i++) {
+                SliderComponent slider = slider();
+                s.add(new SettingRowComponent(new Box("r" + i, X, 6 + i * STACKED, RW, STACKED),
+                        new String[] {"Volume", "Pitch", "Reach"}[i], "Applies to every sound the mod makes", slider)
+                        .shape(Shape.STACKED).onReset(() -> { }).changed(true));
+                if (i == 1) {
+                    dragged = slider;
+                }
+            }
+            s.waitMs(16);
+            int y = dragged.y + dragged.h / 2;
+            s.hold(dragged.x + dragged.w * 6 / 10, y, dragged.x + dragged.w / 4, y);
+            s.waitMs(200);
+        });
         stage.state("header", W, 42, s ->
                 s.add(new SettingRowComponent(new Box("r", X, 6, RW, SettingRowComponent.heightFor(Shape.HEADER, true, 0)),
                         "Sounds", "What the mod plays and when", null).shape(Shape.HEADER)));

@@ -1,18 +1,22 @@
 package dev.dryaides.minuit.port.mc;
 
+import dev.dryaides.minuit.HeldItemCard;
 import dev.dryaides.minuit.HudLayer;
 import dev.dryaides.minuit.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitItems;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiBossOverlay;
+import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.GuiNewChat;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.EnumHandSide;
 
@@ -28,6 +32,8 @@ public final class HudFeed {
     private static final VanillaHud HUD = new VanillaHud();
     private static Field bossEvents;
     private static boolean bossLookedUp;
+    private static Field highlightTicks;
+    private static boolean highlightLookedUp;
     /** Effects are counted again when their number changes and every 10 frames: iterating them allocates each frame. */
     private static final int EFFECT_RECOUNT = 10;
     private static ScaledResolution res;
@@ -44,12 +50,19 @@ public final class HudFeed {
     }
 
     public static void render(float partial) {
+        Minecraft client = Minecraft.getMinecraft();
+        EntityPlayerSP player = client.player;
+        if (player != null) {
+            ItemStack held = player.getHeldItemMainhand();
+            HeldItemCard.held(held.isEmpty() ? null : held, MinuitItems::view);
+            if (HeldItemCard.replacesGameLine()) {
+                hideGameItemName(client.ingameGUI);
+            }
+        }
         if (HudLayer.main().idle()) {
             effectsSeen = -1;
             return;
         }
-        Minecraft client = Minecraft.getMinecraft();
-        EntityPlayerSP player = client.player;
         if (player == null || client.gameSettings.hideGUI) {
             return;
         }
@@ -63,6 +76,31 @@ public final class HudFeed {
         }
         fill(client, player, res.getScaledWidth(), res.getScaledHeight());
         HudLayer.main().render(new GuiDraw(), HUD, partial);
+    }
+
+    /** Zeroes GuiIngame's remainingHighlightTicks (SRG field_92017_k, MCP name in dev), which times the item name. */
+    private static void hideGameItemName(GuiIngame gui) {
+        if (!highlightLookedUp) {
+            highlightLookedUp = true;
+            for (String name : new String[] {"field_92017_k", "remainingHighlightTicks"}) {
+                try {
+                    Field f = GuiIngame.class.getDeclaredField(name);
+                    f.setAccessible(true);
+                    highlightTicks = f;
+                    break;
+                } catch (NoSuchFieldException | RuntimeException ignored) {
+                    // Try the next name; without either the game's line stays.
+                }
+            }
+        }
+        if (highlightTicks == null || gui == null) {
+            return;
+        }
+        try {
+            highlightTicks.setInt(gui, 0);
+        } catch (IllegalAccessException ignored) {
+            // Field not writable: the game's line stays under the card.
+        }
     }
 
     private static void fill(Minecraft client, EntityPlayerSP player, int width, int height) {
@@ -110,6 +148,7 @@ public final class HudFeed {
         hud.chatBottom = 40;
         hud.subtitles = options.showSubtitles;
         hud.sidebar = client.world != null && client.world.getScoreboard().getObjectiveInDisplaySlot(1) != null;
+        hud.playerList = GamePlayers.listShown(client);
         hud.crosshair = options.thirdPersonView == 0;
     }
 

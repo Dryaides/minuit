@@ -170,11 +170,25 @@ class TipHeaderFormTest {
         assertEquals(Palette.Role.BAD, head.titleInk());
         assertEquals("RARE", head.titleChip().text());
         assertEquals(Palette.Role.GOOD, head.badgeFill());
-        assertEquals(Palette.Role.LINK, head.decorRole());
+        assertEquals(0x6B8CFF, head.decorRgb());
         assertTrue(head.shine());
         assertEquals(null, head.cornerLetter());
 
         Tip subOnly = Tip.card().subtitle("Sword").item(ItemView.of("minecraft:stick")).build();
         assertEquals(2, dev.dryaides.minuit.internal.TipRuns.split(subOnly).size());
+    }
+
+    /** A held line after an item: the long form's run after the item holds it, the short form's holds the hint. */
+    @Test
+    void pipelineRunsFollowTheForm() {
+        Tip tip = Tip.card().title("Blade").item(ItemView.of("minecraft:stick")).held()
+                .line(Span.of("Forged in the Nether", Palette.Role.TEXT_SOFT)).build();
+        List<dev.dryaides.minuit.internal.TipRuns.Run> lng = dev.dryaides.minuit.internal.TipRuns.split(tip.form(true));
+        assertEquals(3, lng.size());
+        assertEquals(1, lng.get(2).own().parts().size());
+        assertTrue(lng.get(2).own().parts().get(0) instanceof Tip.Line);
+        List<dev.dryaides.minuit.internal.TipRuns.Run> shrt = dev.dryaides.minuit.internal.TipRuns.split(tip.form(false));
+        assertEquals(3, shrt.size());
+        assertTrue(shrt.get(2).own().parts().get(0) instanceof Tip.Hint);
     }
 }

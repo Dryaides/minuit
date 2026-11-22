@@ -9,7 +9,9 @@
     "client.AbstractContainerScreenMixin",
     "client.GameRendererFovMixin",
     "client.GuiComponentInvoker",
+    "client.GuiHudMixin",
     "client.MinecraftMixin",
+    "client.ScreenItemTipMixin",
     "client.WorldTagInputMixin"
   ],
   "injectors": {

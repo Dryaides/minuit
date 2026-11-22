@@ -407,7 +407,7 @@ public class DatePickerComponent extends BaseComponent {
             }
         }
         if (open) {
-            d.overlay(popup, mx, my, (on, px, py) -> popup.draw(on, t, px, py, delta)).onClose(() -> {
+            d.overlay(popup, mx, my, (on, px, py) -> popup.draw(on, t, px, py, delta)).anchor(this).onClose(() -> {
                 BaseComponent.click();
                 close();
             });

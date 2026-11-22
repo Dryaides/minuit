@@ -78,7 +78,7 @@ public final class ThemePreview extends BaseComponent {
             int faint = theme.palette().textFaint();
             int ring = selected ? theme.palette().primary() : Shapes.mix(Shapes.alpha(faint, 0), faint, glow);
             int r = look.frame().corner();
-            Shapes.ring(d, x - 2, y - 2, w + 4, h + 6, r == 0 ? 0 : r + 2, ring);
+            RoundShapes.ringFor(look.frame(), d, x - 2, y - 2, w + 4, h + 6, r == 0 ? 0 : r + 2, ring);
         }
         Palette p = look.palette();
         FrameStyle frame = look.frame();

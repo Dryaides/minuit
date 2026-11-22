@@ -1,6 +1,8 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.Maths;
+import dev.dryaides.minuit.internal.ToastLeave;
 import java.util.List;
 
 /**
@@ -154,6 +156,37 @@ public final class ToastArt {
                     : body.get(2);
             d.text(third, tx, y + 21, color);
         }
+    }
+
+    /**
+     * As {@link #draw(Draw, Theme, ToastSpec, int, int, long, boolean)}, faded out over the last
+     * {@link Effect#VISIBLE_MS} of {@code leftMs}, the time before the toast leaves; nothing once it has left, so the game's slide-out moves an
+     * empty card. When the player chose {@link ToastLeave#SLIDE}, the card is drawn whole until the slide ends.
+     */
+    @Internal
+    public static void draw(Draw d, Theme theme, ToastSpec toast, int x, int y, long shownMs, boolean highlight,
+                            long leftMs) {
+        if (HostState.toastLeave() == ToastLeave.SLIDE) {
+            draw(d, theme, toast, x, y, shownMs, highlight);
+            return;
+        }
+        if (leftMs <= 0) {
+            return;
+        }
+        d.pushAlpha(leaveAlpha(leftMs));
+        try {
+            draw(d, theme, toast, x, y, shownMs, highlight);
+        } finally {
+            d.popAlpha();
+        }
+    }
+
+    /** The opacity {@code leftMs} before the toast leaves: 1, then down to 0 on the effects' ease-out cubic. */
+    static float leaveAlpha(long leftMs) {
+        if (leftMs >= Effect.VISIBLE_MS) {
+            return 1F;
+        }
+        return 1F - Glide.Easing.OUT_CUBIC.apply(1F - Math.max(0L, leftMs) / (float) Effect.VISIBLE_MS);
     }
 
     /**

@@ -51,8 +51,9 @@ public final class ThemedToast implements IToast {
     /** One call per frame draws and answers whether to stay: the stack has no separate update here. */
     @Override
     public IToast.Visibility draw(GuiToast toasts, long visibleForMs) {
-        ToastArt.draw(new GuiDraw(), Themes.byId(this.modId), this.toast, 0, 0, this.timer.age(visibleForMs));
-        return this.timer.visible(visibleForMs, this.toast.millis(), 1D)
-                ? IToast.Visibility.SHOW : IToast.Visibility.HIDE;
+        boolean stays = this.timer.visible(visibleForMs, this.toast.millis(), 1D);
+        ToastArt.draw(new GuiDraw(), Themes.byId(this.modId), this.toast, 0, 0, this.timer.age(visibleForMs), false,
+                this.timer.leftMs());
+        return stays ? IToast.Visibility.SHOW : IToast.Visibility.HIDE;
     }
 }

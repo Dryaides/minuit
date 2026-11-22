@@ -1538,7 +1538,7 @@ public class ChartComponent extends BaseComponent {
         if (mode == Mode.BAR) {
             drawBars(d);
         } else {
-            if (smooth && buildSmooth(Smooth.scale(d))) {
+            if ((smooth || t.frame().smooth()) && buildSmooth(Smooth.scale(d))) {
                 drawSmooth(d);
             } else {
                 smoothShown = false;

@@ -65,13 +65,15 @@ public final class ThemedToast implements Toast {
     /** One call per frame draws and answers whether to stay: the stack has no separate update here. */
     @Override
     public Toast.Visibility render(GuiGraphics graphics, ToastComponent toasts, long visibleForMs) {
+        boolean stays = this.timer.visible(visibleForMs, this.toast.millis(),
+                toasts.getNotificationDisplayTimeMultiplier());
         if (MinuitClient.gameToasts() == GameToasts.VANILLA) {
             ToastCard.draw(graphics, this.toast.cardWidth());
             ToastArt.draw(new GuiDraw(graphics), null, this.toast, 0, 0, this.timer.age(visibleForMs), false);
         } else {
-            ToastArt.draw(new GuiDraw(graphics), Themes.byId(this.modId), this.toast, 0, 0, this.timer.age(visibleForMs));
+            ToastArt.draw(new GuiDraw(graphics), Themes.byId(this.modId), this.toast, 0, 0, this.timer.age(visibleForMs), false,
+                this.timer.leftMs());
         }
-        return this.timer.visible(visibleForMs, this.toast.millis(), toasts.getNotificationDisplayTimeMultiplier())
-                ? Toast.Visibility.SHOW : Toast.Visibility.HIDE;
+        return stays ? Toast.Visibility.SHOW : Toast.Visibility.HIDE;
     }
 }

@@ -1,11 +1,14 @@
 package dev.dryaides.minuit.mixin.client;
 
 import dev.dryaides.minuit.internal.WholeGame;
+import dev.dryaides.minuit.internal.LabelShadow;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * The label of the game's buttons in the theme's button ink while the whole-game pack is loaded
@@ -18,6 +21,14 @@ public abstract class ButtonLabelMixin {
     @ModifyArg(method = "renderWidget", require = 0, index = 2, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/components/AbstractButton;renderString(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;I)V"))
     private int minuit$buttonInk(int color) {
-        return WholeGame.buttonText(color, ((AbstractWidget) (Object) this).active);
+        int ink = WholeGame.buttonText(color, ((AbstractWidget) (Object) this).active);
+        LabelShadow.ink = WholeGame.packLoaded() ? ink : 0;
+        return ink;
+    }
+
+    @Inject(method = "renderWidget", require = 0, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/gui/components/AbstractButton;renderString(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;I)V"))
+    private void minuit$labelDone(CallbackInfo ci) {
+        LabelShadow.ink = 0;
     }
 }

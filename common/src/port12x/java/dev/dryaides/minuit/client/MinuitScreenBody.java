@@ -190,7 +190,7 @@ abstract class MinuitScreenBody extends Screen {
 
     @Override
     public void onClose() {
-        if (!this.logic.closeOverlay(this.panel)) {
+        if (!this.logic.closeOrReturn(this.panel, s -> Minecraft.getInstance().setScreen((Screen) s))) {
             super.onClose();
         }
     }

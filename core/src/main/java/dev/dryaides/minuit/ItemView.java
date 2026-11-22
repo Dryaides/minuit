@@ -27,7 +27,7 @@ public record ItemView(String id, int count, Object stack) implements IconArt {
         return 16;
     }
 
-    /** The game cannot fade an item, so {@code alpha} is ignored; a disabled button veils it instead. */
+    /** The game cannot fade an item, so {@code alpha} is ignored; {@link Draw#pushAlpha} says when it is dropped. */
     @Override
     public void draw(Draw d, int x, int y, int color, float alpha) {
         d.item(this, x, y);

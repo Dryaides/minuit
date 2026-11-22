@@ -1,0 +1,10 @@
+minuit includes code derived from third-party software:
+
+Just Replay
+Copyright 2026 vyrriox
+Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0).
+Source: https://github.com/laforetbrut/mod-just-replay
+Used in: core RoundShapes (signed-distance shape textures drawn as a nine-slice),
+SmoothIcons (icons rasterised from signed distances per pixel size) and the colours
+of the smooth family's default chroma. These files say so in their header and were
+modified to draw through minuit's Draw.

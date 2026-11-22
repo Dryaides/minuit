@@ -32,6 +32,7 @@ public class HudBar extends HudPart {
 
     private static final int PAD = 4;
     private static final int BAR_H = 5;
+    private final BarLook look = new BarLook();
     private static final int ICON = 16;
     private static final long EASE_MS = 120;
 
@@ -194,6 +195,43 @@ public class HudBar extends HudPart {
                 d.text(this.labelShown, left, textTop, p.text());
             }
         }
-        frame.bar(d, p, left, barTop, right - left, BAR_H, this.fill, fillColor(p));
+        Palette bp = this.look.palette(p);
+        frame.bar(d, bp, left, barTop, right - left, BAR_H, this.look.reach(this.fill), fillColor(p));
+        this.look.paint(d, bp, left, barTop, right - left, BAR_H, 0, 1, left, barTop);
+    }
+
+    /** Marks the part of the bar from {@code from} to {@code to} (0 to 1) as out of reach: the empty track with {@link #lockedPattern} over it; the fill stops at {@code from}. */
+    @Incubating
+    public HudBar locked(float from, float to) {
+        this.look.locked(from, to);
+        return this;
+    }
+
+    /** The pattern of the {@link #locked} range, {@link FillPattern#HATCH} by default. */
+    @Incubating
+    public HudBar lockedPattern(FillPattern pattern) {
+        this.look.pattern(pattern);
+        return this;
+    }
+
+    /** The pattern's ink; 0, the default, takes {@link FillPattern#ink}. */
+    @Incubating
+    public HudBar lockedInk(int ink) {
+        this.look.lockInk = ink;
+        return this;
+    }
+
+    /** The colour of the empty part of the bar, in place of the theme's; 0 keeps the theme's. Wins over {@link #trackShade}. */
+    @Incubating
+    public HudBar trackColor(int argb) {
+        this.look.trackColor = argb;
+        return this;
+    }
+
+    /** Darkens the theme's track colour by {@code amount}, 0 (unchanged, the default) to 1 (black). */
+    @Incubating
+    public HudBar trackShade(float amount) {
+        this.look.shade(amount);
+        return this;
     }
 }

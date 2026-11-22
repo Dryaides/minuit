@@ -24,6 +24,53 @@ final class CutTips {
     private boolean[] overlays = new boolean[16];
     BaseComponent widget;
     boolean overlay;
+    private String[] scrolled = new String[4];
+    private int scrolledCount;
+    private double pointerX = Double.NaN;
+    private double pointerY = Double.NaN;
+
+    /** The pointer for the frame being drawn, in the panel's coordinates. */
+    void pointer(double mx, double my) {
+        this.pointerX = mx;
+        this.pointerY = my;
+    }
+
+    /** Notes that {@code full} scrolled this frame: no tip line repeats it. */
+    void scrolled(String full) {
+        if (this.scrolledCount == this.scrolled.length) {
+            this.scrolled = Arrays.copyOf(this.scrolled, this.scrolledCount * 2);
+        }
+        this.scrolled[this.scrolledCount++] = full;
+    }
+
+    /**
+     * Whether {@code line} repeats a text that scrolled this frame: the text itself, or a whole text whose cut tail
+     * (a description's second line) is what scrolled.
+     */
+    boolean repeatsScrolled(String line) {
+        for (int i = 0; i < this.scrolledCount; i++) {
+            if (line.endsWith(this.scrolled[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean anyScrolled() {
+        return this.scrolledCount > 0;
+    }
+
+    /** Whether the pointer is on the line {@code width} wide drawn at {@code x, y} on {@code d}, as {@link #at} reads it. */
+    boolean pointerOver(Draw d, int x, int y, int width) {
+        float k = d.atScale() / this.baseScale;
+        double left = (d.atX() - this.baseX) / this.baseScale + k * x;
+        double top = (d.atY() - this.baseY) / this.baseScale + k * y;
+        if (!(this.pointerX >= left) || this.pointerY < top || this.pointerX >= left + k * width
+                || this.pointerY >= top + k * 9) {
+            return false;
+        }
+        return this.widget == null || this.widget.visible && this.widget.box().contains(this.pointerX, this.pointerY);
+    }
 
     /** Starts a frame on {@code d}, whose open pushes become the panel's origin. */
     void begin(Draw d) {
@@ -34,6 +81,8 @@ final class CutTips {
         Arrays.fill(this.components, 0, this.count, null);
         LayoutFindings.begin();
         this.count = 0;
+        Arrays.fill(this.scrolled, 0, this.scrolledCount, null);
+        this.scrolledCount = 0;
         this.widget = null;
         this.overlay = false;
     }

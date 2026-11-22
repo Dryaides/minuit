@@ -575,7 +575,27 @@ public enum Icon {
     /** An eye: visible, watch, show. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
     EYE(null),
     /** A target: an aim, a goal, a quest objective. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
-    TARGET(null);
+    TARGET(null),
+    /** A heart: health, life, hit points. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    HEART(null),
+    /** A big sword: melee damage, a heavy weapon. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    SWORD_BIG(null),
+    /** A smaller one-hand sword: melee damage by context, a light weapon. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    SWORD_ONE_HAND(null),
+    /** A shield: defense, armor. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    SHIELD(null),
+    /** A bow: ranged damage, shooting. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    BOW(null),
+    /** A star: mana, rating, a favourite. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    STAR(null),
+    /** A water drop: liquid, thirst, a rain or water element. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    DROP(null),
+    /** A lightning bolt: energy, speed, a shock. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    BOLT(null),
+    /** An arrow as a projectile: pierce damage, ammunition. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    ARROW_SHOT(null),
+    /** A boot: movement speed, agility. Drawn at 16x16 only, like {@link #USERS}. Incubating. */
+    BOOTS(null);
 
     private final Glyph glyph;
     private Glyph glyph16;

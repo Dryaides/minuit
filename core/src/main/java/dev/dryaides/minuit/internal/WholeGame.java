@@ -37,10 +37,12 @@ public final class WholeGame {
     /** The pack's id in the game's pack list. */
     public static final String PACK_ID = "minuit_whole_game";
     /** Bumped when the drawing changes, so packs drawn by an older minuit are drawn again. */
-    private static final int GENERATOR = 1;
+    private static final int GENERATOR = 10;
     private static final String KEY_FILE = "minuit-key.txt";
     private static final String LIST_FILE = "minuit-files.txt";
     private static final int LABEL_GREY = 0x404040;
+    /** The player list's box colour, Integer.MIN_VALUE in PlayerTabOverlay's render on 1.21.1 and 26.x. */
+    private static final int TAB_GROUND = 0x80000000;
 
     /** What a version port does for the pack; the flow around it lives here. */
     public interface Port {
@@ -142,8 +144,26 @@ public final class WholeGame {
     private static String drawn(Port p, Object resources) {
         Theme theme = theme();
         List<WholeGameArt.Sprite> art = new ArrayList<>(WholeGameArt.sprites(theme));
+        List<String> paths = new ArrayList<>();
+        int panels = 0;
+        int bars = 0;
+        if (!art.isEmpty()) {
+            paths.addAll(WholeGameArt.CONTAINERS);
+            paths.add(WholeGameArt.ADVANCEMENT_WINDOW);
+            paths.add(WholeGameArt.RECIPE_BOOK);
+            panels = paths.size();
+            paths.addAll(WholeGameArt.PANEL_SPRITES);
+            paths.addAll(WholeGameArt.ADVANCEMENT_SPRITES);
+            paths.addAll(WholeGameArt.BOOK_SPRITES);
+            paths.addAll(WholeGameArt.MENU_GROUNDS);
+            paths.addAll(WholeGameArt.RECIPE_OVERLAYS);
+            bars = paths.size();
+            for (String colour : WholeGameArt.BOSS_BAR_COLOURS) {
+                paths.add(WholeGameArt.bossBarPath(colour, "progress"));
+            }
+        }
         List<ImageSource.Pixels> below = new ArrayList<>();
-        for (String path : art.isEmpty() ? List.<String>of() : WholeGameArt.CONTAINERS) {
+        for (String path : paths) {
             below.add(p.below(resources, path));
         }
         String key = key(Themes.choices().forMod(ContainerTab.THEME_ID), theme, sourceHash(below));
@@ -153,9 +173,25 @@ public final class WholeGame {
         }
         for (int i = 0; i < below.size(); i++) {
             ImageSource.Pixels src = below.get(i);
-            int[] out = src == null ? null : WholeGameArt.container(theme, src.w(), src.h(), src.argb());
+            if (src != null && i >= bars) {
+                int[][] bar = WholeGameArt.bossBar(theme, src.w(), src.h(), src.argb());
+                if (bar != null) {
+                    String colour = WholeGameArt.BOSS_BAR_COLOURS.get(i - bars);
+                    art.add(new WholeGameArt.Sprite(WholeGameArt.bossBarPath(colour, "background"), src.w(), src.h(),
+                            bar[0], null));
+                    art.add(new WholeGameArt.Sprite(paths.get(i), src.w(), src.h(), bar[1], null));
+                }
+                continue;
+            }
+            int[] out = src == null ? null : i < panels ? WholeGameArt.container(theme, src.w(), src.h(), src.argb())
+                    : WholeGameArt.MENU_GROUNDS.contains(paths.get(i))
+                    ? WholeGameArt.menuGround(theme, paths.get(i), src.w(), src.h(), src.argb())
+                    : WholeGameArt.RECIPE_OVERLAYS.contains(paths.get(i))
+                    ? WholeGameArt.overlay(theme, paths.get(i), src.w(), src.h(), src.argb())
+                    : WholeGameArt.onPanel(theme, paths.get(i), src.w(), src.h(), src.argb());
             if (out != null) {
-                art.add(new WholeGameArt.Sprite(WholeGameArt.CONTAINERS.get(i), src.w(), src.h(), out, null));
+                art.add(new WholeGameArt.Sprite(paths.get(i), src.w(), src.h(), out,
+                        WholeGameArt.overlayBorder(paths.get(i), src.w(), src.h())));
             }
         }
         try {
@@ -207,7 +243,7 @@ public final class WholeGame {
      */
     public static void write(Path dir, String key, List<WholeGameArt.Sprite> art) throws IOException {
         Map<String, byte[]> files = new LinkedHashMap<>();
-        files.put("pack.mcmeta", ThemePackExport.mcmeta("minuit: the game in your theme")
+        files.put("pack.mcmeta", ThemePackExport.mcmeta("minuit: the game in your theme", 15)
                 .getBytes(StandardCharsets.UTF_8));
         for (WholeGameArt.Sprite s : art) {
             String path = "assets/minecraft/textures/" + s.path();
@@ -265,6 +301,81 @@ public final class WholeGame {
         return p == null || (original & 0xFFFFFF) != LABEL_GREY ? original : original & 0xFF000000 | p.text() & 0xFFFFFF;
     }
 
+    /**
+     * A fill of the player list (Tab), {@code original} as the game gives it: its half-black box behind the
+     * header, the rows and the footer becomes the theme's panel, nearly opaque; any other fill is a row's cell
+     * and becomes the theme's well. Unchanged while no pack is loaded.
+     */
+    public static int tabFill(int original) {
+        Palette p = loaded;
+        if (p == null) {
+            return original;
+        }
+        return original == TAB_GROUND ? 0xE0000000 | p.surface() & 0xFFFFFF : 0xFF000000 | p.well() & 0xFFFFFF;
+    }
+
+    /**
+     * The colour of the player list's white text: the theme's ink on its well for the player names
+     * ({@code onCell}), on its panel for the header and footer, {@code original}'s alpha kept (a spectator's
+     * name is fainter). Coloured text and styled components keep their colours.
+     */
+    public static int tabText(int original, boolean onCell) {
+        Palette p = loaded;
+        if (p == null || (original & 0xFFFFFF) != 0xFFFFFF) {
+            return original;
+        }
+        int ink = onCell ? Shapes.textFor(p, p.text(), p.well()) : Shapes.textFor(p, p.text(), p.surface());
+        return original & 0xFF000000 | ink & 0xFFFFFF;
+    }
+
+    /**
+     * A fill of the chat, {@code original} as the game gives it: the black under the messages becomes the theme's
+     * panel, the black under the input line ({@code field}) its well, each darkened until the game's white text
+     * reads on it over a bright world, {@code original}'s alpha kept (the player's chat opacity). The scroll bar and the message tag
+     * marks keep their colours. Unchanged while no pack is loaded.
+     */
+    public static int chatFill(int original, boolean field) {
+        Palette p = loaded;
+        if (p == null || (original & 0xFFFFFF) != 0) {
+            return original;
+        }
+        int c = field ? p.well() : p.surface();
+        int alpha = original >>> 24;
+        long key = (long) (c & 0xFFFFFF) << 8 | alpha;
+        long[] slot = field ? FIELD_FILL : LINE_FILL;
+        long hit = slot[0];
+        int fill;
+        if (hit != -1 && hit >>> 32 == key) {
+            fill = (int) hit;
+        } else {
+            fill = underWhite(c, alpha);
+            slot[0] = key << 32 | fill & 0xFFFFFFFFL;
+        }
+        return original & 0xFF000000 | fill & 0xFFFFFF;
+    }
+
+    /** The last darkened fill of the chat lines and of the input line, keyed by colour and opacity in the high bits. */
+    private static final long[] LINE_FILL = {-1};
+    private static final long[] FIELD_FILL = {-1};
+
+    /** The bright world the chat is checked over: stone in daylight, lighter than most of what sits behind it. */
+    static final int LIGHT_WORLD = 0xFFA0A0A0;
+
+    /**
+     * {@code c} darkened in steps until white text on it, laid at {@code alpha} over {@link #LIGHT_WORLD}, has a
+     * contrast of 4.5 to 1; black when no darkening of {@code c} reaches it, as the game's own chat is.
+     */
+    static int underWhite(int c, int alpha) {
+        int out = 0xFF000000 | c;
+        for (int i = 0; i < 30; i++) {
+            if (Shapes.contrast(0xFFFFFFFF, Shapes.mix(LIGHT_WORLD, out, alpha / 255F)) >= 4.5) {
+                return out;
+            }
+            out = Shapes.mix(out, 0xFF000000, 0.15F);
+        }
+        return 0xFF000000;
+    }
+
     /** The colour of a button or slider label, as {@link #panelText}: the theme's button ink, or its disabled ink. */
     public static int buttonText(int original, boolean active) {
         Palette p = loaded;
@@ -274,4 +385,27 @@ public final class WholeGame {
         int ink = active ? Shapes.textFor(p, p.raisedText(), p.raised()) : p.disabledText();
         return original & 0xFF000000 | ink & 0xFFFFFF;
     }
+
+    /**
+     * Whether a label in {@code ink} keeps the game's text shadow, {@code shadow} being what the game asked for. The
+     * game's shadow is the ink at a quarter brightness: under a light ink it lifts the text, under a dark ink (a light
+     * theme's buttons) it doubles the strokes into a smear. With the pack loaded, the shadow stays only under an ink
+     * lighter than the face it sits on: the disabled face under the disabled ink (a light theme's mid grey on a
+     * pale face smears too), the raised face otherwise. Without a palette, a dark ink, nearer black than white by
+     * WCAG luminance, drops it.
+     */
+    public static boolean labelShadow(int ink, boolean shadow) {
+        if (!shadow) {
+            return false;
+        }
+        Palette p = loaded;
+        if (p == null) {
+            return Shapes.luminance(ink) > DARK_INK_LUMINANCE;
+        }
+        int face = (ink & 0xFFFFFF) == (p.disabledText() & 0xFFFFFF) ? p.disabled() : p.raised();
+        return Shapes.luminance(ink) > Shapes.luminance(face);
+    }
+
+    /** The luminance where a colour contrasts as much with black as with white (WCAG contrast 4.58 each way). */
+    private static final double DARK_INK_LUMINANCE = 0.179;
 }

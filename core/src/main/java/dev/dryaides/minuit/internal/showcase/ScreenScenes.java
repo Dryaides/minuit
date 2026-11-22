@@ -46,20 +46,14 @@ public final class ScreenScenes {
     private static final String MOD = "minuit";
     private static final List<String> TAG_IDS = List.of("demo/price", "demo/label", "demo/behind",
             "demo/plate0", "demo/plate1", "demo/plate2");
-    private static final System.Logger LOG = System.getLogger("minuit");
     private static SettingsModel model;
     private static boolean tagsPlaced;
 
     private ScreenScenes() {
     }
 
-    /** The game's log (slf4j, which the game ships); System.Logger only where slf4j is absent, as in the bench. */
     static void log(String line) {
-        try {
-            org.slf4j.LoggerFactory.getLogger("minuit").info("minuit demo: {}", line);
-        } catch (NoClassDefFoundError absent) {
-            LOG.log(System.Logger.Level.INFO, "minuit demo: " + line);
-        }
+        dev.dryaides.minuit.internal.GameLog.info("minuit demo: " + line);
     }
 
     /** The full-screen page of {@code place}, or null when the place is a card scene. */
@@ -96,6 +90,11 @@ public final class ScreenScenes {
             setting(m, "names", true);
             setting(m, "scale", 2);
             setting(m, "hints", true);
+            setting(m, "mist", false);
+            setting(m, "haze", true);
+            setting(m, "relief", 2);
+            setting(m, "dust", true);
+            setting(m, "glow", false);
             setting(m, "name", "Alex");
             m.onChange(() -> log("settings changed " + m.changesSinceBegin()));
             m.begin();
@@ -119,7 +118,7 @@ public final class ScreenScenes {
         SettingsModel m = model();
         Setting<Float> volume = get(m, "volume");
         Setting<Integer> distance = get(m, "distance");
-        return SettingsPanel.fullScreen(mode, theme, words, w, h, m, "Settings", close, back)
+        SettingsPanel p = SettingsPanel.fullScreen(mode, theme, words, w, h, m, "Settings", close, back)
                 .railHeading("GAME")
                 .tab("general", Icon.WRENCH, "General")
                 .group("World")
@@ -136,8 +135,18 @@ public final class ScreenScenes {
                 .railHeading("MORE")
                 .tab("display", Icon.PALETTE, "Display")
                 .choice(get(m, "scale"), "Icon size", "In the lists", "Small", "Medium", "Large")
-                .toggle(get(m, "hints"), "Key hints", "At the bottom of full screens")
-                .hint("{Esc}", "Close")
+                .toggle(get(m, "hints"), "Key hints", "At the bottom of full screens");
+        if (mode == FullScreen.Mode.EDGE_TO_EDGE) {
+            // the page lays two columns once the window is wider than two 280 px rows; the framed page keeps one
+            p.group("Two columns")
+                    .toggle(get(m, "mist"), "Mist", "Left column")
+                    .toggle(get(m, "haze"), "Haze", "Right column")
+                    .choice(get(m, "relief"), "Relief", "This row spans both columns", "Off", "Low", "High")
+                    .spanColumns()
+                    .toggle(get(m, "dust"), "Dust", "Left column")
+                    .toggle(get(m, "glow"), "Glow", "Right column");
+        }
+        return p.hint("{Esc}", "Close")
                 .hint("{Ctrl}+{F}", "Search")
                 .hint("{Tab}", "Next setting");
     }
@@ -192,7 +201,7 @@ public final class ScreenScenes {
     }
 
     static Stage tagsCard(String id, Theme t) {
-        Card c = new SiteScenes.Titled(t, 70, "Tags in the world", "Three tags and three plates south of spawn.",
+        Card c = new SiteScenes.Titled(t, 82, "Tags in the world", "Three tags and three plates south of spawn.",
                 "Close to see them.", "Any other scene clears them.");
         return new Stage(id, t, c.cw + 2 * SiteScenes.PAD, c.ch + 2 * SiteScenes.PAD, 0, 0, -100, -100, 6).panel(c);
     }

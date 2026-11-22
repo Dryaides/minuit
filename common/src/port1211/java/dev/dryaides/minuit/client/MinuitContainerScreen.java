@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.internal.ContainerLogic;
+import dev.dryaides.minuit.internal.ScreenLogic;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -53,6 +54,13 @@ public abstract class MinuitContainerScreen<M extends AbstractContainerMenu> ext
             // 1.21.1 draws the panel and wells from renderBg, which only the super call reaches.
             renderBg(graphics, partial, mouseX, mouseY);
         }
+    }
+
+    /** AbstractContainerScreen.renderBackground's dim, ahead of renderBg. */
+    @Override
+    public void renderTransparentBackground(GuiGraphics graphics) {
+        ScreenLogic.gameBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null,
+                () -> super.renderTransparentBackground(graphics), this.width, this.height);
     }
 
     @Override

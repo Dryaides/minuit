@@ -36,7 +36,7 @@ public final class BubbleLayer {
     }
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        if (WorldBubbles.said().isEmpty() && !WorldTags.any()) {
+        if (WorldBubbles.quiet() && !WorldTags.any()) {
             return;
         }
         GuiDraw d = new GuiDraw(graphics);

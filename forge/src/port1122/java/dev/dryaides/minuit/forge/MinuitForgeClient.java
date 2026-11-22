@@ -6,6 +6,7 @@ import dev.dryaides.minuit.client.MinuitMenuScreens;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.client.ThemeScreen;
 import dev.dryaides.minuit.internal.ContainerTab;
+import dev.dryaides.minuit.internal.KeyCategory;
 import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
@@ -43,13 +44,18 @@ final class MinuitForgeClient {
 
     private static volatile boolean helloDue;
     private static boolean fovSeen;
-    private static final KeyBinding THEME_KEY = new KeyBinding("key.minuit.themes", 0, "key.categories.misc");
+    private static final KeyBinding THEME_KEY = new KeyBinding("key.minuit.themes", 0, KeyCategory.LANG_KEY);
 
     private MinuitForgeClient() {
     }
 
     static void preInit() {
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(id -> {
+            net.minecraftforge.fml.common.ModContainer mod = net.minecraftforge.fml.common.Loader.instance().getIndexedModList().get(id);
+            return mod == null || mod.getMetadata() == null || mod.getSource() == null ? null
+                    : dev.dryaides.minuit.client.ModIcons.ModFile.at(mod.getSource().toPath(), mod.getMetadata().logoFile);
+        });
         Platform.development(Boolean.TRUE.equals(Launch.blackboard.get("fml.deobfuscatedEnvironment")));
         ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager()).registerReloadListener(new ThemeReload());
         ClientForms.connect(MinuitForgeClient::send, FormScreen.HOST);
@@ -86,6 +92,13 @@ final class MinuitForgeClient {
     public static final class Events {
 
         @SubscribeEvent
+        public void onTooltip(net.minecraftforge.client.event.RenderTooltipEvent.Pre event) {
+            if (dev.dryaides.minuit.client.ItemTipDraw.draw(event.getStack(), event.getX(), event.getY())) {
+                event.setCanceled(true);
+            }
+        }
+
+        @SubscribeEvent
         public void onOpen(GuiOpenEvent event) {
             MinuitMenuScreens.onOpen(event);
         }
@@ -108,6 +121,23 @@ final class MinuitForgeClient {
         @SubscribeEvent
         public void onMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
             ContainerTabs.mouse(event);
+        }
+
+        /** 1.12.2 chat carries no sender id: the name comes from the vanilla line, the player from the world by name. */
+        @SubscribeEvent(priority = net.minecraftforge.fml.common.eventhandler.EventPriority.LOWEST)
+        public void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent event) {
+            if (event.getType() != net.minecraft.util.text.ChatType.CHAT) {
+                return;
+            }
+            String line = event.getMessage().getUnformattedText();
+            String name = dev.dryaides.minuit.internal.ChatBubbles.senderOf(line);
+            Minecraft client = Minecraft.getMinecraft();
+            net.minecraft.entity.Entity camera = client.getRenderViewEntity();
+            net.minecraft.entity.player.EntityPlayer speaker = name == null || client.world == null
+                    ? null : client.world.getPlayerEntityByName(name);
+            if (speaker != null && camera != null) {
+                dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getEntityId(), name, line, camera.getDistance(speaker));
+            }
         }
 
         /** Under the chat: drawn as the chat's turn begins. */

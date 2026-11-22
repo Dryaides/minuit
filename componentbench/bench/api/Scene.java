@@ -211,6 +211,18 @@ public final class Scene {
         }
     }
 
+    /** Like {@link #waitMs} but ends on {@code ms} itself: the last frame is shorter when 16 does not divide it. */
+    public void waitExact(int ms) {
+        if (sim == null) { tick(ms / TICK_MS); return; }
+        for (int t = 0; t < ms; t += FRAME_MS) {
+            int step = Math.min(FRAME_MS, ms - t);
+            sim.now += step;
+            sinceTick += step;
+            while (sinceTick >= TICK_MS) { sinceTick -= TICK_MS; panel.tickAll(); }
+            frame();
+        }
+    }
+
     public int mouseX() { return mx; }
     public int mouseY() { return my; }
     public int settleMs() { return settleMs; }

@@ -25,7 +25,7 @@ public record Theme(String id, Palette palette, FrameStyle frame, Map<Icon, Icon
 
     public IconArt icon(Icon icon) {
         IconArt custom = this.icons.get(icon);
-        return custom != null ? custom : icon.glyph();
+        return custom != null ? custom : this.frame.smooth() ? SmoothIcons.of(icon) : icon.glyph();
     }
 
     /** A copy of this theme under another id, for a mod that keeps a preset as is. */
@@ -74,7 +74,7 @@ public record Theme(String id, Palette palette, FrameStyle frame, Map<Icon, Icon
     /** {@link #withFace(float)} with the inks set for a white backdrop under {@code dimPercent} of black. */
     @Incubating
     public Theme withFace(float opacity, int dimPercent) {
-        if (opacity >= 1F || this.frame instanceof GlassFrame || GlassPalette.isGlass(this.palette)) {
+        if (opacity >= 1F || this.frame instanceof GlassFrame || this.frame.smooth() || GlassPalette.isGlass(this.palette)) {
             return this;
         }
         return new Theme(this.id, FaceStyle.palette(this.palette, this.frame, opacity, dimPercent), new FaceStyle(this.frame, opacity),

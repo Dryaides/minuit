@@ -376,6 +376,12 @@ public final class GlassFrame implements FrameStyle {
     }
 
     @Override
+    public void grooveSpan(Draw d, Palette p, int x, int y, int w, int h, int from, int to, int steps, boolean active) {
+        paint(d, p, x, y, new Key("grooveSpan", p, w, h, from, to, steps, active),
+                r -> this.base.grooveSpan(r, p, 0, 0, w, h, from, to, steps, active));
+    }
+
+    @Override
     public void toggleKnob(Draw d, Palette p, int x, int y, int face, boolean active, boolean lit) {
         Palette m = GlassPalette.marks(p);
         paint(d, m, x, y, new Key("toggleKnob", m, face, active, lit),
@@ -415,6 +421,11 @@ public final class GlassFrame implements FrameStyle {
     @Override
     public boolean gameWidgets() {
         return this.base.gameWidgets();
+    }
+
+    @Override
+    public boolean smooth() {
+        return this.base.smooth();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.mixin.client;
 
+import dev.dryaides.minuit.internal.WholeGame;
 import dev.dryaides.minuit.port.mc.LabelInk;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -29,5 +30,13 @@ public abstract class WidgetLabelInkMixin implements LabelInk {
             int background, boolean shadow, boolean outline, ScreenRectangle scissor) {
         int ink = this.minuit$ink;
         return ink == 0 ? color : color & 0xFF000000 | ink & 0xFFFFFF;
+    }
+
+    @ModifyArg(method = "accept(Lnet/minecraft/client/gui/TextAlignment;IILnet/minecraft/client/gui/ActiveTextCollector$Parameters;Lnet/minecraft/util/FormattedCharSequence;)V",
+            require = 0, index = 7, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/state/gui/GuiTextRenderState;<init>(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;Lorg/joml/Matrix3x2fc;IIIIZZLnet/minecraft/client/gui/navigation/ScreenRectangle;)V"))
+    private boolean minuit$inkShadow(boolean shadow) {
+        int ink = this.minuit$ink;
+        return ink == 0 ? shadow : WholeGame.labelShadow(ink, shadow);
     }
 }

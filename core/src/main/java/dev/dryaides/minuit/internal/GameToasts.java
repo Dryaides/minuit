@@ -67,4 +67,15 @@ public enum GameToasts {
         ToastArt.draw(d, theme != null ? theme : Themes.byId(ContainerTab.THEME_ID), spec, x, y, shownMs,
                 kind == Kind.CHALLENGE);
     }
+
+    /**
+     * As {@link #drawAdvancement(Draw, Theme, ToastSpec, Kind, int, int, long)}, leaving as the player chose
+     * ({@link ToastLeave}) at the game's advancement time, {@link ToastSpec#DEFAULT_MS} times the Notification Time
+     * {@code multiplier}. The stack's clock keeps running while it slides the toast out, so the card stays gone.
+     */
+    public static void drawAdvancement(Draw d, Theme theme, ToastSpec spec, Kind kind, int x, int y, long shownMs,
+                                       double multiplier) {
+        ToastArt.draw(d, theme != null ? theme : Themes.byId(ContainerTab.THEME_ID), spec, x, y, shownMs,
+                kind == Kind.CHALLENGE, Math.max(0L, (long) (ToastSpec.DEFAULT_MS * multiplier) - shownMs));
+    }
 }

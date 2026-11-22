@@ -644,7 +644,7 @@ public class DrawerComponent extends BaseComponent {
         int oy = dy();
         boolean live = open && !shown.moving() && !dragging && active;
         body.use(t);
-        d.scissor(x, y, x + w, y + h);
+        d.clipChildren(x, y, x + w, y + h);
         d.push(ox, oy, 1F);
         drawSheet(d, t, frame);
         if (footer != null) {
@@ -660,7 +660,7 @@ public class DrawerComponent extends BaseComponent {
         }
         body.draw(d, live ? mx : OFF_POINTER, live ? my : OFF_POINTER, delta);
         d.pop();
-        d.endScissor();
+        d.endClipChildren();
     }
 
     private void drawSheet(Draw d, Theme t, FrameStyle frame) {

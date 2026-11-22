@@ -26,9 +26,9 @@ class ListComponentTest {
         list.rowWidgets((item, index, row) -> List.of(
                 new ButtonComponent(new Box("join", row.right() - 30, row.y() + 2, 30, 12), "Join", () -> joined.add(item))));
         list.setScroll(16);
-        list.mouseClicked(20, 10 + 16 + 5, 0);
+        list.mouseClicked(20, 10 + 16 + 2 + 5, 0);
         assertEquals(List.of("c 2 16,5"), rows);
-        list.mouseClicked(100, 10 + 16 + 5, 0);
+        list.mouseClicked(100, 10 + 16 + 2 + 5, 0);
         assertEquals(List.of("c"), joined);
         assertEquals(1, rows.size());
     }
@@ -57,7 +57,7 @@ class ListComponentTest {
     void clickOnAnotherRowSelectsItWithoutDeselecting() {
         List<String> events = new ArrayList<>();
         ListComponent<String> list = threeRows(events);
-        list.mouseClicked(20, 10 + 16 + 5, 0);
+        list.mouseClicked(20, 10 + 16 + 2 + 5, 0);
         assertEquals("b", list.selected);
         assertEquals(List.of("select b"), events);
     }

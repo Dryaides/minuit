@@ -19,6 +19,20 @@ public final class GaugeDemo implements Demo {
 
     @Override
     public void states(Stage stage) {
+        stage.state("range widened live, marker", W, H, s -> {
+            GaugeComponent c = s.add(load(42)).marker(85);
+            c.range(0, 200);
+        });
+
+        HudFrames.frame(stage, "on the HUD, range and marker", 0, () -> {
+            GaugeComponent dial = new GaugeComponent(new Box("spd", 0, 0, 52, 46), 0, 1, 0).sweep(240).thickness(5)
+                    .label("Speed").unit(" m/s").zones(24).marker(30);
+            dial.range(0, 40);
+            dial.snap(18);
+            return new dev.dryaides.minuit.HudPart[] {
+                    new dev.dryaides.minuit.HudWidget<>("demo", "spd", dev.dryaides.minuit.HudAnchor.CENTER, dial)};
+        }, null);
+
         stage.state("good zone", W, H, s -> {
             GaugeComponent c = s.add(load(42));
         });

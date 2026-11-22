@@ -18,7 +18,7 @@
     "modmenu": ["dev.dryaides.minuit.fabric.MinuitModMenu"],
     "client": ["dev.dryaides.minuit.fabric.MinuitFabricClient"]${viewer_entrypoints}
   },
-  "mixins": ["minuit.mixins.json"],
+  "mixins": ["minuit.mixins.json"${extra_mixins}],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "${fabric_api_id}": "*",

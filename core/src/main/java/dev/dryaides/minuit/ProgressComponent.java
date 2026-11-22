@@ -23,10 +23,7 @@ public class ProgressComponent extends BaseComponent {
     private BarTrail trail;
     private int segments = 1;
     private int segmentGap = 2;
-    private float lockFrom;
-    private float lockTo;
-    private FillPattern lockPattern = FillPattern.HATCH;
-    private int lockInk;
+    private final BarLook look = new BarLook();
 
     public ProgressComponent(Box box) {
         super(box);
@@ -127,44 +124,64 @@ public class ProgressComponent extends BaseComponent {
      */
     @Incubating
     public ProgressComponent locked(float from, float to) {
-        this.lockFrom = Math.max(0F, Math.min(1F, from));
-        this.lockTo = Math.max(0F, Math.min(1F, to));
+        this.look.locked(from, to);
         return this;
     }
 
     /** The pattern of the {@link #locked} range, {@link FillPattern#HATCH} by default. */
     @Incubating
     public ProgressComponent lockedPattern(FillPattern pattern) {
-        this.lockPattern = pattern == null ? FillPattern.NONE : pattern;
+        this.look.pattern(pattern);
         return this;
     }
 
     /** The pattern's ink; 0, the default, takes {@link FillPattern#ink}. */
     @Incubating
     public ProgressComponent lockedInk(int ink) {
-        this.lockInk = ink;
+        this.look.lockInk = ink;
         return this;
+    }
+
+    /**
+     * The colour of the empty part of the track, in place of the theme's own; 0, the default, keeps the theme's. The
+     * family still draws the track with its own shape and bevel. It also sets the default ink of a {@link #locked}
+     * range, which follows the track drawn. Wins over {@link #trackShade}.
+     */
+    @Incubating
+    public ProgressComponent trackColor(int argb) {
+        this.look.trackColor = argb;
+        return this;
+    }
+
+    @Incubating
+    public int trackColor() {
+        return this.look.trackColor;
+    }
+
+    /** Darkens the theme's own track colour by {@code amount}, 0 (unchanged, the default) to 1 (black), so it follows any theme. */
+    @Incubating
+    public ProgressComponent trackShade(float amount) {
+        this.look.shade(amount);
+        return this;
+    }
+
+    @Incubating
+    public float trackShade() {
+        return this.look.trackShade;
+    }
+
+    /** The palette the bar draws with: the theme's, with the track swapped when {@link #trackColor} or {@link #trackShade} is set. */
+    Palette barPalette(Palette p) {
+        return this.look.palette(p);
     }
 
     /** The value the fill shows: {@code value}, stopped at the {@link #locked} range when it would cross it. */
     float reach(float value) {
-        return this.lockTo > this.lockFrom && value > this.lockFrom ? this.lockFrom : value;
+        return this.look.reach(value);
     }
 
-    /** The pattern over the locked part of a bar at bx, bw wide; {@code part} and {@code parts} place it among segments. */
     private void lockedRange(Draw d, Palette p, int bx, int bw, int part, int parts) {
-        if (!(this.lockTo > this.lockFrom) || bw <= 2 || this.h <= 2) {
-            return;
-        }
-        float from = Math.max(0F, Math.min(1F, this.lockFrom * parts - part));
-        float to = Math.max(0F, Math.min(1F, this.lockTo * parts - part));
-        int inner = bw - 2;
-        int x0 = bx + 1 + Math.round(from * inner);
-        int x1 = bx + 1 + Math.round(to * inner);
-        if (x1 > x0) {
-            this.lockPattern.paintFace(d, bx + 1, this.y + 1, inner, this.h - 2, Math.max(0, Math.min(2, (this.h - 2) / 2)),
-                    x0, x1, this.x + 1, this.y + 1, this.lockInk != 0 ? this.lockInk : FillPattern.ink(p));
-        }
+        this.look.paint(d, p, bx, this.y, bw, this.h, part, parts, this.x, this.y);
     }
 
     /** The x and width of segment {@code index} in a bar from {@code x}, {@code w} wide: spare pixels go to the first segments. */
@@ -178,7 +195,7 @@ public class ProgressComponent extends BaseComponent {
 
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
-        Palette p = theme.palette();
+        Palette p = barPalette(theme.palette());
         int fill = this.fillColor != null ? this.fillColor.color(Math.max(0F, this.fraction), p)
                 : this.color != 0 ? this.color : p.accent();
         if (this.restColor != 0) {

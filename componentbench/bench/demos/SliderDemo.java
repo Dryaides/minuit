@@ -20,6 +20,17 @@ public final class SliderDemo implements Demo {
             s.add(new SliderComponent(new Box("v", 8, 10, 164, 16), 0, 100, 0, v -> { }));
             s.hold(10, 18, 90, 18);
         });
+        stage.state("dragging with peek", 180, 76, s -> {
+            s.panel().peekOnDrag(true);
+            s.add(new SliderComponent(new Box("a", 8, 10, 164, 16), 0, 100, 30, v -> { }));
+            s.add(new SliderComponent(new Box("b", 8, 30, 164, 16), 0, 100, 0, v -> { }));
+            s.add(new SliderComponent(new Box("c", 8, 50, 164, 16), 0, 100, 70, v -> { }));
+            s.hold(10, 38, 90, 38);
+            s.waitMs(200);
+        });
+        stage.state("origin at centre, changed", 180, 36, s ->
+                s.add(new SliderComponent(new Box("v", 8, 10, 164, 16), -100, 100, -50, v -> { })
+                        .origin(0).defaultValue(0).markChanged(true)));
         stage.state("disabled", 180, 36, s -> {
             SliderComponent slider = s.add(new SliderComponent(new Box("v", 8, 10, 164, 16), 0, 100, 50, v -> { }));
             slider.active = false;

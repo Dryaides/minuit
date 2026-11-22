@@ -508,7 +508,7 @@ public class AccordionComponent extends BaseComponent {
             return;
         }
         boolean moving = item.openness.moving();
-        d.scissor(x, clipTop, x + vw, clipBottom);
+        d.clipChildren(x, clipTop, x + vw, clipBottom);
         int line = top + CONTENT_PAD;
         for (int i = 0; i < item.lines.size(); i++) {
             // While a block eases, the cut moves past its words; at rest, a line is whole or not drawn.
@@ -528,7 +528,7 @@ public class AccordionComponent extends BaseComponent {
         if (top + shown <= y + h) {
             d.fill(x, top + shown - 1, x + vw, top + shown, t.palette().surfaceEdge());
         }
-        d.endScissor();
+        d.endClipChildren();
     }
 
     private boolean inViewPointer(double mx, double my) {

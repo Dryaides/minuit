@@ -38,8 +38,11 @@ public final class FrameStyles {
     private static final class Holder {
         static final Map<String, FrameStyle> BY_NAME = Map.of(
                 "leather", LEATHER, "slate", SLATE, "bedrock", BEDROCK, "soft", SOFT, "bubbly", BUBBLY,
-                "vanilla", VANILLA, "orbit", ORBIT);
+                "vanilla", VANILLA, "orbit", ORBIT, "smooth", SMOOTH);
     }
+
+    /** Glass drawn at screen resolution, after Just Replay; see {@link SmoothFrame}. Incubating. */
+    public static final FrameStyle SMOOTH = new SmoothFrame();
 
     /** A spacecraft display: see-through faces in hairline keylines, bracketed corners, no bevel; see {@link OrbitFrame}. Incubating. */
     public static final FrameStyle ORBIT = new OrbitFrame();
@@ -461,6 +464,32 @@ public final class FrameStyles {
         }
 
         /** The vanilla slot: shaded top and left, lit bottom and right. */
+        /**
+         * Bedrock's hotbar: a dark outline, a 1 px frame in the frame colour and 2 px between the cells, and 18 px
+         * cells of the dark frame colour that let the world through.
+         */
+        @Override
+        public void hotbar(Draw d, Palette p, int x, int y) {
+            Shapes.ring(d, x, y, 182, 22, 0, p.frameDark());
+            Shapes.ring(d, x + 1, y + 1, 180, 20, 0, p.frame());
+            int cell = 0x99000000 | p.frameDark() & 0xFFFFFF;
+            for (int i = 0; i < 9; i++) {
+                int cx = x + 2 + i * 20;
+                d.fill(cx, y + 2, cx + 18, y + 20, cell);
+                if (i < 8) {
+                    d.fill(cx + 18, y + 2, cx + 20, y + 20, p.frame());
+                }
+            }
+        }
+
+        /** Bedrock's held cell: a light 2 px ring on the cell's edge inside a dark outline. */
+        @Override
+        public void hotbarSelection(Draw d, Palette p, int x, int y) {
+            Shapes.ring(d, x - 3, y - 3, 24, 24, 0, p.frameDark());
+            Shapes.ring(d, x - 2, y - 2, 22, 22, 0, 0xFFF0F0F0);
+            Shapes.ring(d, x - 1, y - 1, 20, 20, 0, 0xFFF0F0F0);
+        }
+
         @Override
         public void slot(Draw d, Palette p, int x, int y, boolean hovered, boolean marked) {
             d.fill(x, y, x + 17, y + 17, p.wellEdge());
@@ -530,6 +559,16 @@ public final class FrameStyles {
                 d.fill(x + skip, y + r, x + open, y + r + 1, color);
                 d.fill(x + w - open, y + r, x + w - skip, y + r + 1, color);
             }
+            // The panel's trim ledge sits just inside the bottom edge: left in the trim colour it reads as a second
+            // line under the ring and makes the bottom 3 px thick against 1 on the other sides, so the surface takes it
+            // over, cell for cell as panel() lays it.
+            int b = y + h - 5;
+            d.fill(x + 1, b, x + 2, b + 1, p.surface());
+            d.fill(x + w - 2, b, x + w - 1, b + 1, p.surface());
+            d.fill(x + 1, b + 1, x + 3, b + 2, p.surface());
+            d.fill(x + w - 3, b + 1, x + w - 1, b + 2, p.surface());
+            d.fill(x + 2, b + 2, x + w - 2, b + 3, p.surface());
+            d.fill(x + 3, b + 3, x + w - 3, b + 4, p.surface());
         }
     }
 

@@ -34,8 +34,50 @@ public final class DialogueDemo implements Demo {
         return d;
     }
 
+
+    private static final String LONG = "La mine s'est effondrée cette nuit, juste sous la forge.\n"
+            + "Apporte-moi douze lingots de fer et du bois de chêne, et je pourrai étayer les galeries avant "
+            + "la prochaine tempête. Fais vite.";
+
+    private static final int SHORT_H = 76;
+
+    private static void pageOf(Stage stage, int keep, int page) {
+        stage.state("keepLines " + keep + ", page " + page, W, SHORT_H, s -> {
+            DialogueComponent d = s.add(new DialogueComponent(new Box("d", 8, 8, W - 16, SHORT_H - 16)).speaker("Sunny")
+                    .skin(Mc.skin("Sunny")).keepLines(keep).text(LONG).reveal(0));
+            for (int i = 1; i < page; i++) {
+                d.advance();
+            }
+        });
+    }
+
+    /** The same words with the author's page break after the first sentence. */
+    private static final String BROKEN = "La mine s'est effondrée cette nuit, juste sous la forge.\f"
+            + "Apporte-moi douze lingots de fer et du bois de chêne, et je pourrai étayer les galeries avant "
+            + "la prochaine tempête. Fais vite.";
+
+    /** The words after {@code clicks} clicks; a click turns a page, or with fixed pages first scrolls a view. */
+    private static void clicked(Stage stage, String name, boolean fixed, int clicks) {
+        stage.state(name, W, SHORT_H, s -> {
+            DialogueComponent d = s.add(new DialogueComponent(new Box("d", 8, 8, W - 16, SHORT_H - 16)).speaker("Sunny")
+                    .skin(Mc.skin("Sunny")).fixedPages(fixed).text(BROKEN).reveal(0).onContinue(() -> { }));
+            for (int i = 0; i < clicks; i++) {
+                d.advance();
+            }
+        });
+    }
+
     @Override
     public void states(Stage stage) {
+        for (int keep = 1; keep <= 2; keep++) {
+            for (int page = 1; page <= keep + 1; page++) {
+                pageOf(stage, keep, page);
+            }
+        }
+        clicked(stage, "manual break, page 1", false, 0);
+        clicked(stage, "manual break, page 2", false, 1);
+        clicked(stage, "fixed pages, long page 2 at its top", true, 1);
+        clicked(stage, "fixed pages, long page 2 scrolled to its end", true, 2);
         stage.state("text typing in", W, H, s -> {
             s.add(smith(new Box("d", 8, 8, W - 16, H - 16)).reveal(30));
             s.settle(700);

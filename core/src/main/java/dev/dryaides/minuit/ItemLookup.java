@@ -19,6 +19,15 @@ public interface ItemLookup {
         return false;
     }
 
+    /** How worn the stack is: {@code damage} of {@code max}; null when the item takes no damage or this lookup cannot tell. */
+    default Wear wear(ItemView item) {
+        return null;
+    }
+
+    /** A stack's damage out of its most, both above zero for an item that wears. */
+    record Wear(int damage, int max) {
+    }
+
     ItemLookup NONE = new ItemLookup() {
         @Override
         public List<String> items() {

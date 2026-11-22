@@ -310,7 +310,7 @@ public class ButtonComponent extends BaseComponent {
     /**
      * Covers {@code fraction} of the face, 0 to 1 from the left, with the button's plate in the palette's track
      * colour: what is left of a cooldown, set again each tick as it runs down. 0 clears it. A fill, a hold or a
-     * finished face draws over it. It only draws: the mod decides whether a click counts while it runs.
+     * finished face draws over it. It shows on a disabled button too. It only draws: the mod decides whether a click counts while it runs.
      */
     @Incubating
     public ButtonComponent cooldown(float fraction) {
@@ -850,7 +850,8 @@ public class ButtonComponent extends BaseComponent {
         int fill = 0;
         boolean holding = !filling() && this.holdShown > 0F;
         boolean cooling = !filling() && !holding && !this.finished && this.cooldown > 0F;
-        if ((filling() || holding || this.finished || cooling) && this.active) {
+        // A cooldown draws on a disabled face too: a mod usually turns the button off while it runs.
+        if ((filling() || holding || this.finished) && this.active || cooling) {
             // The fill sits inside the outline and the bevel ring of every family, and inside its rounded corners.
             int faceBottom = Math.min(this.y + this.h, top + faceH) - FACE_INSET;
             int fw = this.w - 2 * FACE_INSET;

@@ -6,6 +6,7 @@ import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.Inspector;
 import dev.dryaides.minuit.internal.LayoutFindings;
 import dev.dryaides.minuit.internal.Masks;
+import dev.dryaides.minuit.internal.Redraw;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +64,8 @@ public abstract class Draw {
     /** Set by a component drawn with {@link BaseComponent#cutTip(boolean) cutTip(false)}, and for its children. */
     boolean cutsOff;
     BaseComponent cutComponent;
+    /** Whether {@link #cutComponent} is under the pointer: its cut texts scroll instead of tipping. */
+    boolean cutHovered;
 
     protected abstract void rect(int x0, int y0, int x1, int y1, int argb);
 
@@ -116,14 +119,6 @@ public abstract class Draw {
     }
 
     /**
-     * The game's item tooltip as lines for a themed popup ({@link TipDelay}): the item's text, its colours and
-     * formats as section codes. Null when this renderer has none or every line is blank.
-     */
-    public List<String> itemTooltipLines(ItemView item) {
-        return null;
-    }
-
-    /**
      * Hands {@code tip} to the game's own tooltip pipeline for this frame, in {@code theme} (null: the game's box),
      * kept inside {@code area}.
      *
@@ -135,8 +130,9 @@ public abstract class Draw {
     }
 
     /**
-     * The game's item tooltip as lines of runs, colours kept, for a tip minuit lays out itself. Null when this
-     * renderer has none.
+     * The game's item tooltip (name, enchantments, lore and the rest the game lists) as lines of runs, colours kept,
+     * for a {@link Tip.Item} part minuit lays out itself. Null when this renderer has none or every line is blank;
+     * the caller then shows the item's name. Renderers build the lines with {@code internal.ItemTipLines}.
      */
     @Incubating
     public List<List<Span>> itemTip(ItemView item) {
@@ -150,11 +146,7 @@ public abstract class Draw {
      * @param alpha 0 to 1
      */
     public void sprite(String atlas, String sprite, int x, int y, int w, int h, float alpha) {
-        int colon = sprite.indexOf(':');
-        String ns = colon < 0 ? "minecraft" : sprite.substring(0, colon);
-        String path = sprite.substring(colon + 1);
-        String folder = SpriteIcon.GUI.equals(atlas) ? "textures/gui/sprites/" : "textures/";
-        image(ns + ":" + folder + path + ".png", x, y, w, h, w, h, alpha);
+        image(SpriteIcon.file(atlas, sprite), x, y, w, h, w, h, alpha);
     }
 
     /**
@@ -477,13 +469,17 @@ public abstract class Draw {
     }
 
     private float alpha = 1F;
+
+    /** The opacity under which items are not drawn: an opaque item would outlive what fades round it. */
+    public static final float ITEM_ALPHA_FLOOR = 0.5F;
     private float[] alphas = new float[8];
     private int alphaDepth;
 
     /**
      * Multiplies the opacity of every fill, gradient, text, texture and sprite drawn after it by {@code alpha}
-     * (0 to 1), until {@link #popAlpha}; nested calls multiply. Items and entities draw opaque: the game renders
-     * their models without a colour to fade. Text whose faded alpha falls under 4 of 255 is not drawn.
+     * (0 to 1), until {@link #popAlpha}; nested calls multiply. The game renders item and entity models without a
+     * colour to fade: entities draw opaque, items opaque from {@link #ITEM_ALPHA_FLOOR} up and not at all under it.
+     * Text whose faded alpha falls under 4 of 255 is not drawn.
      */
     @Incubating
     public final void pushAlpha(float alpha) {
@@ -492,6 +488,12 @@ public abstract class Draw {
         }
         this.alphas[this.alphaDepth++] = this.alpha;
         this.alpha *= Math.max(0F, Math.min(1F, alpha));
+    }
+
+    /** As {@link #pushAlpha}, but sets the opacity to {@code alpha} instead of multiplying: the row a {@link Peek} keeps whole. */
+    final void pushAlphaAt(float alpha) {
+        pushAlpha(1F);
+        this.alpha = Math.max(0F, Math.min(1F, alpha));
     }
 
     @Incubating
@@ -518,6 +520,11 @@ public abstract class Draw {
         }
         int a = Math.round((argb >>> 24) * this.alpha);
         return (a << 24) | (argb & 0xFFFFFF);
+    }
+
+    /** False while the opacity is under {@link #ITEM_ALPHA_FLOOR}: a renderer then skips items and their decorations. */
+    protected final boolean itemShown() {
+        return this.alpha >= ITEM_ALPHA_FLOOR;
     }
 
     /** An opacity of 0 to 1 multiplied by {@link #alpha()}. */
@@ -643,6 +650,49 @@ public abstract class Draw {
     public abstract void scissor(int x0, int y0, int x1, int y1);
 
     public abstract void endScissor();
+
+    private float[] childClips = new float[16];
+    private BaseComponent[] childClipOwners = new BaseComponent[4];
+    private int childClipDepth;
+
+    /**
+     * Incubating. A {@link #scissor} round the child widgets a container draws next, closed by
+     * {@link #endClipChildren}. A child whose box lies inside it on a side may draw its effects' bleed past that side
+     * (a lift, an outline, a glow), since nothing of the container's own is cut there.
+     */
+    @Incubating
+    public final void clipChildren(int x0, int y0, int x1, int y1) {
+        scissor(x0, y0, x1, y1);
+        if (this.childClipDepth == this.childClipOwners.length) {
+            this.childClipOwners = java.util.Arrays.copyOf(this.childClipOwners, this.childClipDepth * 2);
+            this.childClips = java.util.Arrays.copyOf(this.childClips, this.childClipDepth * 8);
+        }
+        int at = this.childClipDepth * 4;
+        this.childClips[at] = this.atX + this.atScale * x0;
+        this.childClips[at + 1] = this.atY + this.atScale * y0;
+        this.childClips[at + 2] = this.atX + this.atScale * x1;
+        this.childClips[at + 3] = this.atY + this.atScale * y1;
+        this.childClipOwners[this.childClipDepth++] = this.cutComponent;
+    }
+
+    @Incubating
+    public final void endClipChildren() {
+        if (this.childClipDepth > 0) {
+            this.childClipOwners[--this.childClipDepth] = null;
+        }
+        endScissor();
+    }
+
+    /** True while the last {@link #clipChildren} was opened by {@code owner}'s drawing. */
+    final boolean clipsChildrenOf(BaseComponent owner) {
+        return this.childClipDepth > 0 && owner != null && this.childClipOwners[this.childClipDepth - 1] == owner;
+    }
+
+    /** Side {@code side} (0 left, 1 top, 2 right, 3 bottom) of the last {@link #clipChildren}, under the open pushes. */
+    final int childClip(int side) {
+        float v = this.childClips[(this.childClipDepth - 1) * 4 + side];
+        return Math.round((v - ((side & 1) == 0 ? this.atX : this.atY)) / this.atScale);
+    }
 
     /** Queued and drawn by the game at the end of the frame, above everything else. */
     public abstract void tooltip(List<String> lines, int x, int y);
@@ -853,11 +903,51 @@ public abstract class Draw {
         }
         int argb = faded(textColor(color));
         if (readable(argb)) {
+            if (this.cutsMuted == 0 && text.endsWith(ELLIPSIS) && scrolled(text, x, y, argb)) {
+                return;
+            }
             string(text, x, y, argb);
             if (this.cutsMuted == 0 && text.endsWith(ELLIPSIS)) {
                 noteCut(text, x, y, width(text));
             }
         }
+    }
+
+    /**
+     * Draws the full text of the known cut {@code shown} scrolled in the box the cut takes, when its component or
+     * the box itself is under the pointer (a hovered text too long for its room scrolls so it can all be
+     * read). False leaves the cut to be drawn and tipped as usual: not hovered, cutTip off, or motion off.
+     */
+    private boolean scrolled(String shown, int x, int y, int argb) {
+        if (this.cuts == null || this.cutsOff) {
+            return false;
+        }
+        String full = fullOf(shown);
+        if (full == null) {
+            return false;
+        }
+        int room = width(shown);
+        if (!this.cutHovered && !this.cuts.pointerOver(this, x, y, room)) {
+            return false;
+        }
+        MotionStyle style = this.cutComponent != null ? this.cutComponent.motion()
+                : MotionStyle.resolve(BaseComponent.reducedMotion(), BaseComponent.playerMotion(), null,
+                BaseComponent.screenMotion());
+        if (style == MotionStyle.NONE) {
+            return false;
+        }
+        float offset = CutScroll.offsetOf(full, width(full) - room, Redraw.quietClock());
+        Redraw.ask();
+        scissor(x, y, x + room, y + 9);
+        push(-snap(offset, pixelScale()), 0F, 1F);
+        string(full, x, y, argb);
+        pop();
+        endScissor();
+        this.cuts.scrolled(full);
+        if (LayoutFindings.enabled()) {
+            this.cuts.note(this, x, y, room, shown, full);
+        }
+        return true;
     }
 
     /** Offers the cut-text tip for {@code shown}, drawn {@code w} wide at {@code x, y}, when it is a known cut. */
@@ -1059,63 +1149,38 @@ public abstract class Draw {
         pop();
     }
 
-    /** Word wrap at {@code maxWidth}; a word longer than the line is cut, never left to overflow. */
+    /**
+     * Word wrap at {@code maxWidth} by {@link TextLayout}, like {@link #wrapAll}, except that a word longer than the
+     * line is cut with "..." instead of broken.
+     */
     public final List<String> wrap(String text, int maxWidth) {
         List<String> lines = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (width(candidate) <= maxWidth) {
-                line.setLength(0);
-                line.append(candidate);
-                continue;
-            }
-            if (!line.isEmpty()) {
-                lines.add(line.toString());
-                line.setLength(0);
-            }
-            line.append(width(word) <= maxWidth ? word : ellipsize(word, maxWidth));
+        if (text.isEmpty()) {
+            return lines;
         }
-        if (!line.isEmpty()) {
-            lines.add(line.toString());
+        TextStyle style = TextStyle.DEFAULT.withBreakLongWords(false);
+        for (TextLayout.Line line : TextLayout.lay(this, text, 0, Math.max(1, maxWidth), 9, style).lines()) {
+            lines.add(line.plain());
         }
         return lines;
     }
 
     /**
-     * Word wrap at {@code maxWidth} that loses nothing: a word longer than the line is broken
-     * across lines instead of cut.
+     * Word wrap at {@code maxWidth} that loses nothing, by {@link TextLayout} with
+     * {@link TextStyle#DEFAULT}: a word longer than the line is broken across lines instead of cut,
+     * "
+" starts a paragraph, and a paragraph's last line keeps at least two words.
      */
     public final List<String> wrapAll(String text, int maxWidth) {
         List<String> lines = new ArrayList<>();
         if (maxWidth <= 0) {
             return lines;
         }
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (width(candidate) <= maxWidth) {
-                line.setLength(0);
-                line.append(candidate);
-                continue;
-            }
-            if (!line.isEmpty()) {
-                lines.add(line.toString());
-                line.setLength(0);
-            }
-            String rest = word;
-            while (width(rest) > maxWidth) {
-                String head = cut(rest, maxWidth);
-                if (head.isEmpty()) {
-                    head = rest.substring(0, Character.charCount(rest.codePointAt(0)));
-                }
-                lines.add(head);
-                rest = rest.substring(head.length());
-            }
-            line.append(rest);
+        for (TextLayout.Line line : TextLayout.lay(this, text, 0, maxWidth, 9, TextStyle.DEFAULT).lines()) {
+            lines.add(line.plain());
         }
-        if (!line.isEmpty() || lines.isEmpty()) {
-            lines.add(line.toString());
+        if (lines.isEmpty()) {
+            lines.add("");
         }
         return lines;
     }

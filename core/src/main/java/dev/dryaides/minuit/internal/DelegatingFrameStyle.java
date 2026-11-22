@@ -182,6 +182,11 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     }
 
     @Override
+    public void grooveSpan(Draw d, Palette p, int x, int y, int w, int h, int from, int to, int steps, boolean active) {
+        this.base.grooveSpan(d, p, x, y, w, h, from, to, steps, active);
+    }
+
+    @Override
     public void toggleKnob(Draw d, Palette p, int x, int y, int face, boolean active, boolean lit) {
         this.base.toggleKnob(d, p, x, y, face, active, lit);
     }
@@ -374,6 +379,11 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     @Override
     public void tail(Draw d, Palette p, int tipX, int edgeY, int depth, boolean down) {
         this.base.tail(d, p, tipX, edgeY, depth, down);
+    }
+
+    @Override
+    public boolean smooth() {
+        return this.base.smooth();
     }
 
     @Override

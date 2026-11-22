@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.dryaides.minuit.fabric.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "minuit.refmap.json",
+  "mixins": [],
+  "client": [
+    "ChatListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

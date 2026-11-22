@@ -24,6 +24,7 @@ public final class Platform {
     private static volatile boolean installed;
     private static volatile TextureBridge textures = TextureBridge.NONE;
     private static volatile SkinBridge skins = SkinBridge.NONE;
+    private static volatile PlayerBridge players = PlayerBridge.NONE;
     private static volatile ToastBridge toasts = ToastBridge.NONE;
     private static volatile ScreenBridge screens = ScreenBridge.NONE;
     private static volatile KeyCodes keyCodes = KeyCodes.GLFW;
@@ -38,6 +39,7 @@ public final class Platform {
         game = Objects.requireNonNull(platform);
         textures = platform.textures();
         skins = platform.skins();
+        players = platform.players();
         toasts = platform.toasts();
         screens = platform.screens();
         keyCodes = platform.keyCodes();
@@ -79,6 +81,15 @@ public final class Platform {
 
     public static SkinBridge skins() {
         return skins;
+    }
+
+    public static PlayerBridge players() {
+        return players;
+    }
+
+    /** A bench or the site sets the listed players by hand; a game installs them through {@link #install}. */
+    public static void players(PlayerBridge bridge) {
+        players = Objects.requireNonNull(bridge);
     }
 
     public static ToastBridge toasts() {

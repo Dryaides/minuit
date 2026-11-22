@@ -1,8 +1,10 @@
 package dev.dryaides.minuit.port.mc;
 
+import dev.dryaides.minuit.HeldItemCard;
 import dev.dryaides.minuit.HudLayer;
 import dev.dryaides.minuit.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitItems;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.scores.DisplaySlot;
 
 import java.lang.reflect.Field;
@@ -42,13 +45,17 @@ public final class HudFeed {
     }
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player != null) {
+            ItemStack held = player.getMainHandItem();
+            HeldItemCard.held(held.isEmpty() ? null : held, MinuitItems::view);
+        }
         HudLayer layer = HudLayer.main();
         if (layer.idle()) {
             effectsSeen = -1;
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        LocalPlayer player = client.player;
         if (player == null || GameScreens.hudHidden()) {
             return;
         }
@@ -100,6 +107,7 @@ public final class HudFeed {
         hud.chatBottom = 40;
         hud.subtitles = options.showSubtitles().get();
         hud.sidebar = client.level != null && client.level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR) != null;
+        hud.playerList = GamePlayers.listShown(client);
         hud.crosshair = options.getCameraType().isFirstPerson();
     }
 

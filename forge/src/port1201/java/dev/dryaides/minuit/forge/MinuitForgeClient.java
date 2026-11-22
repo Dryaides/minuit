@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.forge;
 
+import dev.dryaides.minuit.client.ItemTipHook;
 import dev.dryaides.minuit.client.ThemeScreen;
 import dev.dryaides.minuit.internal.ContainerTab;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -76,6 +77,9 @@ final class MinuitForgeClient {
 
     static void init(IEventBus modBus) {
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(id -> net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo())
+                .map(info -> dev.dryaides.minuit.client.ModIcons.ModFile.at(info.getOwningFile().getFile().getFilePath(),
+                        info.getLogoFile().orElse(null))).orElse(null));
         TipPipe.install(TIPS);
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new ForgeKeys());
         Platform.development(!FMLEnvironment.production);
@@ -103,6 +107,16 @@ final class MinuitForgeClient {
         ClientForms.connect(MinuitForgeClient::send, FormScreen.HOST);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RenderTooltipEvent.Color.class,
                 MinuitForgeClient::themedTooltip);
+        // Lowest, so a REPLACE tip clears the lines other mods added too.
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                net.minecraftforge.client.event.RenderTooltipEvent.GatherComponents.class,
+                event -> ItemTipHook.gather(event.getItemStack(), event.getTooltipElements()));
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                net.minecraftforge.client.event.ClientChatReceivedEvent.class, event -> {
+                    if (!event.isSystem()) {
+                        chatBubble(event.getSender(), event.getMessage());
+                    }
+                });
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) ->
                 Minecraft.getInstance().execute(ClientForms::left));
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> {
@@ -139,6 +153,20 @@ final class MinuitForgeClient {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.send(new ServerboundCustomPayloadPacket(payload.channel(), payload.buf()));
+        }
+    }
+
+    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
+    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
+        Minecraft client = Minecraft.getInstance();
+        if (sender == null || client.level == null || client.getCameraEntity() == null
+                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
+        if (speaker != null) {
+            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
+                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
         }
     }
 }

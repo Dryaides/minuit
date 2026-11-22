@@ -19,7 +19,8 @@ import java.util.function.DoubleFunction;
  *
  * <p>{@link #zones(double...)} takes the limits between the zones. One limit gives good and bad, two give good, warn and
  * bad; {@link #zoneColors(int...)} gives other colours. Without limits the arc takes the theme's primary colour. A
- * value change glides, and jumps under {@link BaseComponent#reducedMotion}. NaN or an infinity shows a dash and an
+ * value change glides, and jumps under {@link BaseComponent#reducedMotion}. {@link #range(double, double)} changes the
+ * range while it shows and {@link #marker(double)} draws a line across the arc at one value. NaN or an infinity shows a dash and an
  * empty arc, and a value outside the range stops at the arc's ends, while the text says the true value.
  *
  * <p>The arc is whole pixels, worked out once for a size, and a frame only draws it, with no allocation at rest. It
@@ -37,8 +38,9 @@ public class GaugeComponent extends BaseComponent {
     private static final double GLIDE_MS = 70D;
     static final int SMOOTH_BUDGET = 750;
 
-    private final double min;
-    private final double max;
+    private double min;
+    private double max;
+    private double marker = Double.NaN;
     private double target;
     private double shown;
     private long lastStep = Long.MIN_VALUE;
@@ -173,6 +175,42 @@ public class GaugeComponent extends BaseComponent {
 
     // ---- content ----
 
+    /**
+     * Changes the range while the gauge shows, in any order: the arc and the zone band follow at once, the value
+     * keeps its units, so the needle moves to where the value sits in the new range.
+     */
+    public GaugeComponent range(double min, double max) {
+        double lo = Math.min(min, max);
+        double hi = Math.max(min, max);
+        if (lo != this.min || hi != this.max) {
+            this.min = lo;
+            this.max = hi;
+            shown = clamp(shown);
+            dirty = true;
+            colouredFor = null;
+            smoothKey = Long.MIN_VALUE;
+        }
+        return this;
+    }
+
+    public double min() {
+        return min;
+    }
+
+    public double max() {
+        return max;
+    }
+
+    /** A thin line across the arc at this value, as a limit or a target; NaN takes it away. */
+    public GaugeComponent marker(double value) {
+        marker = value;
+        return this;
+    }
+
+    public double marker() {
+        return marker;
+    }
+
     /** Sets the value; the arc glides there. */
     public void setValue(double value) {
         if (value != target && !(value != value && target != target)) {
@@ -232,6 +270,11 @@ public class GaugeComponent extends BaseComponent {
     boolean labelShows() {
         refresh();
         return showLabel;
+    }
+
+    /** Where the arc's end sits, from 0 at the start to 1 at the end. */
+    double needle() {
+        return fractionOf(shown);
     }
 
     private double clamp(double value) {
@@ -459,13 +502,16 @@ public class GaugeComponent extends BaseComponent {
         }
         Palette p = t.palette();
         paintCells(p);
-        if (smooth && buildSmooth(Smooth.scale(d), p)) {
+        if ((smooth || t.frame().smooth()) && buildSmooth(Smooth.scale(d), p)) {
             layer.emit(d, discX, discY);
         } else {
             smoothShown = false;
             DataLook.cells(d, discX, discY, side, cells, colours);
         }
         int middle = discX + radius;
+        if (Double.isFinite(marker) && marker >= min && marker <= max) {
+            drawMarker(d, p);
+        }
         if (showValue) {
             d.text(fitValue, middle - d.width(fitValue) / 2, textY, active ? Ink.on(p, DataLook.back(p)) : p.disabledText());
         }
@@ -473,6 +519,20 @@ public class GaugeComponent extends BaseComponent {
             int soft = active ? Ink.soft(p, DataLook.back(p)) : p.disabledText();
             d.text(fitLabel, middle - d.width(fitLabel) / 2, textY + LINE_PITCH, soft);
         }
+    }
+
+    private void drawMarker(Draw d, Palette p) {
+        double span = sweep / 360D;
+        double angle = 2D * Math.PI * (1D - span / 2D + span * fractionOf(marker));
+        double sx = Math.sin(angle);
+        double sy = -Math.cos(angle);
+        double cx = discX + radius - 0.5D;
+        double cy = discY + radius - 0.5D;
+        int from = Math.max(0, inner - 1);
+        int to = band ? radius - BAND_W - BAND_GAP : radius;
+        int ink = active() ? Ink.on(p, DataLook.back(p)) : p.disabledText();
+        d.line((int) Math.round(cx + sx * from), (int) Math.round(cy + sy * from),
+                (int) Math.round(cx + sx * to), (int) Math.round(cy + sy * to), 1, ink);
     }
 
     // ---- smooth ----

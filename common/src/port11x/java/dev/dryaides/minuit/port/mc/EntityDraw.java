@@ -3,23 +3,31 @@ package dev.dryaides.minuit.port.mc;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Matrix4f;
 import com.mojang.math.Quaternion;
 import com.mojang.math.Vector3f;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.internal.EntityPose;
+import dev.dryaides.minuit.internal.ModelBounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Draws an {@link EntityView} in a box, from the calls 1.20.1's {@code InventoryScreen.renderEntityInInventory}
@@ -35,6 +43,11 @@ public final class EntityDraw {
     /** Entities made from an id, once per level, never added to it. */
     private static final Map<String, Entity> MADE = new HashMap<>();
     private static Level madeIn;
+    /** Each entity's recorded model, kept while the shape it was recorded with stays the same. */
+    private static final Map<Entity, Measure> MEASURED = new WeakHashMap<>();
+    private static final Set<EntityType<?>> FAILED = new HashSet<>();
+    private static final Set<EntityType<?>> LOGGED = new HashSet<>();
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("minuit");
 
     private EntityDraw() {
     }
@@ -50,10 +63,6 @@ public final class EntityDraw {
         if (entity == null) {
             return false;
         }
-        EntityPose at = EntityPose.of(y0, y1, entity.getBbHeight(), pitch);
-        Quaternion tilt = Vector3f.XP.rotation(at.tilt());
-        Quaternion rotation = Vector3f.ZP.rotation((float) Math.PI);
-        rotation.mul(tilt);
         d.scissor(x0, y0, x1, y1);
         if (entity instanceof LivingEntity living) {
             float body = living.yBodyRot;
@@ -61,31 +70,49 @@ public final class EntityDraw {
             float headO = living.yHeadRotO;
             float yRot = living.getYRot();
             float xRot = living.getXRot();
-            living.yBodyRot = yaw;
-            living.yHeadRot = yaw;
-            living.yHeadRotO = yaw;
-            living.setYRot(yaw);
+            living.yBodyRot = 0F;
+            living.yHeadRot = 0F;
+            living.yHeadRotO = 0F;
+            living.setYRot(0F);
             living.setXRot(0F);
-            render(pose, entity, (x0 + x1) / 2F, (y0 + y1) / 2F, at, rotation, tilt, 0F);
+            fitAndRender(pose, entity, x0, y0, x1, y1, yaw, pitch);
             living.yBodyRot = body;
             living.yHeadRot = head;
             living.yHeadRotO = headO;
             living.setYRot(yRot);
             living.setXRot(xRot);
         } else {
-            render(pose, entity, (x0 + x1) / 2F, (y0 + y1) / 2F, at, rotation, tilt, yaw);
+            fitAndRender(pose, entity, x0, y0, x1, y1, yaw, pitch);
         }
         d.endScissor();
         return true;
     }
 
-    /** 1.20.1's {@code InventoryScreen.renderEntityInInventory} for any entity, its yaw passed to the renderer. */
-    private static void render(PoseStack pose, Entity entity, float x, float y, EntityPose at, Quaternion rotation,
-                               Quaternion tilt, float yaw) {
+    /** Measures with the angles at 0, as {@link #draw} leaves them, so the measure and the draw share one frame. */
+    private static void fitAndRender(PoseStack pose, Entity entity, int x0, int y0, int x1, int y1, float yaw, float pitch) {
+        ModelBounds model = measured(entity);
+        EntityPose at = model != null
+                ? EntityPose.of(x0, y0, x1, y1, model, yaw, pitch)
+                : EntityPose.ofHitbox(x0, y0, x1, y1, entity.getBbWidth(), entity.getBbHeight(), pitch);
+        Quaternion tilt = Vector3f.XP.rotation(at.tilt());
+        Quaternion rotation = Vector3f.ZP.rotation((float) Math.PI);
+        rotation.mul(tilt);
+        rotation.mul(Vector3f.YP.rotationDegrees(-yaw));
+        Vector3f pivot = new Vector3f(at.pivotX(), at.pivotY(), at.pivotZ());
+        pivot.transform(rotation);
+        pivot.mul(-1F);
+        render(pose, entity, (x0 + x1) / 2F, (y0 + y1) / 2F, at, pivot, rotation, tilt);
+    }
+
+    /** 1.20.1's {@code InventoryScreen.renderEntityInInventory} for any entity, turned in the outer pose about its model's middle. */
+    private static void render(PoseStack pose, Entity entity, float x, float y, EntityPose at, Vector3f pivot,
+                               Quaternion rotation, Quaternion tilt) {
         pose.pushPose();
         pose.translate(x, y, 50F);
-        pose.scale(at.size(), at.size(), -at.size());
-        pose.translate(0F, at.lift(), 0F);
+        // PoseStack.scale with mixed signs feeds a negative product to fastInvCubeRoot and breaks the normals;
+        // vanilla puts its z mirror on the model-view matrix, which leaves the normals alone.
+        pose.last().pose().multiply(Matrix4f.createScaleMatrix(at.size(), at.size(), -at.size()));
+        pose.translate(pivot.x(), pivot.y(), pivot.z());
         pose.mulPose(rotation);
         Lighting.setupForEntityInInventory();
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
@@ -93,7 +120,7 @@ public final class EntityDraw {
         dispatcher.overrideCameraOrientation(tilt);
         dispatcher.setRenderShadow(false);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        RenderSystem.runAsFancy(() -> dispatcher.render(entity, 0D, 0D, 0D, yaw, 1F, pose, buffers, LIGHT));
+        RenderSystem.runAsFancy(() -> dispatcher.render(entity, 0D, 0D, 0D, 0F, 1F, pose, buffers, LIGHT));
         buffers.endBatch();
         dispatcher.setRenderShadow(true);
         pose.popPose();
@@ -106,10 +133,59 @@ public final class EntityDraw {
         }
         if (level != madeIn) {
             MADE.clear();
+            MEASURED.clear();
             madeIn = level;
         }
         return MADE.computeIfAbsent(type, id -> EntityType.byString(id)
                 .map(entityType -> entityType.create(level)).orElse(null));
+    }
+
+    /** What changes a model's shape and shows from outside: hitbox, pose, worn and held items. */
+    private record Shape(float width, float height, Object pose, List<Object> gear) {
+        static Shape of(Entity entity) {
+            List<Object> gear = new ArrayList<>();
+            if (entity instanceof LivingEntity living) {
+                for (EquipmentSlot slot : EquipmentSlot.values()) {
+                    gear.add(living.getItemBySlot(slot).getItem());
+                }
+            }
+            return new Shape(entity.getBbWidth(), entity.getBbHeight(), entity.getPose(), gear);
+        }
+    }
+
+    /** {@code bounds} is null when the recording failed or came back unusable. */
+    private record Measure(Shape shape, ModelBounds bounds) {
+    }
+
+    /** The model recorded once per shape, or null for the hitbox fit. */
+    private static ModelBounds measured(Entity entity) {
+        Shape shape = Shape.of(entity);
+        Measure known = MEASURED.get(entity);
+        if (known != null && known.shape().equals(shape)) {
+            return known.bounds();
+        }
+        ModelBounds bounds = new ModelBounds();
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        dispatcher.setRenderShadow(false);
+        try {
+            dispatcher.render(entity, 0D, 0D, 0D, 0F, 1F, new PoseStack(), ModelRecorder.source(bounds), LIGHT);
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILED.add(entity.getType())) {
+                LOG.warn("minuit: could not measure the model of {}, the preview fits its hitbox", entity.getType(), e);
+            }
+            bounds = null;
+        } finally {
+            dispatcher.setRenderShadow(true);
+        }
+        if (bounds != null && !bounds.usable()) {
+            bounds = null;
+        }
+        if (bounds != null && LOGGED.add(entity.getType())) {
+            LOG.info("minuit: {} model centre ({}, {}, {}), half height {}, radius {}", entity.getType(), bounds.centreX(),
+                    bounds.centreY(), bounds.centreZ(), bounds.halfHeight(), bounds.radius());
+        }
+        MEASURED.put(entity, new Measure(shape, bounds));
+        return bounds;
     }
 
     /** The block's item model, scaled to the box: the block display path is not spiked yet. */

@@ -95,6 +95,16 @@ public final class TooltipKitDemo implements Demo {
                 .build();
     }
 
+    static Tip statIcons() {
+        Icon[] icons = {Icon.FLAME, Icon.ARROW_UP, Icon.TARGET, Icon.WRENCH, Icon.HEART, Icon.SWORD_BIG,
+                Icon.SWORD_ONE_HAND, Icon.SHIELD, Icon.BOW, Icon.STAR, Icon.DROP, Icon.BOLT, Icon.ARROW_SHOT, Icon.BOOTS};
+        Tip.Builder b = Tip.card().title("Stat icons");
+        for (Icon icon : icons) {
+            b.stat(TipStat.of(icon.name(), "+1").icon(icon.glyph16()));
+        }
+        return b.build();
+    }
+
     static Tip stats() {
         return Tip.card().title("Ember Blade")
                 .line("§7When in Main Hand:")
@@ -180,13 +190,6 @@ public final class TooltipKitDemo implements Demo {
                 .build();
     }
 
-    static Tip rareFixed(String name, int rgb) {
-        return Tip.card().title(name + " Ring")
-                .frame(TipFrame.of(rgb))
-                .line(Span.of("A band of old silver", Role.TEXT_SOFT))
-                .build();
-    }
-
     static Tip marked(String letter) {
         return Tip.card().title("Relic Shard").frame(TipFrame.of(Role.WARN).looks(Tip.Decor.BORDER, Tip.Decor.CORNERS))
                 .cornerMark(letter)
@@ -231,6 +234,10 @@ public final class TooltipKitDemo implements Demo {
             s.add(new GameBox(new Box("a", 8, 8, 0, 0), requirements()));
             s.add(new TipCardComponent(new Box("b", 150, 8, 0, 0), requirements()));
         });
+        stage.state("all stat icons with their names", 300, 170, s -> {
+            s.add(new GameBox(new Box("a", 8, 8, 0, 0), statIcons()));
+            s.add(new TipCardComponent(new Box("b", 154, 8, 0, 0), statIcons()));
+        });
         stage.state("value line with three coins", 360, 50, s -> {
             s.add(new GameBox(new Box("a", 8, 8, 0, 0), value()));
             s.add(new TipCardComponent(new Box("b", 184, 8, 0, 0), value()));
@@ -271,19 +278,11 @@ public final class TooltipKitDemo implements Demo {
             s.add(new GameBox(new Box("a", 8, 8, 0, 0), expanding().form(true)));
             s.add(new TipCardComponent(new Box("b", 234, 8, 0, 0), expanding().form(true)));
         });
-        stage.state("frame by rarity", 560, 90, s -> {
-            Rarity[] rarities = {Rarity.UNCOMMON, Rarity.RARE, Rarity.EPIC, Rarity.LEGENDARY};
+        stage.state("frame by rarity", 700, 90, s -> {
+            Rarity[] rarities = Rarity.values();
             for (int i = 0; i < rarities.length; i++) {
                 s.add(new GameBox(new Box("a" + i, 8 + 138 * i, 8, 0, 0), rare(rarities[i])));
                 s.add(new TipCardComponent(new Box("b" + i, 8 + 138 * i, 48, 0, 0), rare(rarities[i])));
-            }
-        });
-        stage.state("frame by rarity fixed hues", 700, 90, s -> {
-            String[] names = {"Common", "Uncommon", "Rare", "Epic", "Legendary"};
-            int[] hues = {0xAAAAAA, 0x55FF55, 0x6B8CFF, 0xC050FF, 0xFFAA00};
-            for (int i = 0; i < names.length; i++) {
-                s.add(new GameBox(new Box("a" + i, 8 + 138 * i, 8, 0, 0), rareFixed(names[i], hues[i])));
-                s.add(new TipCardComponent(new Box("b" + i, 8 + 138 * i, 48, 0, 0), rareFixed(names[i], hues[i])));
             }
         });
         stage.state("corner marks", 320, 70, s -> {

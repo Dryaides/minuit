@@ -337,7 +337,7 @@ public class PopoverComponent extends BaseComponent {
         if (open && host.focus() == null) {
             host.focus(this);
         }
-        OverlayLayer.Entry entry = d.overlay(this, mx, my, (on, px, py) -> paintCard(on, t, px, py)).openWhile(this::isOpen);
+        OverlayLayer.Entry entry = d.overlay(this, mx, my, (on, px, py) -> paintCard(on, t, px, py)).openWhile(this::isOpen).anchor(anchor.widget());
         if (passClicks) {
             entry.passClicks().onClose(() -> closeKeeping(false));
         } else {

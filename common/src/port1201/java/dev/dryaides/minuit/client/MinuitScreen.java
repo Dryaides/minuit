@@ -61,6 +61,8 @@ public abstract class MinuitScreen extends MinuitScreenBody {
         }
     }
 
+    public MinuitScreen parent(Screen parent) { this.logic.parent = parent; return this; }
+
     protected MinuitScreen(Component title) {
         super(title);
     }
@@ -103,7 +105,7 @@ public abstract class MinuitScreen extends MinuitScreenBody {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         // 1.20.1's Screen.render draws no background: each screen asks for it, as 1.21.1 does by itself.
         if (drawsBackground() && !ScreenLogic.ownsBackdrop(this.panel)) {
-            this.renderBackground(graphics);
+            ScreenLogic.gameBackdrop(new GuiDraw(graphics), this.panel, this.minecraft.level != null, () -> this.renderBackground(graphics), this.width, this.height);
         }
         super.render(graphics, mouseX, mouseY, partial);
     }

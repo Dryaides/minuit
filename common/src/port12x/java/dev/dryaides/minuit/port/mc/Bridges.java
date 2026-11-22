@@ -11,6 +11,7 @@ import dev.dryaides.minuit.internal.game.GameItems;
 import dev.dryaides.minuit.internal.port.GamePlatform;
 import dev.dryaides.minuit.internal.port.KeyCodes;
 import dev.dryaides.minuit.internal.port.Platform;
+import dev.dryaides.minuit.internal.port.PlayerBridge;
 import dev.dryaides.minuit.internal.port.ScreenBridge;
 import dev.dryaides.minuit.internal.port.SkinBridge;
 import dev.dryaides.minuit.internal.port.TextureBridge;
@@ -26,6 +27,7 @@ public final class Bridges {
 
     private static final GameTextures TEXTURES = new GameTextures();
     private static final SkinBridge SKINS = new GameSkins();
+    private static final PlayerBridge PLAYERS = new GamePlayers();
     private static final ScreenBridge SCREENS = new GameScreenBridge();
 
     private Bridges() {
@@ -49,6 +51,11 @@ public final class Bridges {
             @Override
             public SkinBridge skins() {
                 return SKINS;
+            }
+
+            @Override
+            public PlayerBridge players() {
+                return PLAYERS;
             }
 
             @Override

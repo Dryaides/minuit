@@ -7,6 +7,7 @@ import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.CyclerRowComponent;
 import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.FullScreen;
 import dev.dryaides.minuit.Icon;
 import dev.dryaides.minuit.KeyBinding;
 import dev.dryaides.minuit.KeyPress;
@@ -55,7 +56,11 @@ public final class SettingsPanelDemo implements Demo {
         private final SettingsPanel panel;
 
         Host(SettingsPanel panel) {
-            super(new Box("host", 0, 0, SettingsPanel.WIDTH, SettingsPanel.HEIGHT));
+            this(panel.centredIn(SettingsPanel.WIDTH, SettingsPanel.HEIGHT), SettingsPanel.WIDTH, SettingsPanel.HEIGHT);
+        }
+
+        Host(SettingsPanel panel, int w, int h) {
+            super(new Box("host", 0, 0, w, h));
             this.panel = panel;
         }
 
@@ -113,7 +118,7 @@ public final class SettingsPanelDemo implements Demo {
                 back ? () -> { } : null);
         b.panel = p;
         p.master(b.enabled, "Enable")
-                .footer("minuit 2.2.1")
+                .footer("minuit 2.2.0")
                 .railHeading("VIEW")
                 .tab("camera", Icon.CHIP, "Camera")
                 .group("Third person")
@@ -177,7 +182,7 @@ public final class SettingsPanelDemo implements Demo {
         Setting<Boolean> shadows = store.of(model, "shadows", false);
         model.begin();
         SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "World options", () -> { }, null);
-        p.footer("minuit 2.2.1")
+        p.footer("minuit 2.2.0")
                 .tab("world", Icon.CHIP, "World")
                 .section("terrain", "Terrain")
                 .toggle(caves, "Caves", "Carves caves under the surface")
@@ -225,6 +230,22 @@ public final class SettingsPanelDemo implements Demo {
     }
 
     /** A page of decimal sliders: a double in 0.05 steps with the default label, a float with its own format. */
+    /** Stage size of the full-screen pages: wide enough for two 280 px columns beside the rail (SettingsPanel.ROW_MIN). */
+    private static final int WIDE_W = 960;
+    private static final int WIDE_H = 540;
+
+    /** An edge-to-edge page at the wide stage size, two columns; the centred panel always keeps one. */
+    private static SettingsPanel wide(Scene s, SettingsModel model, String title) {
+        s.noSurface();
+        s.paint((d, t) -> {
+            for (int i = 0; i * 24 < WIDE_W; i++) {
+                d.fill(i * 24, 0, Math.min(WIDE_W, i * 24 + 24), WIDE_H, i % 2 == 0 ? 0xFFE8E8E8 : 0xFF202020);
+            }
+        });
+        return SettingsPanel.fullScreen(FullScreen.Mode.EDGE_TO_EDGE, s.theme(), s.words(), WIDE_W, WIDE_H, model, title,
+                () -> { }, null).columns(2, 0);
+    }
+
     private static void decimals(Scene s) {
         Store store = new Store();
         SettingsModel model = new SettingsModel();
@@ -238,11 +259,44 @@ public final class SettingsPanelDemo implements Demo {
         s.add(new Host(p));
     }
 
+    /** A small mod's page: one tab, seven rows, units in the values; {@code density} null keeps the default. */
+    private static void small(Scene s, SettingsPanel.Density density) {
+        small(s, density, false);
+    }
+
+    private static void small(Scene s, SettingsPanel.Density density, boolean fr) {
+        Store store = new Store();
+        SettingsModel model = new SettingsModel();
+        Setting<Boolean> on = store.of(model, "on", true);
+        Setting<Integer> strength = store.of(model, "strength", 100);
+        Setting<Double> fade = store.of(model, "fade", 2.0);
+        Setting<Integer> drop = store.of(model, "drop", 8);
+        Setting<Integer> pitch = store.of(model, "pitch", 20);
+        Setting<Boolean> third = store.of(model, "third", false);
+        Setting<Boolean> others = store.of(model, "others", true);
+        model.begin();
+        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Small mod", () -> { }, null);
+        p.tab("main", Icon.CHIP, "Main")
+                .toggle(on, fr ? "Activer l'effet de vertige" : "Effect", "Turns the whole effect on or off")
+                .slider(strength, fr ? "Intensité de l'effet" : "Strength", "How strong the effect is", 0, 150, 5, v -> v + "%")
+                .slider(fade, fr ? "Montée progressive" : "Fade in", "Time to reach full strength", 0.3, 5.0, 0.1,
+                        v -> String.format(java.util.Locale.ROOT, "%.1f s", v))
+                .slider(drop, fr ? "Hauteur de chute minimale" : "Minimum drop", "The height that starts it", 4, 64, 1, v -> v + " blocks")
+                .slider(pitch, fr ? "Regard vers le bas" : "Look down", "Angle below the horizon", 0, 80, 1, v -> v + "°")
+                .toggle(third, fr ? "Vue à la troisième personne" : "Third person", "Also in the third-person view")
+                .toggle(others, fr ? "Pencher les autres joueurs" : "Other players", "Their bodies tip toward the drop");
+        if (density != null) {
+            p.density(density);
+        }
+        s.add(new Host(p));
+    }
+
     /**
      * A row whose description follows its value, one line, then one too long for two after a
      * change and a tick: the row grows to two lines (DESCRIPTION_LINES) ending in "..." and the rows under it move down. {@code above} adds a choice slot over the list.
      */
     private static void growingText(Scene s, boolean above, int columns, boolean changed) {
+        // columns above 1 draws a full-screen page at the wide stage size
         Store store = new Store();
         SettingsModel model = new SettingsModel();
         Setting<Boolean> fog = store.of(model, "fog", false);
@@ -251,10 +305,8 @@ public final class SettingsPanelDemo implements Demo {
         Setting<Look> look = store.of(model, "look", Look.AUTO);
         boolean[] grown = {false};
         model.begin();
-        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
-        if (columns > 1) {
-            p.columns(columns, 0);
-        }
+        SettingsPanel p = columns > 1 ? wide(s, model, "Round world")
+                : new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
         if (above) {
             p.aboveRowsChoice(look, "Profile", l -> l.name().charAt(0) + l.name().substring(1).toLowerCase());
         }
@@ -271,14 +323,16 @@ public final class SettingsPanelDemo implements Demo {
             grown[0] = true;
             p.tick();
         }
-        s.add(new Host(p));
+        s.add(columns > 1 ? new Host(p, WIDE_W, WIDE_H) : new Host(p));
     }
 
     /**
-     * Two columns under a five-cell preset slot: a seven-cell row kept on one line, a titled row across both columns
-     * with a live description. {@code hover} shows the preset slot's details.
+     * A five-cell preset slot over a seven-cell row kept on one line and a titled row with a live description.
+     * {@code twoColumns} draws a full-screen page with two columns, where {@code span} makes the relief row take a
+     * line of its own; the centred page keeps one column and spanColumns changes nothing there.
+     * {@code hover} shows the preset slot's details.
      */
-    private static SettingsPanel rowControls(Scene s, boolean hover) {
+    private static SettingsPanel rowControls(Scene s, boolean hover, boolean twoColumns, boolean span) {
         Store store = new Store();
         SettingsModel model = new SettingsModel();
         Setting<Preset> preset = store.of(model, "preset", Preset.MEDIUM);
@@ -286,18 +340,23 @@ public final class SettingsPanelDemo implements Demo {
         Setting<Integer> relief = store.of(model, "relief", 3);
         Setting<Boolean> fog = store.of(model, "fog", false);
         Setting<Boolean> rain = store.of(model, "rain", true);
+        Setting<Boolean> snow = store.of(model, "snow", true);
         model.begin();
-        SettingsPanel p = new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
-        p.columns(2, 0);
+        SettingsPanel p = twoColumns ? wide(s, model, "Round world")
+                : new SettingsPanel(s.theme(), s.words(), 0, 0, model, "Round world", () -> { }, null);
         p.aboveRowsChoice(preset, "Preset", v -> v == Preset.POTATO ? "Potato" : v.name().charAt(0) + v.name().substring(1).toLowerCase())
                 .asSegments().oneLine().details("Sets every quality piece below at once");
         p.tab("world", Icon.CHIP, "World")
                 .choice(stars, "Stars", null, "Auto", "0", "1", "2", "3", "4", "5").oneLine()
                 .toggle(fog, "Edge fog", "Hides the edge")
-                .choice(relief, "Far relief", "Shape of far terrain", "Auto", "Off", "1", "2", "3", "4", "5")
-                .spanColumns().descriptionFrom(() -> "Relief level " + relief.get() + ", read live")
-                .toggle(rain, "Rain", "Falls on the whole world");
-        s.add(new Host(p));
+                .choice(relief, "Far relief", "Shape of far terrain", "Auto", "Off", "1", "2", "3", "4", "5");
+        if (span) {
+            p.spanColumns();
+        }
+        p.descriptionFrom(() -> "Relief level " + relief.get() + ", read live")
+                .toggle(rain, "Rain", "Falls on the whole world")
+                .toggle(snow, "Snow", "Falls near the poles");
+        s.add(twoColumns ? new Host(p, WIDE_W, WIDE_H) : new Host(p));
         if (hover) {
             s.move(0, 0);
             for (int y = 20; y < 50; y += 2) {
@@ -335,6 +394,10 @@ public final class SettingsPanelDemo implements Demo {
     public void states(Stage stage) {
         int w = SettingsPanel.WIDTH;
         int h = SettingsPanel.HEIGHT;
+        stage.state("small page: one tab and seven rows", w, h, s -> small(s, null));
+        stage.state("small page: French-length titles", w, h, s -> small(s, null, true));
+        stage.state("small page: comfortable", w, h, s -> small(s, SettingsPanel.Density.COMFORTABLE));
+        stage.state("big page: three tabs and many rows", w, h, s -> build(s, "camera", false));
         stage.state("decimal rows double and float", w, h, s -> decimals(s));
         stage.state("camera tab: steps, segmented, cycler, dropdown greyed", w, h, s -> build(s, "camera", false));
         stage.state("hands tab: toggle, slider, colour with Auto", w, h, s -> build(s, "hands", false));
@@ -422,11 +485,16 @@ public final class SettingsPanelDemo implements Demo {
                         .descriptionFrom(() -> "Changed by the mod after the page was built").scrollTo("performance")));
         stage.state("live text: a description grows from one line to two", w, h, s -> growingText(s, false, 1, true));
         stage.state("live text: a growing description under a choice slot", w, h, s -> growingText(s, true, 1, true));
-        stage.state("live text: a growing description under a choice slot in two columns", w, h,
+        stage.state("live text: a growing description under a choice slot in two columns, full screen", WIDE_W, WIDE_H,
                 s -> growingText(s, true, 2, true));
-        stage.state("live text: the one line description before the change", w, h, s -> growingText(s, true, 2, false));
-        stage.state("row controls: five-cell slot as segments and seven cells on one line and a spanning row with live text", w, h, s -> rowControls(s, false));
-        stage.state("row controls: details tooltip on the preset slot", w, h, s -> rowControls(s, true));
+        stage.state("live text: the one line description before the change, two columns full screen", WIDE_W, WIDE_H, s -> growingText(s, true, 2, false));
+        stage.state("row controls: centred page keeps one column, spanColumns changes nothing", w, h,
+                s -> rowControls(s, false, false, true));
+        stage.state("row controls: two columns full screen, the relief row spans both", WIDE_W, WIDE_H,
+                s -> rowControls(s, false, true, true));
+        stage.state("row controls: two columns full screen, the same rows without spanColumns", WIDE_W, WIDE_H,
+                s -> rowControls(s, false, true, false));
+        stage.state("row controls: details tooltip on the preset slot", w, h, s -> rowControls(s, true, false, true));
         stage.state("row controls: a greyed preset slot over live rows", w, h, s -> greyedSlot(s));
     }
 }

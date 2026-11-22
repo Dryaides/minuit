@@ -117,6 +117,14 @@ public abstract class BaseComponent {
         visible(false);
     }
 
+    /** A value widget's own peekOnDrag choice; null follows its panel's {@link PanelComponent#peekOnDrag}. */
+    Boolean peekChoice;
+
+    /** True when this widget is source or the row holding it, drawn whole while a {@link Peek} fades the rest. */
+    boolean peekRow(BaseComponent source) {
+        return this == source;
+    }
+
     @Incubating
     public boolean visible() {
         return this.visible;
@@ -295,8 +303,9 @@ public abstract class BaseComponent {
     }
 
     /**
-     * False: a text this component or its children cut with "..." no longer shows its full text as a tip on hover,
-     * for a marquee or a teaser cut on purpose. On by default.
+     * False: a text this component or its children cut with "..." neither scrolls under the pointer nor shows its
+     * full text as a tip, for a marquee or a teaser cut on purpose. On by default: a hovered cut text scrolls to show
+     * all of it, and shows it as a tip instead when motion is off.
      */
     @Incubating
     public BaseComponent cutTip(boolean on) {
@@ -376,8 +385,13 @@ public abstract class BaseComponent {
         if (!this.visible && (fx == null || !fx.leaving) || this.glide != null && this.glide.away()) {
             return;
         }
+        boolean widened = d.clipsChildrenOf(d.cutComponent) && widenClip(d, mx, my);
         float gx = this.glide == null ? 0F : this.glide.offsetX(this.glideDistance);
         float gy = this.glide == null ? 0F : this.glide.offsetY(this.glideDistance);
+        boolean lifted = Peek.lifts(this);
+        if (lifted) {
+            d.pushAlphaAt(Peek.base);
+        }
         boolean faded = fx != null && fx.alpha < 1F;
         if (fx != null) {
             gx += fx.dx;
@@ -404,8 +418,10 @@ public abstract class BaseComponent {
         boolean activeWas = d.partActive;
         boolean cutsOffWas = d.cutsOff;
         BaseComponent cutterWas = d.cutComponent;
+        boolean cutHoveredWas = d.cutHovered;
         d.cutsOff = cutsOffWas || !this.cutTip;
         d.cutComponent = this;
+        d.cutHovered = hovered;
         d.partHover = this.hoverAnim;
         d.partActive = this.active;
         d.cascadeSkin = this.skin != null ? this.skin.inherited() : cascaded;
@@ -413,26 +429,38 @@ public abstract class BaseComponent {
         if (this.decors != null) {
             decorate(d, false);
         }
+        int faceX = 0;
         int faceY = 0;
         if (fx != null) {
-            fx.step(shown.frame(), effectStates(hovered), motion() == MotionStyle.NONE, Redraw.quietClock());
+            MotionStyle style = motion();
+            long now = Redraw.quietClock();
+            fx.step(shown.frame(), effectStates(hovered), style == MotionStyle.NONE, style == MotionStyle.BOUNCY, now);
+            fx.stepFired(shown.frame(), style == MotionStyle.NONE, now);
+            faceX = fx.shakeDx;
             faceY = -fx.lift;
             if (fx.lift > 0) {
                 d.nextLayer(); // the shadow may fall on a neighbour's words
                 shown.frame().dropShadow(d, shown.palette(), this.x, this.y, this.w, this.h, fx.lift);
-                d.push(0F, faceY, 1F);
+            }
+            if (faceX != 0 || faceY != 0) {
+                d.push(faceX, faceY, 1F);
             }
         }
-        render(d, shown, mx - Math.round(gx), my - Math.round(gy) - faceY, hovered);
+        render(d, shown, mx - Math.round(gx) - faceX, my - Math.round(gy) - faceY, hovered);
         if (fx != null) {
             if (fx.tint > 0F && !drawsTintItself()) {
                 drawTint(d, shown, this.x, this.y, this.w, this.h);
+            }
+            if (fx.outline != null || fx.glow != null || fx.pulse != null) {
+                int g = fx.grow;
+                d.nextLayer(); // a ring past the box may fall on a neighbour's words
+                EffectSet.drawRings(d, shown, fx, this.x - g, this.y - g, this.w + 2 * g, this.h + 2 * g);
             }
         }
         if (this.invalidMarked) {
             drawInvalid(d, shown);
         }
-        if (faceY != 0) {
+        if (faceX != 0 || faceY != 0) {
             d.pop();
         }
         if (this.reasonCaption && !this.active && this.reasonLines != null) {
@@ -447,11 +475,19 @@ public abstract class BaseComponent {
         d.partActive = activeWas;
         d.cutsOff = cutsOffWas;
         d.cutComponent = cutterWas;
+        d.cutHovered = cutHoveredWas;
         if (moved) {
             d.pop();
         }
         if (faded) {
             d.popAlpha();
+        }
+        if (lifted) {
+            d.popAlpha();
+        }
+        if (widened) {
+            d.endScissor();
+            d.scissor(d.childClip(0), d.childClip(1), d.childClip(2), d.childClip(3));
         }
     }
 
@@ -571,6 +607,22 @@ public abstract class BaseComponent {
         return this;
     }
 
+    /**
+     * Incubating. Runs {@code effects} once, now, whatever state the widget is in: the custom trigger, as
+     * {@code row.fire(Effects.pulse(3))} or {@code field.fire(Effects.shake(2))}. Fired again, it starts over.
+     */
+    @Incubating
+    public void fire(Effect... effects) {
+        if (effects == null || effects.length == 0) {
+            return;
+        }
+        if (this.effectSet == null) {
+            this.effectSet = new EffectSet();
+        }
+        this.effectSet.fire(effects, Redraw.quietClock());
+        Redraw.ask();
+    }
+
     /** Incubating. The pixels this widget's declared effects may draw outside its box, per side. */
     @Incubating
     public Insets bleed() {
@@ -585,6 +637,64 @@ public abstract class BaseComponent {
     /** {@link #bleed()}'s bottom, without building it. */
     int bleedBottom() {
         return this.effectSet == null ? 0 : this.effectSet.bleedBottom();
+    }
+
+    int bleedLeft() {
+        return this.effectSet == null ? 0 : this.effectSet.bleed().left();
+    }
+
+    int bleedRight() {
+        return this.effectSet == null ? 0 : this.effectSet.bleed().right();
+    }
+
+    /** True while an effect drew past the box at the last frame. */
+    boolean bleedShowing() {
+        return liftNow() > 0 || this.effectSet != null && this.effectSet.outward() > 0;
+    }
+
+    /**
+     * Inside a container's {@link Draw#clipChildren}, reopens its clip grown by this widget's bleed on each side where
+     * the box lies inside it, while an effect shows or the pointer is over the box. True when it did.
+     */
+    private boolean widenClip(Draw d, int mx, int my) {
+        if (!bleedShowing() && !(mx >= this.x && mx < this.x + this.w && my >= this.y && my < this.y + this.h)) {
+            return false;
+        }
+        int top = bleedTop();
+        int bottom = bleedBottom();
+        int left = bleedLeft();
+        int right = bleedRight();
+        if ((top | bottom | left | right) == 0) {
+            return false;
+        }
+        int x0 = d.childClip(0);
+        int y0 = d.childClip(1);
+        int x1 = d.childClip(2);
+        int y1 = d.childClip(3);
+        int nx0 = x0;
+        int ny0 = y0;
+        int nx1 = x1;
+        int ny1 = y1;
+        int from = bleedFromY();
+        int to = bleedToY();
+        if (from >= y0) {
+            ny0 = Math.min(y0, from - top);
+        }
+        if (to <= y1) {
+            ny1 = Math.max(y1, to + bottom);
+        }
+        if (this.x >= x0) {
+            nx0 = Math.min(x0, this.x - left);
+        }
+        if (this.x + this.w <= x1) {
+            nx1 = Math.max(x1, this.x + this.w + right);
+        }
+        if (nx0 == x0 && ny0 == y0 && nx1 == x1 && ny1 == y1) {
+            return false;
+        }
+        d.endScissor();
+        d.scissor(nx0, ny0, nx1, ny1);
+        return true;
     }
 
     /** The top of the part whose effects draw past it, for a clipping container: the box, or a grid's lifted cell. */
@@ -620,13 +730,31 @@ public abstract class BaseComponent {
      */
     @Incubating
     protected final int faceDx() {
-        return 0;
+        return this.effectSet == null ? 0 : this.effectSet.shakeDx;
     }
 
     /** Incubating. {@link #faceDx} downward: a lift is negative. */
     @Incubating
     protected final int faceDy() {
         return this.effectSet == null ? 0 : -this.effectSet.lift;
+    }
+
+    private Box frameBox;
+
+    /**
+     * Incubating. The box to draw this widget's own frame in (its panel, plate, ring): the box grown on each side by
+     * {@link Effects#grow} now, else the box itself. Content keeps its place and size. A widget that draws its frame
+     * here takes the grow; one that does not is left as it is.
+     */
+    @Incubating
+    protected final Box effectFrameBox() {
+        int g = this.effectSet == null ? 0 : this.effectSet.grow;
+        Box b = this.frameBox;
+        if (b == null || b.x() != this.x - g || b.y() != this.y - g || b.w() != this.w + 2 * g || b.h() != this.h + 2 * g) {
+            b = new Box(getClass().getSimpleName(), this.x - g, this.y - g, this.w + 2 * g, this.h + 2 * g);
+            this.frameBox = b;
+        }
+        return b;
     }
 
     /**
@@ -659,6 +787,11 @@ public abstract class BaseComponent {
      * {@link PanelComponent#overlayArea}): a list placed under its opener moves above it, or back in, here.
      */
     protected void placeOverlay(Theme theme, Box area) {
+    }
+
+    /** The widget this open overlay belongs to, whose own click only closes it; null when none. */
+    BaseComponent overlayOpener() {
+        return null;
     }
 
     /** The panel's translations, given when the panel adds this widget; a widget with default texts keeps them. */

@@ -6,10 +6,12 @@ import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
+import dev.dryaides.minuit.Span;
 import dev.dryaides.minuit.SpriteIcon;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
+import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
@@ -82,7 +84,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(String itemId, int x, int y) {
         ItemStack stack = byId(itemId);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             this.g.renderItem(stack, x, y);
         }
     }
@@ -107,7 +109,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             this.g.renderItem(stack, x, y);
         }
     }
@@ -115,7 +117,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             this.g.renderItemDecorations(this.font, stack, x, y);
         }
     }
@@ -123,7 +125,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y, String count) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             // an empty string hides the count: the game draws its own for a null one
             this.g.renderItemDecorations(this.font, stack, x, y, count == null ? "" : count);
         }
@@ -147,36 +149,24 @@ public final class GuiDraw extends Draw {
         return drawn[0];
     }
 
-    /** The lines of the game's item tooltip, each style's colour and format as section codes; null when all are blank. */
+    /** The game's item tooltip lines, colours and formats kept; null when all are blank. */
     @Override
-    public List<String> itemTooltipLines(ItemView item) {
+    public List<List<Span>> itemTip(ItemView item) {
         ItemStack stack = stack(item);
-        if (stack.isEmpty()) {
+        if (stack == null || stack.isEmpty()) {
             return null;
         }
-        List<String> lines = new ArrayList<>();
-        boolean blank = true;
+        ItemTipLines out = new ItemTipLines();
         for (Component line : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) {
-            StringBuilder out = new StringBuilder();
+            out.line();
             line.visit((style, text) -> {
-                out.append(ChatFormatting.RESET);
-                if (style.getColor() != null) {
-                    ChatFormatting named = ChatFormatting.getByName(style.getColor().serialize());
-                    if (named != null) {
-                        out.append(named);
-                    }
-                }
-                if (style.isBold()) out.append(ChatFormatting.BOLD);
-                if (style.isItalic()) out.append(ChatFormatting.ITALIC);
-                if (style.isUnderlined()) out.append(ChatFormatting.UNDERLINE);
-                if (style.isStrikethrough()) out.append(ChatFormatting.STRIKETHROUGH);
-                out.append(text);
+                net.minecraft.network.chat.TextColor c = style.getColor();
+                out.run(text, c == null ? ItemTipLines.NO_COLOR : c.getValue(), style.isBold(), style.isItalic(),
+                        style.isUnderlined(), style.isStrikethrough(), style.isObfuscated());
                 return java.util.Optional.empty();
             }, Style.EMPTY);
-            blank &= line.getString().isBlank();
-            lines.add(out.toString());
         }
-        return blank ? null : lines;
+        return out.lines();
     }
 
     /** Through the atlas, so a sprite of any pixel size fills the box and an animated one moves. */

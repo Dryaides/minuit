@@ -12,22 +12,33 @@ package dev.dryaides.minuit;
 @Incubating
 public enum Rarity {
     /** Incubating. No tint and no pip. */
-    COMMON(null, 0),
+    COMMON(null, 0, 0xAAAAAA),
     /** Incubating. The palette's good colour, one pip. */
-    UNCOMMON(Palette.Role.GOOD, 1),
+    UNCOMMON(Palette.Role.GOOD, 1, 0x55FF55),
     /** Incubating. The palette's link colour, two pips. */
-    RARE(Palette.Role.LINK, 2),
+    RARE(Palette.Role.LINK, 2, 0x6B8CFF),
     /** Incubating. The palette's accent, three pips. */
-    EPIC(Palette.Role.ACCENT, 3),
+    EPIC(Palette.Role.ACCENT, 3, 0xC050FF),
     /** Incubating. The palette's warn colour, four pips. */
-    LEGENDARY(Palette.Role.WARN, 4);
+    LEGENDARY(Palette.Role.WARN, 4, 0xFFAA00);
 
     private final Palette.Role role;
     private final int pips;
+    private final int hue;
 
-    Rarity(Palette.Role role, int pips) {
+    Rarity(Palette.Role role, int pips, int hue) {
         this.role = role;
         this.pips = pips;
+        this.hue = hue;
+    }
+
+    /**
+     * The colour of a tooltip frame of this rarity, 0xRRGGBB, the same in every theme: grey, green, blue, violet,
+     * gold. A slot frame still takes {@link #role()} from the palette.
+     */
+    @Incubating
+    public int hue() {
+        return hue;
     }
 
     /** The palette role that tints the frame; null for {@link #COMMON}. */

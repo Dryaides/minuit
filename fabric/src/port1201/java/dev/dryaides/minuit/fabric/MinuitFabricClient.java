@@ -43,7 +43,10 @@ public final class MinuitFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // No tooltip event on Fabric: the item tip mixins carry declared item tips.
+        dev.dryaides.minuit.client.ItemTipHook.mixinPath = true;
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(FabricModIcons::file);
         TooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
         KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
@@ -77,6 +80,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
             byte[] bytes = WirePayload.read(buf);
             client.execute(() -> ClientForms.screen(bytes));
         });
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.CHAT.register(
+                (message, signed, sender, params, received) -> chatBubble(sender == null ? null : sender.getId(), message));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             joined = false;
             client.execute(ClientForms::left);
@@ -96,5 +101,19 @@ public final class MinuitFabricClient implements ClientModInitializer {
 
     private static WirePayload hello() {
         return new WirePayload(WirePayload.HELLO, Handshakes.clientHello());
+    }
+
+    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
+    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        if (sender == null || client.level == null || client.getCameraEntity() == null
+                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
+        if (speaker != null) {
+            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
+                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
+        }
     }
 }

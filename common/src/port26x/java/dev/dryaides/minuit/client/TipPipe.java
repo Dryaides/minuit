@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import com.mojang.datafixers.util.Either;
+import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Tip;
@@ -53,6 +54,7 @@ public final class TipPipe {
     private static Queue queue = VANILLA;
     private static Tip lastTip;
     private static Theme lastTheme;
+    private static boolean lastHeld;
     private static List<TipRuns.Run> lastRuns;
     private static MinuitTooltip[] lastOwn;
 
@@ -68,8 +70,9 @@ public final class TipPipe {
         if (tip == null || !tip.hasGameContent() && theme != null) {
             return false;
         }
-        if (!tip.equals(lastTip) || theme != lastTheme) {
-            lastRuns = TipRuns.split(tip);
+        boolean held = tip.hasHeld() && BaseComponent.heldKeys().shift();
+        if (!tip.equals(lastTip) || theme != lastTheme || held != lastHeld) {
+            lastRuns = TipRuns.split(tip.form(held));
             lastOwn = new MinuitTooltip[lastRuns.size()];
             Tip dress = tip;
             for (int i = 0; i < lastOwn.length; i++) {
@@ -79,6 +82,7 @@ public final class TipPipe {
             }
             lastTip = tip;
             lastTheme = theme;
+            lastHeld = held;
         }
         List<Either<FormattedText, TooltipComponent>> elements = new ArrayList<>();
         ItemStack first = ItemStack.EMPTY;

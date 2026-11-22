@@ -50,6 +50,7 @@ public final class HudLayer {
     private int logicalW;
     private int logicalH;
     private long lastFrame = Long.MIN_VALUE;
+    private volatile boolean playerListHeld;
 
     /** The layer the game draws. */
     public static HudLayer main() {
@@ -127,6 +128,16 @@ public final class HudLayer {
         this.laidOut = false;
     }
 
+    /**
+     * True on the frames where the game shows its player list, as the last {@link VanillaHud} handed to
+     * {@link #render} said: a part on the mod's own panel can follow it with
+     * {@code visibleWhen(HudLayer.main()::playerListHeld)}.
+     */
+    @Incubating
+    public boolean playerListHeld() {
+        return this.playerListHeld;
+    }
+
     /** True while no mod has a part: {@link #render} would draw nothing, so the loader side may skip reading the game. */
     @Incubating
     public boolean idle() {
@@ -148,6 +159,7 @@ public final class HudLayer {
      * glide to a new place after a layout; instant under reduced motion.
      */
     public void render(Draw d, VanillaHud hud, float partial) {
+        this.playerListHeld = hud.playerList;
         if (hud.hidden || this.parts.length == 0) {
             for (HudPart p : this.parts) {
                 p.shown = false;
@@ -209,7 +221,7 @@ public final class HudLayer {
             float m = (float) Ease.outCubic(p.move);
             p.drawX = p.fromX + (p.x - p.fromX) * m;
             p.drawY = p.fromY + (p.y - p.fromY) * m;
-            float here = (float) Ease.outCubic(p.presence);
+            float here = p.slides ? (float) Ease.outCubic(p.presence) : 1F;
             float away = 1F - here;
             int sx = p.anchor.slideX();
             int sy = p.anchor.slideY();

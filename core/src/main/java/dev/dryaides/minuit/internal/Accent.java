@@ -42,18 +42,36 @@ public record Accent(String id, int light, int dark) {
         presets = List.copyOf(list);
     }
 
-    /** The preset saved under {@code id}, or null for blank or unknown (no overlay). */
+    /** The preset saved under {@code id}, a custom {@code "#RRGGBB"}, or null for blank or unknown (no overlay). */
     public static Accent byId(String id) {
         if (id == null) {
             return null;
         }
         String key = id.trim().toLowerCase(Locale.ROOT);
+        if (key.startsWith("#")) {
+            return custom(key);
+        }
         for (Accent a : presets()) {
             if (a.id.equals(key)) {
                 return a;
             }
         }
         return null;
+    }
+
+    /** True when {@code id} is a well-formed custom accent, {@code "#RRGGBB"}. */
+    public static boolean isHex(String id) {
+        return id != null && id.trim().matches("#[0-9a-fA-F]{6}");
+    }
+
+    /** The accent of a hex code, one step lighter on a dark variant like the presets; null when malformed. */
+    public static Accent custom(String hex) {
+        if (!isHex(hex)) {
+            return null;
+        }
+        String id = hex.trim().toLowerCase(Locale.ROOT);
+        int c = 0xFF000000 | Integer.parseInt(id.substring(1), 16);
+        return new Accent(id, c, Shapes.mix(c, 0xFFFFFFFF, 0.15F));
     }
 
     /** True when {@code p} is a dark variant: its surface is darker than mid grey. */

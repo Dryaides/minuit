@@ -15,6 +15,8 @@ class SettingsPanelTest {
         SettingsModel model = new SettingsModel();
         SettingsPanel panel = SettingsPanel.fullScreenThemed(mode, Themes.SLATE, null, w, h, model, "Trailblazer",
                 () -> { }, null)
+                .rail(true)
+                .density(SettingsPanel.Density.COMFORTABLE)
                 .tab("map", Icon.SPEAKER, "Minimap")
                 .group("Display");
         for (int i = 0; i < toggles; i++) {
@@ -159,5 +161,51 @@ class SettingsPanelTest {
         for (SettingRowComponent row : built(panel)) {
             assertTrue(row.y + row.h <= list.y + list.h, "row at " + row.y + " h " + row.h + " past " + (list.y + list.h));
         }
+    }
+
+    /** A spanning row whose choice is too wide for one cell stacks it under the text over the whole spanned width. */
+    @Test
+    void spanningStackedChoiceRunsFromTheLeftColumnToTheRightColumnsEdge() {
+        SettingsModel model = new SettingsModel();
+        boolean[] on = {false, false};
+        int[] relief = {3};
+        SettingsPanel panel = SettingsPanel.fullScreenThemed(FullScreen.Mode.EDGE_TO_EDGE, Themes.SLATE, null, 960, 540,
+                model, "Trailblazer", () -> { }, null).tab("world", Icon.SPEAKER, "World")
+                .toggle(model.add(Setting.of("a", false, () -> on[0], v -> on[0] = v)), "Edge fog", null)
+                .toggle(model.add(Setting.of("b", false, () -> on[1], v -> on[1] = v)), "Rain", null)
+                .choice(model.add(Setting.of("r", 3, () -> relief[0], v -> relief[0] = v)), "Far relief", null,
+                        "Auto", "Off", "1", "2", "3", "4", "5")
+                .spanColumns();
+        model.begin();
+        panel.rebuildContent();
+        List<SettingRowComponent> rows = built(panel);
+        SettingRowComponent left = rows.get(0);
+        SettingRowComponent right = rows.get(1);
+        SettingRowComponent span = rows.get(2);
+        assertEquals(SettingRowComponent.Shape.STACKED, span.shape());
+        assertEquals(left.x, span.control().x);
+        assertEquals(right.x + right.w, span.control().x + span.control().w);
+    }
+
+    /** Two tracked blocks and two tracked custom rows, one of each off its default: the filter keeps those two and the tab header. */
+    @Test
+    void modifiedOnlyKeepsTrackedBlocksAndCustomRowsOffDefault() {
+        SettingsPanel panel = panel(FullScreen.Mode.EDGE_TO_EDGE, 960, 540, 0);
+        SettingsModel model = panel.model();
+        String[] picked = {"grey", "slate", "blue", "red"};
+        String[] names = {"offBlock", "defaultBlock", "offRow", "defaultRow"};
+        String[] defaults = {"slate", "slate", "red", "red"};
+        for (int i = 0; i < 4; i++) {
+            int at = i;
+            Setting<String> s = model.add(Setting.of(names[i], defaults[i], () -> picked[at], v -> picked[at] = v));
+            if (i < 2) {
+                panel.block(20, box -> new SwatchPickerComponent(box, SwatchPickerComponent.DYES, 0, v -> { })).tracks(s);
+            } else {
+                panel.custom(names[i], "", 14, box -> new SwatchPickerComponent(box, SwatchPickerComponent.DYES, 0, v -> { })).tracks(s);
+            }
+        }
+        model.begin();
+        model.changedOnly = true;
+        assertEquals(1 + 2, panel.results().size());
     }
 }

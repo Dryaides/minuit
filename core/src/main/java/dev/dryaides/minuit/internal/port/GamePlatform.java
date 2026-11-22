@@ -33,6 +33,10 @@ public interface GamePlatform {
         return SkinBridge.NONE;
     }
 
+    default PlayerBridge players() {
+        return PlayerBridge.NONE;
+    }
+
     default ToastBridge toasts() {
         return ToastBridge.NONE;
     }

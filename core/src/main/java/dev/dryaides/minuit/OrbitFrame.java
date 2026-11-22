@@ -100,8 +100,37 @@ public final class OrbitFrame implements FrameStyle {
         return 0;
     }
 
+    /** Panel and section draw 1 px outside the box they are given, so the corner brackets leave the content its room. */
     @Override
     public void panel(Draw d, Palette p, int x, int y, int w, int h) {
+        panel(d, p, x, y, w, h, 1);
+    }
+
+    /**
+     * A card over other widgets (tooltip, menu, dialog): its dark outer keyline shows against what lies beneath, so
+     * the brackets move onto it, 1 px outside the light outline, as they read on a panel over the dark sky. The card
+     * also grows 1 px past its box on every side, so every caller's content gets that much more air from the brackets.
+     */
+    @Override
+    public void popup(Draw d, Palette p, int x, int y, int w, int h) {
+        x--;
+        y--;
+        w += 2;
+        h += 2;
+        dropShadow(d, p, x, y, w, h, 2);
+        int surface = p.surface();
+        if (surface >>> 24 != 0xFF && w > 2 && h > 2) {
+            d.fill(x + 1, y + 1, x + w - 1, y + h - 1, surface | 0xFF000000);
+        }
+        panel(d, p, x, y, w, h, 0);
+    }
+
+    /** {@code inset}: the brackets' distance in from the outer keyline, 1 on the light outline, 0 on the dark one. */
+    private void panel(Draw d, Palette p, int x, int y, int w, int h, int inset) {
+        x--;
+        y--;
+        w += 2;
+        h += 2;
         keyline(d, x, y, w, h, p.frameDark());
         keyline(d, x + 1, y + 1, w - 2, h - 2, p.frame());
         if (w > 4 && h > 4) {
@@ -109,7 +138,7 @@ public final class OrbitFrame implements FrameStyle {
         }
         if (w >= 16 && h >= 16) {
             int len = Maths.clamp(Math.min(w, h) / 4, 4, 8);
-            brackets(d, x + 1, y + 1, w - 2, h - 2, len, Math.min(w, h) >= 24 ? 2 : 1, p.trim());
+            brackets(d, x + inset, y + inset, w - 2 * inset, h - 2 * inset, len, Math.min(w, h) >= 24 ? 2 : 1, p.trim());
         }
     }
 
@@ -131,6 +160,10 @@ public final class OrbitFrame implements FrameStyle {
 
     @Override
     public void section(Draw d, Palette p, int x, int y, int w, int h) {
+        x--;
+        y--;
+        w += 2;
+        h += 2;
         keyline(d, x, y, w, h, p.surfaceEdge());
         if (w > 2 && h > 2) {
             d.fill(x + 1, y + 1, x + w - 1, y + h - 1, p.section());
@@ -286,7 +319,7 @@ public final class OrbitFrame implements FrameStyle {
         }
     }
 
-    /** A cell marked by its four corners only, so an empty slot is almost nothing over the sky. */
+    /** A cell marked by its four corners only, drawn 1 px outside its 18 px box, so an empty slot is almost nothing over the sky. */
     @Override
     public void slot(Draw d, Palette p, int x, int y, boolean hovered, boolean marked) {
         d.fill(x + 1, y + 1, x + 17, y + 17, p.slotFace());
@@ -294,9 +327,9 @@ public final class OrbitFrame implements FrameStyle {
             d.fill(x + 1, y + 1, x + 17, y + 17, Shapes.SLOT_HOVER_BACK);
         }
         if (marked) {
-            keyline(d, x, y, 18, 18, p.accent());
+            keyline(d, x - 1, y - 1, 20, 20, p.accent());
         } else {
-            brackets(d, x, y, 18, 18, 4, 1, hovered ? p.accent() : p.frame());
+            brackets(d, x - 1, y - 1, 20, 20, 4, 1, hovered ? p.accent() : p.frame());
         }
     }
 
@@ -310,8 +343,8 @@ public final class OrbitFrame implements FrameStyle {
 
     @Override
     public void hotbarSelection(Draw d, Palette p, int x, int y) {
-        keyline(d, x - 1, y - 1, 20, 20, p.trim());
-        keyline(d, x, y, 18, 18, p.frameDark() | 0xFF000000);
+        keyline(d, x - 2, y - 2, 22, 22, p.trim());
+        keyline(d, x - 1, y - 1, 20, 20, p.frameDark() | 0xFF000000);
     }
 
     @Override

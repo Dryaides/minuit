@@ -197,14 +197,13 @@ public final class SlotScenes {
                 SpriteIcon.gui("minecraft:container/slot/shield", 16, 16));
     }
 
-    /** The game's HUD hotbar (slot 2 held) over a player inventory whose hotbar is the same nine items on the HUD bar. */
+    /**
+     * One player inventory whose hotbar row is drawn as the game's HUD bar (slot 2 held): the bar under the three
+     * rows is the same hotbar the HUD shows, not a second one.
+     */
     public static SlotScene hudScene(Theme theme) {
-        SlotScene s = new SlotScene(theme, "HUD hotbar");
-        Box at = s.place(SlotLayout.hudHotbar("hud", 59, 26));
-        HotbarComponent bar = HotbarComponent.hud("hud", at.x(), at.y());
-        bar.selected = 2;
-        s.put(bar);
-        Box inv = SlotLayout.playerInventory("inv", 13, 70);
+        SlotScene s = new SlotScene(theme, "Inventory and its HUD hotbar");
+        Box inv = SlotLayout.playerInventory("inv", 69, 50);
         List<ItemView> all = new ArrayList<>();
         for (int i = 0; i < 36; i++) {
             all.add(null);
@@ -215,9 +214,10 @@ public final class SlotScenes {
         all.set(3, ItemView.of("minecraft:oak_log", 32));
         all.set(9, ItemView.of("minecraft:diamond"));
         all.set(20, ItemView.of("mekanism:ingot_steel", 7));
-        bar.items(all.subList(0, 9));
-        s.put(new PlayerInventoryComponent(s.place(inv), true).items(all).label("Inventory"));
-        s.labels.add(s.place(new Box("label", 13, 70 - SlotLayout.LABEL_GAP, 162, 9)));
+        PlayerInventoryComponent inventory = s.put(new PlayerInventoryComponent(s.place(inv), true));
+        inventory.items(all).label("Inventory");
+        inventory.hotbar.selected = 2;
+        s.labels.add(s.place(new Box("label", 69, 50 - SlotLayout.LABEL_GAP, 162, 9)));
         return s;
     }
 }

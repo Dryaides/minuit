@@ -3,6 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
+import dev.dryaides.minuit.AlertComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.RichTextComponent;
 import dev.dryaides.minuit.TextStyle;
@@ -46,6 +47,9 @@ public final class TextStyleDemo implements Demo {
         state(stage, "max lines with ellipsis", RIVER, d.withMaxLines(2));
         state(stage, "link after justify", LINKED, justify);
         state(stage, "justify underline across gaps", SPANNING, justify);
+        state(stage, "long word cut with dots", LONG_WORD, d.withBreakLongWords(false));
+        stage.state("alert message justified", SW, 72, s -> s.add(new AlertComponent(new Box("a", 8, 8, W, 0),
+                AlertComponent.Variant.INFO, "Mill", RIVER).textStyle(justify).fit()));
     }
 
     private static void state(Stage stage, String name, String text, TextStyle style) {

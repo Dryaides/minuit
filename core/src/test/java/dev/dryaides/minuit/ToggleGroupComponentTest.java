@@ -123,4 +123,35 @@ class ToggleGroupComponentTest {
         }
         assertTrue(changed > 28 * 14 / 2, "only " + changed + " pixels tinted");
     }
+
+    private static ToggleGroupComponent labelled(int width, String... labels) {
+        return new ToggleGroupComponent(new Box("", 0, 0, width, 16), List.of(labels), ToggleGroupComponent.Mode.SINGLE,
+                Set.of(0), s -> { });
+    }
+
+    /**
+     * Font 6 px per char, labels drawn at 0.75 with 6 px of face padding: "Auto" needs 24 px, a digit 11. Seven equal
+     * cells in 140 px are 20 px wide and cut "Auto" (18 px of ink in 14 px of room).
+     */
+    @Test
+    void cutLabelGetsItsWidthFromTheCellsWithRoom() {
+        ToggleGroupComponent g = labelled(140, "Auto", "0", "1", "2", "3", "4", "5");
+        List<BaseComponent> cells = g.stops();
+        int sum = 0;
+        for (BaseComponent c : cells) {
+            sum += c.w;
+        }
+        assertEquals(140, sum);
+        assertTrue(cells.get(0).w >= 24, "Auto cell " + cells.get(0).w);
+        for (int i = 2; i < 7; i++) {
+            assertTrue(Math.abs(cells.get(i).w - cells.get(1).w) <= 1);
+            assertEquals(cells.get(i - 1).x + cells.get(i - 1).w, cells.get(i).x);
+        }
+    }
+
+    @Test
+    void labelsThatFitKeepEqualCells() {
+        List<BaseComponent> cells = labelled(90, "A", "B", "C").stops();
+        assertEquals(List.of(30, 30, 30), List.of(cells.get(0).w, cells.get(1).w, cells.get(2).w));
+    }
 }

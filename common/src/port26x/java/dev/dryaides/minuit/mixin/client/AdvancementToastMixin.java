@@ -60,7 +60,7 @@ public abstract class AdvancementToastMixin {
                     this.minuit$kind, this.iconItem);
         }
         GameToasts.drawAdvancement(new GuiDraw(graphics), null, this.minuit$spec, this.minuit$kind, 0, 0,
-                fullyVisibleForMs);
+                fullyVisibleForMs, GameScreens.toasts().getNotificationDisplayTimeMultiplier());
         ci.cancel();
     }
 }

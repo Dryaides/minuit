@@ -153,9 +153,9 @@ variant when the chroma has one. `accent` replaces only the accent colours; the 
 `{"order": 70, "light": "#FF4D7C0F", "dark": "#FF84CC16"}` (`order` optional); the picker shows it after the
 built-ins, tooltip from the lang key `minuit.picker.accent.moss`. The player edits all this on the theme page.
 
-The theme page is a `SettingsPanel` in four tabs: Style (a card per family), Colours (chroma, light, dark, glass or auto, accent), Display (background, screen opacity, backdrop dimming, blur, UI scale, tooltips) and Advanced. The UI scale row steps the GUI scale either side of the game's GUI Scale; 0 follows it. It shares the search, "Changed" filter and undo of every settings page. Screen opacity (80 % by default), Backdrop dimming (75 %) and Blur (on) apply to every full-screen menu; Blur is greyed under glass, and Backdrop dimming under glass or at 100 % opacity; a screen may set its own defaults (API.md, "Full-screen screens").
+The theme page is a `SettingsPanel` with the tabs Style (a card per family), Colours (chroma, light, dark, glass or auto, accent), Display (background, screen opacity, backdrop dimming, blur, UI scale, tooltips), Other mods ("Apply this theme everywhere", then a row per mod that called `Themes.register`, by the name it gave, opening that mod's own theme page) and Advanced, and a Demo entry that opens every component in the look. The UI scale row steps the GUI scale either side of the game's GUI Scale; 0 follows it. It shares the search, "Modified only" filter and "Undo changes" button of every settings page. Screen opacity (80 % by default), Backdrop dimming (75 %) and Blur (on) apply to every full-screen menu; Blur is greyed under glass, and Backdrop dimming under glass or at 100 % opacity; a screen may set its own defaults (API.md, "Full-screen screens").
 
-The player opens the theme page from minuit's Config button in the mods list, or with the "Open minuit themes" key in Controls, under Miscellaneous. The key has no default: the player binds one.
+The player opens the theme page from minuit's Config button in the mods list, or with the "Open minuit themes" key in Controls, under Miscellaneous. The key has no default: the player binds one. Both open minuit's own page; its Other mods tab leads to each registered mod's page, and the back arrow returns. Another mod's page is titled "Theme of" its registered name and keeps the player's minuit look; the look being edited shows in the Preview under the Style and Colours pickers.
 
 A resource pack adds a background to the Display list with `assets/<namespace>/minuit/backgrounds/<id>.json`: a tile (`{"texture": "mypack:textures/gui/bricks.png", "size": 16, "scale": 2, "tint": 0.6}`) or one picture covering the screen (`{"image": "mypack:textures/gui/harbour.png", "width": 1920, "height": 1080}`), both with an optional `order`.
 
@@ -210,6 +210,18 @@ picked passes a theme itself instead of `Themes.byId`:
 ThemeFamily orbit = Themes.family("mymod", "orbit");               // after the theme files loaded
 Theme night = new Theme("mymod", orbit.chroma("nightside").palette(ThemeChoice.Variant.DARK), orbit.frame());
 ```
+
+## Smooth, a glass family at screen resolution (2.3, `@Incubating`, unlisted)
+
+`"style": "smooth"` (`SmoothFrame`) draws every part with `RoundShapes`: a rounded fill shaded top to bottom, a
+hairline rim and a soft shadow, each a small signed-distance texture baked once per size through the port's
+`ImageSource` and drawn as a nine-slice in screen pixels. Its icons come from `SmoothIcons`, charts and gauges draw
+their smooth edges, and the glass variant leaves it unflattened. The look and the default chroma
+(`themes/smooth/justreplay.json`) follow Just Replay's interface (Apache-2.0, see NOTICE). A renderer without an
+image source or tint gets the pixel shapes of `Shapes`.
+
+In 2.x the theme pages do not list it: a mod reaches it by id (`Themes.family(modId, "smooth")`), and
+`-Dminuit.smoothFamilies=true` lists it for testing. `Themes.SMOOTH_LISTED` is the one switch that opens it.
 
 ## Layout and pixel rules
 

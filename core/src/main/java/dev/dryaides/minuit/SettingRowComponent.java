@@ -45,6 +45,11 @@ public class SettingRowComponent extends BaseComponent {
     public static final long FLASH_MS = 1000;
 
     private static final int PAD = 4;
+    private static final int LEAD_GAP = 5;
+    /** A picture left of the text, centred in a {@link #leadSlot} square, or null. */
+    IconArt lead;
+    /** The width kept left of the text for a lead, the same on every row of a group; 0 for none. */
+    int leadSlot;
     private static final int GAP = 6;
     private static final int RULE_ALPHA = 0xB0;
     private static final float CONTROL_SHARE = 0.55F;
@@ -56,6 +61,8 @@ public class SettingRowComponent extends BaseComponent {
     private java.util.function.Supplier<String> titleFrom;
     private java.util.function.Supplier<String> descriptionFrom;
     private String details = "";
+    /** A compact page's description, shown as the first tooltip line instead of under the title. */
+    java.util.function.Supplier<String> descriptionTip = () -> "";
     private java.util.function.Supplier<String> detailsFrom;
     private final BaseComponent control;
     private final ButtonComponent reset;
@@ -110,6 +117,11 @@ public class SettingRowComponent extends BaseComponent {
 
     BaseComponent control() {
         return this.control;
+    }
+
+    @Override
+    boolean peekRow(BaseComponent source) {
+        return this == source || this.control == source;
     }
 
     /** Keeps the reset glyph's column empty on a row with no reset, so its control lines up with the resettable rows'. */
@@ -324,18 +336,31 @@ public class SettingRowComponent extends BaseComponent {
                 : this.shape == Shape.HEADER ? this.y + PAD
                 : this.y + (this.h - textH) / 2;
         int titleInk = this.active ? p.text() : p.disabledText();
-        d.textFit(this.title, this.x, ty, column, titleInk);
+        int textX = this.x;
+        if (this.leadSlot > 0) {
+            if (this.lead != null && this.lead.width() > 0) {
+                this.lead.draw(d, this.x + (this.leadSlot - this.lead.width()) / 2,
+                        ty + (textH - this.lead.height()) / 2, p.text(), this.active ? 1F : 0.5F);
+            }
+            textX += this.leadSlot + LEAD_GAP;
+            column = Math.max(1, column - this.leadSlot - LEAD_GAP);
+        }
+        d.textFit(this.title, textX, ty, column, titleInk);
+        if (this.active && this.control instanceof SliderComponent
+                && ((SliderComponent) this.control).marksChanged() && ((SliderComponent) this.control).changed()) {
+            d.fill(this.x - 4, ty + 3, this.x - 2, ty + 5, p.accent());
+        }
         this.descriptionCut = false;
         if (described && lines > 1) {
             int ink = this.active ? p.textSoft() : p.disabledText();
             List<String> wrapped = TextMeasure.wrapAll(this.description, column);
-            d.text(wrapped.get(0), this.x, ty + 11, ink);
+            d.text(wrapped.get(0), textX, ty + 11, ink);
             String rest = String.join(" ", wrapped.subList(1, wrapped.size()));
             this.descriptionCut = wrapped.size() > lines || d.width(rest) > column;
-            d.textFit(rest, this.x, ty + 11 + LINE_STEP, column, ink);
+            d.textFit(rest, textX, ty + 11 + LINE_STEP, column, ink);
         } else if (described) {
             this.descriptionCut = d.width(this.description) > column;
-            d.textFit(this.description, this.x, ty + 11, column, this.active ? p.textSoft() : p.disabledText());
+            d.textFit(this.description, textX, ty + 11, column, this.active ? p.textSoft() : p.disabledText());
         }
         if (this.shape == Shape.HEADER) {
             int rule = Shapes.alpha(this.active ? p.textFaint() : p.disabled(), RULE_ALPHA);
@@ -459,11 +484,17 @@ public class SettingRowComponent extends BaseComponent {
         }
         boolean overText = isOver(mx, my) && !(controlLive() && this.control.isOver(mx, my));
         readDetails();
-        boolean overDetails = !this.details.isEmpty() && overText && mx < this.x + textWidth();
-        if ((this.descriptionCut && overText) || overDetails) {
+        String described = this.descriptionTip.get();
+        boolean overColumn = overText && mx < this.x + textWidth();
+        boolean overDetails = !this.details.isEmpty() && overColumn;
+        boolean overTip = described != null && !described.isEmpty() && overColumn;
+        if ((this.descriptionCut && overText) || overDetails || overTip) {
             List<String> lines = new ArrayList<>();
             if (this.descriptionCut) {
                 lines.add(this.description);
+            }
+            if (overTip) {
+                lines.add(described);
             }
             if (overDetails) {
                 lines.add(this.details);
@@ -479,7 +510,9 @@ public class SettingRowComponent extends BaseComponent {
             return null;
         }
         readDetails();
-        boolean overDetails = !this.details.isEmpty() && mx < this.x + textWidth();
+        String described = this.descriptionTip.get();
+        boolean overDetails = (!this.details.isEmpty() || described != null && !described.isEmpty())
+                && mx < this.x + textWidth();
         return this.descriptionCut || overDetails ? new Box("row", this.x, this.y, this.w, this.h) : null;
     }
 

@@ -106,6 +106,8 @@ public final class TextLayout {
         final List<RichText.Run> pieces = new ArrayList<>(2);
         int w;
         boolean fragment;
+        int from;
+        int to;
 
         Tok(boolean space) {
             this.space = space;
@@ -207,6 +209,20 @@ public final class TextLayout {
         return new Tok[] {head, rest.pieces.isEmpty() ? null : rest};
     }
 
+    /** {@code t} as one run in its first piece's colour and style, cut to {@code room} with "..." by {@link Draw#ellipsize}. */
+    private static Tok cutWithDots(Draw m, Tok t, int room) {
+        StringBuilder text = new StringBuilder();
+        for (RichText.Run piece : t.pieces) {
+            text.append(piece.text());
+        }
+        RichText.Run first = t.pieces.get(0);
+        String shown = m.ellipsize(text.toString(), room);
+        Tok out = new Tok(false);
+        out.fragment = true;
+        out.add(new RichText.Run(shown, first.color(), first.style(), first.link()), m.styledWidth(shown, first.style()));
+        return out;
+    }
+
     /** Greedy breaking of one paragraph; splits words wider than a line in place. */
     private static List<Brk> breakLines(Draw m, List<Tok> toks, int width, TextStyle style) {
         List<Brk> out = new ArrayList<>();
@@ -239,6 +255,21 @@ public final class TextLayout {
                     continue;
                 }
                 if (word || (run > 0 && t.w <= room)) {
+                    break;
+                }
+                if (t.pieces.isEmpty()) {
+                    run += t.w;
+                    w = run;
+                    e = ++i;
+                    word = true;
+                    break;
+                }
+                if (!style.breakLongWords()) {
+                    toks.set(i, cutWithDots(m, t, Math.max(1, room - run)));
+                    run += toks.get(i).w;
+                    w = run;
+                    e = ++i;
+                    word = true;
                     break;
                 }
                 Tok[] parts = split(m, t, Math.max(0, room - run));
@@ -325,6 +356,46 @@ public final class TextLayout {
             above.e = e;
             above.w = widthOf(toks, above.s, e);
         }
+    }
+
+    /** Kinds for {@link #breakItems}. */
+    static final int ITEM_WORD = 0;
+    static final int ITEM_SPACE = 1;
+    static final int ITEM_FRAGMENT = 2;
+
+    /**
+     * Rows for one paragraph of pieces the caller measured itself (icons, chips, words): the same breaking and
+     * last-line rule as text, never splitting a piece. Pieces with no space between them stay on one row; a word the
+     * caller already cut to fit is a run of {@link #ITEM_FRAGMENT} pieces with zero-width spaces between.
+     *
+     * @return each row as {from, to} indices into the pieces; rows after the first start after their spaces
+     */
+    static List<int[]> breakItems(int[] widths, int[] kinds, int width, TextStyle style) {
+        List<Tok> toks = new ArrayList<>();
+        Tok tok = null;
+        for (int i = 0; i < widths.length; i++) {
+            boolean sp = kinds[i] == ITEM_SPACE;
+            if (tok == null || tok.space != sp) {
+                tok = new Tok(sp);
+                tok.from = i;
+                toks.add(tok);
+            }
+            tok.w += widths[i];
+            tok.fragment |= kinds[i] == ITEM_FRAGMENT;
+            tok.to = i + 1;
+        }
+        List<int[]> rows = new ArrayList<>();
+        if (toks.isEmpty()) {
+            rows.add(new int[] {0, 0});
+            return rows;
+        }
+        List<Brk> lines = breakLines(null, toks, width, style);
+        lastLineRule(toks, lines, width, style);
+        for (Brk b : lines) {
+            int from = b.s < toks.size() ? toks.get(b.s).from : widths.length;
+            rows.add(new int[] {from, b.e > b.s ? toks.get(b.e - 1).to : from});
+        }
+        return rows;
     }
 
     // ---- layout ----

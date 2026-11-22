@@ -27,6 +27,11 @@ public class MultiStopToggleComponent extends BaseComponent {
     private float flipFrom;
     private long flipAt = -1;
     private boolean held;
+    /** True once a press has moved {@value #DRAG_SLOP} px: the knob then follows the pointer, with no travel. */
+    private boolean dragging;
+    /** Where the press landed: the game reports a drag on any jitter, which must not skip the click's travel. */
+    private double pressX;
+    private static final int DRAG_SLOP = 2;
 
     /**
      * @param stops    how many stops, {@value #MIN_STOPS} to {@value #MAX_STOPS}
@@ -141,41 +146,36 @@ public class MultiStopToggleComponent extends BaseComponent {
     @Override
     protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
         Palette p = theme.palette();
-        FrameStyle style = theme.frame();
         int cell = cell();
         int pitch = pitch();
         int gw = grooveWidth();
         int gh = grooveHeight();
         int gy = grooveY();
         long since = this.flipAt < 0 ? -1 : clock().getAsLong() - this.flipAt;
-        if (since < 0 || this.held) {
+        if (since < 0) {
             this.flipFrom = this.value;
         }
-        switch (since < 0 || this.held ? MotionStyle.NONE : motion()) {
-            case NONE -> this.knob = this.held ? this.knob : this.value;
+        switch (since < 0 || this.dragging ? MotionStyle.NONE : motion()) {
+            case NONE -> this.knob = this.dragging ? this.knob : this.value;
             case BOUNCY -> {
                 int run = Math.round(Math.abs(this.value - this.flipFrom) * pitch);
                 int moved = Bounce.knob(since, run);
                 this.knob = this.flipFrom + Math.signum(this.value - this.flipFrom) * moved / (float) pitch;
             }
-            default -> this.knob += (this.value - this.knob) * 0.35F;
+            default -> this.knob = ToggleComponent.glide(this.flipFrom, this.value, since);
         }
-        int groove = this.active ? Shapes.mix(p.track(), p.raisedHover(), this.hoverAnim * 0.3F) : p.disabled();
-        style.track(d, p, this.x, gy, gw, gh, groove);
-        int ink = this.active ? p.textFaint() : p.disabledText();
         int under = Math.round(this.knob);
+        int pad = (cell - 8) / 2;
+        int kx = this.x + 1 + Math.round(this.knob * pitch) + pad;
+        ToggleComponent.paintSwitch(d, theme, this.x, gy, gw, gh, kx, gy + (gh - 8) / 2, false, this.hoverAnim,
+                this.active);
+        int ink = this.active ? p.textFaint() : p.disabledText();
         for (int i = 0; i < stopCount(); i++) {
             if (i != under) {
                 drawIcon(d, i, this.x + 1 + i * pitch, gy + 1, cell, ink);
             }
         }
-        int kx = this.x + 1 + Math.round(this.knob * pitch);
-        int face = !this.active ? p.disabled()
-                : Shapes.mix(p.raised(), p.raisedHover(), this.held ? 1F : this.hoverAnim);
-        Shapes.Relief relief = this.held ? Shapes.Relief.PRESSED : Shapes.Relief.RAISED;
-        style.button(d, p, kx, gy + 1, cell, cell, null, face, relief);
-        int sink = this.held ? Math.max(1, style.pressTravel()) : 0;
-        drawIcon(d, under, kx, gy + 1 + sink, cell - sink, this.active ? p.raisedText() : p.disabledText());
+        drawIcon(d, under, kx - pad, gy + 1, cell, this.active ? 0xFF3A3A3A : p.disabledText());
         int tx = this.x + gw + 4;
         if (!this.label.isEmpty() && tx < this.x + this.w) {
             d.textShrink(this.label, tx, this.y + 1, this.x + this.w - tx, this.h, 0.75F,
@@ -200,7 +200,7 @@ public class MultiStopToggleComponent extends BaseComponent {
             return activate();
         }
         this.held = true;
-        this.knob = stop;
+        this.pressX = mx;
         moveTo(stop);
         return true;
     }
@@ -210,6 +210,10 @@ public class MultiStopToggleComponent extends BaseComponent {
         if (!this.held) {
             return false;
         }
+        if (!this.dragging && Math.abs(mx - this.pressX) < DRAG_SLOP) {
+            return true;
+        }
+        this.dragging = true;
         float at = (float) (mx - this.x - 1 - cell() / 2.0) / pitch();
         this.knob = Maths.clamp(at, 0F, stopCount() - 1F);
         moveTo(Math.round(this.knob));
@@ -222,8 +226,11 @@ public class MultiStopToggleComponent extends BaseComponent {
             return false;
         }
         this.held = false;
-        this.flipFrom = this.knob;
-        this.flipAt = clock().getAsLong();
+        if (this.dragging) {
+            this.dragging = false;
+            this.flipFrom = this.knob;
+            this.flipAt = clock().getAsLong();
+        }
         return true;
     }
 

@@ -17,6 +17,8 @@ import dev.dryaides.minuit.SpriteIcon;
 import dev.dryaides.minuit.Icon;
 import dev.dryaides.minuit.ButtonComponent;
 import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.TextLayout;
+import dev.dryaides.minuit.TextStyle;
 import dev.dryaides.minuit.DropdownComponent;
 import dev.dryaides.minuit.IconArt;
 import dev.dryaides.minuit.PanelComponent;
@@ -81,6 +83,7 @@ public final class FormPanel extends PanelComponent {
     private final Live root;
     private final Live footer;
     private final ToIntFunction<String> font;
+    private final Draw measure;
     private final Consumer<InputMessage> out;
     private int width;
     private int maxHeight;
@@ -102,6 +105,7 @@ public final class FormPanel extends PanelComponent {
         super(theme, words, 0, 0);
         this.open = open;
         this.font = font;
+        this.measure = new Measure(font);
         this.out = out;
         this.root = new Live(open.root());
         Live last = this.root.children.isEmpty() ? null : this.root.children.get(this.root.children.size() - 1);
@@ -903,11 +907,7 @@ public final class FormPanel extends PanelComponent {
         if (text == null) {
             return 0;
         }
-        List<String> wrapped = wrap(say(text), w);
-        if (cap > 0 && wrapped.size() > cap) {
-            wrapped = new ArrayList<>(wrapped.subList(0, cap));
-            wrapped.set(cap - 1, wrapped.get(cap - 1) + "...");
-        }
+        List<String> wrapped = wrap(say(text), w, cap);
         int h = wrapped.size() * LINE;
         if (place != null) {
             Lines widget = new Lines(new Box("", x, y, w, h), wrapped, text);
@@ -919,35 +919,72 @@ public final class FormPanel extends PanelComponent {
         return h;
     }
 
-    private List<String> wrap(String text, int w) {
+    private List<String> wrap(String text, int w, int cap) {
+        TextStyle style = cap > 0 ? TextStyle.DEFAULT.withMaxLines(cap) : TextStyle.DEFAULT;
         List<String> out = new ArrayList<>();
-        for (String paragraph : text.split("\n", -1)) {
-            StringBuilder line = new StringBuilder();
-            for (String word : paragraph.split(" ")) {
-                String next = line.isEmpty() ? word : line + " " + word;
-                if (this.font.applyAsInt(next) <= w) {
-                    line.setLength(0);
-                    line.append(next);
-                    continue;
-                }
-                if (!line.isEmpty()) {
-                    out.add(line.toString());
-                    line.setLength(0);
-                }
-                String rest = word;
-                while (this.font.applyAsInt(rest) > w && rest.length() > 1) {
-                    int cut = rest.length() - 1;
-                    while (cut > 1 && this.font.applyAsInt(rest.substring(0, cut)) > w) {
-                        cut--;
-                    }
-                    out.add(rest.substring(0, cut));
-                    rest = rest.substring(cut);
-                }
-                line.append(rest);
-            }
-            out.add(line.toString());
+        for (TextLayout.Line line : TextLayout.lay(this.measure, text, 0, Math.max(1, w), LINE, style).lines()) {
+            out.add(line.plain());
         }
         return out;
+    }
+
+    /** The form's font function as a Draw that only measures, so its text goes through {@link TextLayout}. */
+    private static final class Measure extends Draw {
+        private final ToIntFunction<String> font;
+
+        Measure(ToIntFunction<String> font) {
+            this.font = font;
+        }
+
+        @Override
+        public int width(String text) {
+            return this.font.applyAsInt(text);
+        }
+
+        @Override
+        public String cut(String text, int maxWidth) {
+            int end = 0;
+            while (end < text.length()) {
+                int next = end + Character.charCount(text.codePointAt(end));
+                if (this.font.applyAsInt(text.substring(0, next)) > maxWidth) {
+                    break;
+                }
+                end = next;
+            }
+            return text.substring(0, end);
+        }
+
+        @Override
+        protected void rect(int x0, int y0, int x1, int y1, int argb) {
+        }
+
+        @Override
+        protected void string(String text, int x, int y, int argb) {
+        }
+
+        @Override
+        public void blit(String texture, int x, int y, int u, int v, int w, int h, int texW, int texH, float alpha) {
+        }
+
+        @Override
+        protected void pushPose(float x, float y, float scale) {
+        }
+
+        @Override
+        protected void popPose() {
+        }
+
+        @Override
+        public void scissor(int x0, int y0, int x1, int y1) {
+        }
+
+        @Override
+        public void endScissor() {
+        }
+
+        @Override
+        public void tooltip(List<String> lines, int x, int y) {
+        }
     }
 
     /** A text in the player's language: the key through {@link Words}, its fallback when the key is missing. */

@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.client;
 
+import dev.dryaides.minuit.BaseComponent;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.ItemTipLook;
 import dev.dryaides.minuit.Tip;
@@ -18,7 +19,9 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 @Internal
 public final class MinuitClientTooltip implements ClientTooltipComponent {
 
-    private final Tip tip;
+    private final Tip whole;
+    private Tip tip;
+    private boolean held;
     /** The tip whose frame dressing (decor, shine, corner mark) this part draws round the game's box; null: none. */
     private final Tip dress;
     private Theme theme;
@@ -32,18 +35,37 @@ public final class MinuitClientTooltip implements ClientTooltipComponent {
     /** As {@link #MinuitClientTooltip(Tip, Theme)}, the box dressed as {@code dress}'s frame (null: left as is). */
     MinuitClientTooltip(Tip tip, Theme theme, Tip dress) {
         this.dress = TipLayout.dresses(dress) ? dress : null;
-        this.tip = TipRuns.withoutItems(tip);
+        this.whole = tip;
+        this.held = heldNow();
+        this.tip = TipRuns.withoutItems(tip.form(this.held));
         this.theme = theme;
         this.layout = TipLayout.of(GuiDraw.measure(), this.tip, theme);
     }
 
+    /** Shift as the game reads it now, for a tip with a long form; inventory screens leave Shift free while hovering. */
+    private boolean heldNow() {
+        return this.whole.hasHeld() && BaseComponent.heldKeys().shift();
+    }
+
+    /** Switches to the other form when Shift changed since the last layout; the game asks the size before drawing. */
+    private void follow() {
+        boolean now = heldNow();
+        if (now != this.held) {
+            this.held = now;
+            this.tip = TipRuns.withoutItems(this.whole.form(now));
+            this.layout = TipLayout.of(GuiDraw.measure(), this.tip, this.theme);
+        }
+    }
+
     @Override
     public int getHeight(Font font) {
+        follow();
         return this.layout.partsHeight();
     }
 
     @Override
     public int getWidth(Font font) {
+        follow();
         return this.layout.partsWidth();
     }
 
@@ -52,6 +74,7 @@ public final class MinuitClientTooltip implements ClientTooltipComponent {
         ItemTipLook look = ItemTipLook.current();
         Theme box = look == null ? null : look.theme();
         GuiDraw d = new GuiDraw(g);
+        follow();
         if (box != this.theme) {
             // the box wears another theme than the one measured: same text, other inks
             this.theme = box;

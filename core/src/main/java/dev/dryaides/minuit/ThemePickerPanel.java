@@ -1,7 +1,10 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.client.ModIcons;
 import dev.dryaides.minuit.internal.Accent;
+import dev.dryaides.minuit.internal.ContainerTab;
 import dev.dryaides.minuit.internal.GameToasts;
+import dev.dryaides.minuit.internal.ToastLeave;
 import dev.dryaides.minuit.internal.ItemTips;
 import dev.dryaides.minuit.internal.MinuitVersion;
 import java.util.ArrayList;
@@ -29,7 +32,7 @@ public final class ThemePickerPanel extends SettingsPanel {
 
     public static final int WIDTH = SettingsPanel.WIDTH;
     public static final int HEIGHT = SettingsPanel.HEIGHT;
-    /** Family cards across. */
+    /** Family cards across at least; a wider panel holds more. */
     public static final int COLUMNS = 2;
 
     private static final int CARD_W = 107;
@@ -38,11 +41,16 @@ public final class ThemePickerPanel extends SettingsPanel {
     private static final int ROW_STEP = CARD_H + 8;
     private static final int GAP = 8;
     private static final int CHIP_H = 10;
-    private static final int CHIP_COLUMNS = 2;
+    /** Chips across stop here: a palette chip narrower than this cuts its name. */
+    private static final int CHIP_MIN_W = 100;
+    /** Family cards across at most: past it a row reads as a strip, not a choice. */
+    private static final int MOST_COLUMNS = 3;
     /** Room under a chip for the selection ring. */
     private static final int CHIP_STEP = CHIP_H + 6;
     /** UI scale steps either side of the game's GUI Scale. */
     private static final int SCALE_STEPS = 3;
+    /** A mod's icon left of its row in "Other mods". */
+    private static final int ROW_ICON = 20;
 
     // The boxes of the 2.0 page, which had no tabs. They no longer describe the page; kept until 3.0.
     @Deprecated public static final int FAMILY_ROWS = 2;
@@ -70,6 +78,8 @@ public final class ThemePickerPanel extends SettingsPanel {
     private static final String COLOURS = "colours";
     private static final String DISPLAY = "display";
     private static final String ADVANCED = "advanced";
+    /** The tab id minuit 3.0 keeps for the same tab. */
+    private static final String MODS = "mods";
 
     /**
      * A value and where it goes, shared by every page built on one model: the model keeps the settings of the
@@ -94,8 +104,9 @@ public final class ThemePickerPanel extends SettingsPanel {
      * @param current  the player's choice for that mod now, or null while it wears {@code own}
      * @param pick     a new choice for that mod, for the host to save and show; null clears the mod's choice
      *                 (the "Default" card, shown when the mod registered a theme of its own)
-     * @param everyMod "Apply everywhere": {@code current} for every mod, for the host to save; null clears every
-     *                 mod's choice while the mod wears its own look
+     * @param everyMod "Apply this theme everywhere", the first row of the "Other mods" tab on minuit's page only: {@code current}
+     *                 for every mod, for the host to save; null clears every mod's choice while the mod wears its
+     *                 own look
      * @param close    the cross: closes the screen and every page under it
      * @param back     the arrow: back to the page this one was opened from, or null when there is none
      */
@@ -105,7 +116,7 @@ public final class ThemePickerPanel extends SettingsPanel {
         this(words, left, top, own, current, pick, everyMod, close, back, null);
     }
 
-    /** @param demo the header's "Demo" button: opens the components in this look, or null for no button */
+    /** @param demo the rail's "Demo" entry: opens the components in this look, or null for no entry */
     public ThemePickerPanel(Words words, int left, int top, Theme own, ThemeChoice current,
                             Consumer<ThemeChoice> pick, Consumer<ThemeChoice> everyMod, Runnable close,
                             Runnable back, Runnable demo) {
@@ -119,23 +130,16 @@ public final class ThemePickerPanel extends SettingsPanel {
     public ThemePickerPanel(Words words, int left, int top, Theme own, ThemeChoice current,
                             Consumer<ThemeChoice> pick, Consumer<ThemeChoice> everyMod, Runnable close,
                             Runnable back, Runnable demo, SettingsModel model) {
-        super(Themes.resolve(own, current), words, left, top, model, words.get("minuit.picker.title"), close, back);
+        super(pageTheme(own, current), words, left, top, model, pageTitle(words, own), close, back);
         this.own = own;
         this.ownFamily = Themes.ownFamily(own.id());
         ThemeChoice fallback = this.ownFamily != null ? ownDefault() : defaultChoice(own);
         this.current = current != null ? current : fallback;
         this.pick = choice -> pick.accept(isOwnDefault(choice) ? null : choice);
         search(false);
-        boolean everyOn = current != null || hasOwnLook();
-        headerButton(words.get("minuit.picker.every_mod"), words.get("minuit.picker.every_mod_tip"), () -> {
-            if (everyOn) {
-                everyMod.accept(isOwnDefault(this.current) ? null : this.current);
-            }
-        });
-        if (demo != null) {
-            headerButton(words.get("minuit.demo.button"), words.get("minuit.demo.button_tip"), demo);
-        }
         footer("minuit " + MinuitVersion.VERSION);
+        // minuit's page carries minuit's own icon: its theme id is its mod id
+        railBadge(width -> ModIcons.fitted(own.id(), width - 8, SettingsPanel.BADGE_H));
 
         Slot<ThemeChoice> theme = slot("theme", this.current, this.pick);
         Setting<String> family = part(theme, "theme.family", fallback, c -> c.family());
@@ -147,16 +151,56 @@ public final class ThemePickerPanel extends SettingsPanel {
         tab(STYLE, words.get("minuit.picker.tab.style"));
         group(words.get("minuit.picker.family"));
         addFamilies(family, chroma);
+        sample();
         tab(COLOURS, words.get("minuit.picker.tab.colours"));
         addChromas(chroma);
         addVariants(variant);
         addAccents(accent);
+        sample();
         railHeading(words.get("minuit.picker.tab.more"));
         tab(DISPLAY, words.get("minuit.picker.tab.display"));
+        // Other mods and "Apply everywhere" belong to minuit's page: on a mod's page they read as that mod's.
+        if (isMinuitPage(own)) {
+            tab(MODS, words.get("minuit.picker.tab.mods"));
+            boolean everyOn = current != null || hasOwnLook();
+            action(words.get("minuit.picker.every_mod"), words.get("minuit.picker.every_mod_tip"),
+                    words.get("minuit.picker.every_mod_button"), () -> {
+                        if (everyOn) {
+                            everyMod.accept(isOwnDefault(this.current) ? null : this.current);
+                        }
+                    });
+        }
+        if (demo != null) {
+            railLink(words.get("minuit.demo.button"), demo);
+        }
         if (hasOwnLook()) {
             advanced().action(words.get("minuit.picker.own_back"), words.get("minuit.picker.own_back_tip"),
                     words.get("minuit.settings.reset"), () -> pick.accept(null));
         }
+    }
+
+    /**
+     * minuit's own page wears the look it sets; another mod's page wears the player's minuit look, so picking that
+     * mod's look never reads as changing minuit's, and the mod's look shows in the {@link #sample}.
+     */
+    private static Theme pageTheme(Theme own, ThemeChoice current) {
+        return isMinuitPage(own) ? Themes.resolve(own, current) : Themes.byId(ContainerTab.THEME_ID);
+    }
+
+    private static String pageTitle(Words words, Theme own) {
+        return isMinuitPage(own) ? words.get("minuit.picker.title")
+                : words.get("minuit.picker.title_of", Themes.ownName(own.id()));
+    }
+
+    private static boolean isMinuitPage(Theme own) {
+        return ContainerTab.THEME_ID.equals(own.id());
+    }
+
+    /** "Preview": the look being edited, drawn on real components under the pickers. */
+    private void sample() {
+        Theme look = Themes.resolve(this.own, this.current);
+        group(this.words.get("minuit.picker.sample"));
+        block(LookSample.HEIGHT, box -> new LookSample(box, look, this.words));
     }
 
     public static int left(int screenWidth) {
@@ -214,6 +258,24 @@ public final class ThemePickerPanel extends SettingsPanel {
     }
 
     /**
+     * Adds the toast leave row to Display, under the toasts row: how a toast minuit draws leaves
+     * ({@link ToastLeave}), from {@code mode}, {@code set} saving each step. The player's for the whole game.
+     */
+    @Incubating
+    public ThemePickerPanel toastLeave(ToastLeave mode, Consumer<ToastLeave> set) {
+        ToastLeave[] all = ToastLeave.values();
+        Slot<Integer> slot = slot("toast leave", (mode == null ? ToastLeave.FADE : mode).ordinal(),
+                i -> set.accept(all[i]));
+        List<CyclerRowComponent.Option> options = new ArrayList<>(all.length);
+        for (ToastLeave leave : all) {
+            options.add(new CyclerRowComponent.Option(this.words.get("minuit.picker.toast_leave."
+                    + leave.name().toLowerCase(java.util.Locale.ROOT)), this.words.get("minuit.picker.toast_leave_tip")));
+        }
+        into(DISPLAY, () -> cycler(setting("toast leave", ToastLeave.FADE.ordinal(), slot), "", options));
+        return this;
+    }
+
+    /**
      * Adds the switch "Theme the whole game" to Display: {@code on} as the player left it, {@code set} saving a
      * flip. The game's own screens follow the look of this page once the host applies it (in game, as the page
      * closes).
@@ -222,6 +284,58 @@ public final class ThemePickerPanel extends SettingsPanel {
         Slot<Boolean> slot = slot("whole game", on, set);
         into(DISPLAY, () -> toggle(setting("whole game", false, slot), this.words.get("minuit.picker.whole_game"),
                 this.words.get("minuit.picker.whole_game_tip")));
+        return this;
+    }
+
+    /**
+     * Adds the switch "Bedrock hotbar" to Display: {@code on} as the player left it, {@code set} saving a flip. On,
+     * the game's hotbar and the bars above it sit a few pixels up with a whole selection frame, as in Bedrock
+     * Edition. The player's for the whole game.
+     */
+    public ThemePickerPanel bedrockHotbar(boolean on, Consumer<Boolean> set) {
+        Slot<Boolean> slot = slot("bedrock hotbar", on, set);
+        into(DISPLAY, () -> toggle(setting("bedrock hotbar", false, slot), this.words.get("minuit.picker.bedrock_hotbar"),
+                this.words.get("minuit.picker.bedrock_hotbar_tip")));
+        return this;
+    }
+
+    /**
+     * Adds the switch "Chat bubbles over players" to Display: {@code on} as the player left it, {@code set} saving a
+     * flip. The player's for the whole game.
+     */
+    public ThemePickerPanel chatBubbles(boolean on, Consumer<Boolean> set) {
+        Slot<Boolean> slot = slot("chat bubbles", on, set);
+        into(DISPLAY, () -> toggle(setting("chat bubbles", false, slot), this.words.get("minuit.picker.chat_bubbles"),
+                this.words.get("minuit.picker.chat_bubbles_tip")));
+        return this;
+    }
+
+    /**
+     * Adds the "Bubbles per player" row to Display: {@code count} from {@code min} to {@code max}, {@code set} saving
+     * each step, reset to {@code def}. Greyed while the chat bubbles switch on the page reads off.
+     */
+    public ThemePickerPanel chatBubbleMax(int count, int min, int max, int def, IntConsumer set) {
+        Slot<Integer> slot = slot("chat bubble max", Math.max(min, Math.min(max, count)), set::accept);
+        into(DISPLAY, () -> steps(setting("chat bubble max", def, slot), this.words.get("minuit.picker.chat_bubble_max"),
+                this.words.get("minuit.picker.chat_bubble_max_desc"), min, max, 1, Integer::toString)
+                .enabledWhen(this::chatBubblesOn));
+        return this;
+    }
+
+    /** False when the chat bubbles switch exists and reads off. */
+    private boolean chatBubblesOn() {
+        Slot<?> on = SLOTS.getOrDefault(model(), Map.of()).get("chat bubbles");
+        return on == null || !(on.value instanceof Boolean b) || b;
+    }
+
+    /**
+     * Adds the switch "Fade screens while dragging" to Display: {@code on} as the player left it, {@code set} saving
+     * a flip. Off, no screen fades while a value is dragged, whatever its mod asked. The player's for the whole game.
+     */
+    public ThemePickerPanel peekOnDrag(boolean on, Consumer<Boolean> set) {
+        Slot<Boolean> slot = slot("peek on drag", on, set);
+        into(DISPLAY, () -> toggle(setting("peek on drag", true, slot), this.words.get("minuit.picker.peek_on_drag"),
+                this.words.get("minuit.picker.peek_on_drag_tip")));
         return this;
     }
 
@@ -376,6 +490,35 @@ public final class ThemePickerPanel extends SettingsPanel {
         };
     }
 
+    /**
+     * Lists, in the "Other mods" tab under "Apply this theme everywhere", every other mod that called
+     * {@link Themes#register}, by the name it registered, each with a button that hands its id to {@code openPage}
+     * for the host to open that mod's theme page.
+     *
+     * @since 2.3.0
+     */
+    @Incubating
+    public ThemePickerPanel modsUsingMinuit(Consumer<String> openPage) {
+        if (!isMinuitPage(this.own)) {
+            return this;
+        }
+        List<String> ids = Themes.modIds();
+        ids.remove(this.own.id());
+        ids.sort(java.util.Comparator.comparing(id -> Themes.ownName(id).toLowerCase(java.util.Locale.ROOT)));
+        if (ids.isEmpty()) {
+            return this;
+        }
+        into(MODS, () -> {
+            group(this.words.get("minuit.picker.mods.list"));
+            for (String id : ids) {
+                action(Themes.ownName(id), this.words.get("minuit.picker.mods.page_tip"),
+                        this.words.get("minuit.picker.mods.open"), () -> openPage.accept(id));
+                lead(ModIcons.square(id, ROW_ICON), ROW_ICON);
+            }
+        });
+        return this;
+    }
+
     /** Declares rows in tab {@code id} while a later tab exists. */
     private void into(String id, Runnable rows) {
         this.addingTo = id;
@@ -438,7 +581,7 @@ public final class ThemePickerPanel extends SettingsPanel {
                 chosen = card;
             }
         }
-        grid(cards, chosen, COLUMNS, CARD_W, CARD_H, ROW_STEP,
+        grid(cards, chosen, true, CARD_W, CARD_H, ROW_STEP,
                 (d, theme, card, cell, glow, selected) -> ThemePreview.paint(d, theme, card.look(), card.name(), cell,
                         glow, selected));
         tracks(family, chroma);
@@ -468,24 +611,37 @@ public final class ThemePickerPanel extends SettingsPanel {
                 chosen = card;
             }
         }
-        grid(cards, chosen, CHIP_COLUMNS, 0, CHIP_H, CHIP_STEP,
+        grid(cards, chosen, false, 0, CHIP_H, CHIP_STEP,
                 (d, theme, card, cell, glow, selected) -> ThemePreview.paintPalette(d, theme, card.look(), card.name(),
                         cell, glow, selected));
         tracks(chromaSetting);
     }
 
-    /** A full-width block of cards; {@code cellW} 0 spreads the columns over the row. */
-    private void grid(List<Card> cards, Card chosen, int columns, int cellW, int cellH, int step,
+    /**
+     * A full-width block of cards, as many across as the width holds: family cards at their own size, at least
+     * {@link #COLUMNS}; palette chips ({@code cellW} 0) spread over the row, each at least {@link #CHIP_MIN_W}.
+     */
+    private void grid(List<Card> cards, Card chosen, boolean cardsAtSize, int cellW, int cellH, int step,
                       GridComponent.GlowingCell<Card> paint) {
-        int rows = (cards.size() + columns - 1) / columns;
-        int height = Math.max(1, rows) * step + 2;
-        block(height, box -> {
+        block(width -> Math.max(1, rows(cards.size(), columns(cardsAtSize, width - 4))) * step + 2, box -> {
+            int columns = columns(cardsAtSize, box.w() - 4);
             int w = cellW == 0 ? box.w() - 4 : columns * cellW + (columns - 1) * GAP;
             return new GridComponent<>(new Box("cards", box.x() + 2, box.y() + 2, w, cellH), columns, cellH, GAP,
                     step - cellH, cards, GridComponent.glowing(paint), card -> this.pick.accept(card.choice()))
                     .selected(chosen)
                     .deselectOnEmpty(false);
         });
+    }
+
+    /** Cards across in {@code width}: never under {@link #COLUMNS}, never over {@link #MOST_COLUMNS}. */
+    static int columns(boolean cardsAtSize, int width) {
+        int cell = cardsAtSize ? CARD_W : CHIP_MIN_W;
+        int fit = (width + GAP) / (cell + GAP);
+        return Math.max(COLUMNS, Math.min(MOST_COLUMNS, fit));
+    }
+
+    private static int rows(int cards, int columns) {
+        return (cards + columns - 1) / columns;
     }
 
     private void addVariants(Setting<String> variantSetting) {
@@ -521,7 +677,7 @@ public final class ThemePickerPanel extends SettingsPanel {
         }).tracks(variantSetting).enabledWhen(() -> chroma != null);
     }
 
-    /** A header, then "None" and a swatch per {@link Accent#presets()}. */
+    /** A header, then "None", a swatch per {@link Accent#presets()} and a field for a custom hex code. */
     private void addAccents(Setting<String> accentSetting) {
         boolean on = chosenFamily() != null;
         List<Accent> presets = Accent.presets();
@@ -545,6 +701,13 @@ public final class ThemePickerPanel extends SettingsPanel {
             strip.add(new SwatchPickerComponent(new Box("accents", 0, 0, 0, 0), colours, at,
                     i -> this.pick.accept(this.current.withAccent(presets.get(i).id())))
                     .columns(colours.length).names(names));
+            String hexLabel = this.words.get("minuit.picker.accent_custom");
+            strip.add(new TextFieldComponent(new Box("accent hex", 0, 0, Math.max(50, TextMeasure.width(hexLabel) + 12), 14),
+                    Accent.isHex(accent()) ? accent() : "", text -> {
+                        if (Accent.isHex(text) && this.current != null) {
+                            this.pick.accept(this.current.withAccent(text));
+                        }
+                    }).placeholder(hexLabel).maxLength(7));
             return strip;
         }).tracks(accentSetting).enabledWhen(() -> on);
     }

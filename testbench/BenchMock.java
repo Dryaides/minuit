@@ -335,6 +335,11 @@ final class BenchMock {
             this.g.setComposite(AlphaComposite.SrcOver);
         }
 
+        @Override
+        public int guiScale() {
+            return PX;
+        }
+
         private void box(double x0, double y0, double x1, double y1, int argb) {
             this.g.setColor(new Color(argb, true));
             this.g.fill(new Rectangle2D.Double((this.tx + x0 * this.scale) * PX, (this.ty + y0 * this.scale) * PX,

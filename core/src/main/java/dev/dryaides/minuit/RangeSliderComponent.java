@@ -159,6 +159,17 @@ public class RangeSliderComponent extends BaseComponent {
     public int max() { return max; }
     public boolean isDragging() { return grab != Grab.NONE; }
 
+    /**
+     * True: while the player drags this widget or changes it with the keys, the rest of its panel fades so the world
+     * behind the screen shows (see {@link PanelComponent#peekOnDrag}); false keeps the panel whole even where the
+     * panel turns it on. Unset, the panel decides.
+     */
+    @Incubating
+    public RangeSliderComponent peekOnDrag(boolean on) {
+        this.peekChoice = on;
+        return this;
+    }
+
     /** The handle the keys move, or null while choosing. */
     public Handle chosen() { return chosen; }
 
@@ -297,6 +308,7 @@ public class RangeSliderComponent extends BaseComponent {
         normalize();
         startLow = low;
         startHigh = high;
+        Peek.hold(this, this.peekChoice);
         int px = (int) Math.floor(mx);
         pressX = px;
         if (span() == 0 || gap() == range()) {
@@ -363,6 +375,7 @@ public class RangeSliderComponent extends BaseComponent {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        Peek.release(this);
         if (grab == Grab.NONE || button != 0) {
             return false;
         }
@@ -471,6 +484,9 @@ public class RangeSliderComponent extends BaseComponent {
     }
 
     private void commitIfMoved(boolean moved) {
+        if (moved) {
+            Peek.nudge(this, this.peekChoice);
+        }
         if (moved && onCommit != null) {
             onCommit.accept(low, high);
         }

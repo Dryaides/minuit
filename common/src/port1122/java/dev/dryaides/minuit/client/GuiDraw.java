@@ -4,8 +4,10 @@ import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
+import dev.dryaides.minuit.Span;
 import dev.dryaides.minuit.SpriteIcon;
 import dev.dryaides.minuit.internal.GuiPart;
+import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
@@ -93,7 +95,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(String itemId, int x, int y) {
         ItemStack stack = byId(itemId);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             renderItem(stack, x, y);
         }
     }
@@ -119,7 +121,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             renderItem(stack, x, y);
         }
     }
@@ -127,7 +129,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             items().renderItemOverlayIntoGUI(this.font, stack, x, y, null);
             GlStateManager.disableLighting();
         }
@@ -136,7 +138,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y, String count) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             // an empty string hides the count: the game draws its own for a null one
             items().renderItemOverlayIntoGUI(this.font, stack, x, y, count == null ? "" : count);
             // the game turns lighting back on as it ends: with the item lights off, later draws come out flat grey
@@ -158,6 +160,31 @@ public final class GuiDraw extends Draw {
         GuiUtils.postItemToolTip();
         afterTooltip();
         return true;
+    }
+
+    /**
+     * The game's item tooltip lines, which carry their colours and formats as section codes; null without an open
+     * screen, as {@link #itemTooltip}, or when all are blank.
+     */
+    @Override
+    public List<List<Span>> itemTip(ItemView item) {
+        ItemStack stack = stack(item);
+        if (stack.isEmpty()) {
+            return null;
+        }
+        GuiScreen screen = this.mc.currentScreen;
+        return ItemTipLines.coded(screen != null ? screen.getItemToolTip(stack) : hudTip(stack));
+    }
+
+    /** What {@link GuiScreen#getItemToolTip} builds, for the HUD where no screen is open. */
+    private List<String> hudTip(ItemStack stack) {
+        List<String> lines = stack.getTooltip(this.mc.player, this.mc.gameSettings.advancedItemTooltips
+                ? net.minecraft.client.util.ITooltipFlag.TooltipFlags.ADVANCED
+                : net.minecraft.client.util.ITooltipFlag.TooltipFlags.NORMAL);
+        for (int i = 0; i < lines.size(); i++) {
+            lines.set(i, (i == 0 ? stack.getItem().getForgeRarity(stack).getColor() : TextFormatting.GRAY) + lines.get(i));
+        }
+        return lines;
     }
 
     /**

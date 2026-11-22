@@ -316,6 +316,17 @@ public interface FrameStyle {
         Shapes.rounded(d, x, y, filled, h, 2, active ? p.accent() : p.disabledText());
     }
 
+    /**
+     * A slider's groove filled in the accent from {@code from} to {@code to} pixels (from &lt;= to), for a slider with
+     * an origin: the empty groove, then the span over it.
+     */
+    default void grooveSpan(Draw d, Palette p, int x, int y, int w, int h, int from, int to, int steps, boolean active) {
+        groove(d, p, x, y, w, h, 0, steps, active);
+        if (to > from) {
+            Shapes.rounded(d, x + from, y, to - from, h, 2, active ? p.accent() : p.disabledText());
+        }
+    }
+
     /** The knob of a toggle, {@code lit} under the mouse or the keyboard; the default ignores it. */
     default void toggleKnob(Draw d, Palette p, int x, int y, int face, boolean active, boolean lit) {
         toggleKnob(d, p, x, y, face, active);
@@ -365,13 +376,31 @@ public interface FrameStyle {
 
     /**
      * The game's HUD hotbar bar, 182 by 22 at x, y: nine 20 px cells, an item 3 px in from each cell's corner.
-     * The default is a bar of the family's slot wells, 18 px each, 1 px in from the 20 px cells.
+     * The default keeps the game's hotbar.png shapes in the palette's colours: a dark outer ring, an opaque frame
+     * lit on its top and left, and 16 px cells whose inside lets the world through at the game's alpha (0xBA),
+     * their lower and right rims lit.
      */
     default void hotbar(Draw d, Palette p, int x, int y) {
-        d.fill(x, y, x + 182, y + 22, p.frameDark());
+        Shapes.ring(d, x, y, 182, 22, 0, p.frameDark());
+        d.fill(x + 1, y + 1, x + 181, y + 3, p.frame());
+        d.fill(x + 1, y + 19, x + 181, y + 21, p.frame());
+        d.fill(x + 1, y + 3, x + 3, y + 19, p.frame());
         for (int i = 0; i < 9; i++) {
-            slot(d, p, x + 2 + i * 20, y + 2, false, false);
+            int cx = x + 3 + i * 20;
+            d.fill(cx + 16, y + 3, Math.min(cx + 20, x + 181), y + 19, p.frame());
+            d.fill(cx, y + 3, cx + 16, y + 4, translucent(p.wellEdge()));
+            d.fill(cx, y + 4, cx + 1, y + 19, translucent(p.wellEdge()));
+            d.fill(cx + 1, y + 4, cx + 16, y + 19, translucent(p.well()));
+            d.fill(cx + 16, y + 3, cx + 17, y + 20, p.frameLight());
+            d.fill(cx, y + 19, cx + 16, y + 20, p.frameLight());
         }
+        d.fill(x + 1, y + 1, x + 181, y + 2, p.frameLight());
+        d.fill(x + 1, y + 2, x + 2, y + 21, p.frameLight());
+    }
+
+    /** {@code c} at the alpha of the game's hotbar cells, 0xBA. */
+    private static int translucent(int c) {
+        return 0xBA000000 | c & 0xFFFFFF;
     }
 
     /** The frame around the held hotbar cell, 18 by 18 at x, y; the default is a double ring in the text colour. */
@@ -629,6 +658,15 @@ public interface FrameStyle {
     default void disabledButton(Draw d, Palette p, int x, int y, int w, int h) {
         Shapes.rounded(d, x, y, w, h, 3, p.wellEdge());
         Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, 2, p.disabled());
+    }
+
+    /**
+     * True when the family draws its shapes at screen resolution ({@link RoundShapes}) rather than in GUI pixels:
+     * its icons take {@link SmoothIcons}, charts and gauges draw their smooth edges.
+     */
+    @Incubating
+    default boolean smooth() {
+        return false;
     }
 
     /** What a {@link TextFieldComponent#masked masked} field draws for each character; the default is a star. */

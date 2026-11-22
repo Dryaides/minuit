@@ -120,13 +120,31 @@ public final class Bundling {
         return -1;
     }
 
-    /** 1.12.2: minuit's source is a jar outside the mods folder and its version subfolder, where Forge puts extracted deps. */
+    /**
+     * 1.12.2: minuit's source is a jar Forge's LibraryManager extracted from a ContainedDeps entry, so it sits in
+     * one of its two repositories: the Maven libraries root (a folder named {@code libraries}, which the launcher
+     * may place outside the game folder) or {@code mods/memory_repo}. A jar elsewhere outside the mods folder, such
+     * as a dev run's classpath jar, is not a bundled copy.
+     */
     public static boolean extractedDep(Path source, Path modsDir, String mcVersion) {
         if (source == null || !Files.isRegularFile(source)) {
             return false;
         }
-        Path dir = source.toAbsolutePath().normalize().getParent();
+        Path file = source.toAbsolutePath().normalize();
         Path mods = modsDir.toAbsolutePath().normalize();
-        return !dir.equals(mods) && !dir.equals(mods.resolve(mcVersion));
+        if (file.startsWith(mods.resolve("memory_repo"))) {
+            return true;
+        }
+        Path dir = file.getParent();
+        if (dir.equals(mods) || dir.equals(mods.resolve(mcVersion))) {
+            return false;
+        }
+        for (Path p = dir; p != null; p = p.getParent()) {
+            Path name = p.getFileName();
+            if (name != null && name.toString().equalsIgnoreCase("libraries")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

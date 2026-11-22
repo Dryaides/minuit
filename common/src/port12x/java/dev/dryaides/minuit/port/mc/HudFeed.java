@@ -1,8 +1,11 @@
 package dev.dryaides.minuit.port.mc;
 
+import dev.dryaides.minuit.HeldItemCard;
 import dev.dryaides.minuit.HudLayer;
 import dev.dryaides.minuit.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitItems;
+import dev.dryaides.minuit.mixin.client.GuiSubtitlesAccessor;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -16,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.ItemStack;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -41,13 +45,16 @@ public final class HudFeed {
     }
 
     public static void render(GuiGraphics graphics, float partial) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player != null && HeldItemCard.held(player.getMainHandItem(), ItemStack::isEmpty, MinuitItems::view)) {
+            ((GuiSubtitlesAccessor) client.gui).minuit$toolHighlightTimer(0);
+        }
         HudLayer layer = HudLayer.main();
         if (layer.idle()) {
             effectsSeen = -1;
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        LocalPlayer player = client.player;
         if (player == null || client.options.hideGui) {
             return;
         }
@@ -99,6 +106,7 @@ public final class HudFeed {
         hud.chatBottom = 40;
         hud.subtitles = options.showSubtitles().get();
         hud.sidebar = GameScreens.sidebarShown(client);
+        hud.playerList = GamePlayers.listShown(client);
         hud.crosshair = options.getCameraType().isFirstPerson();
     }
 

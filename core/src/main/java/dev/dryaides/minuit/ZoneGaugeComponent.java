@@ -43,6 +43,7 @@ public class ZoneGaugeComponent extends BaseComponent {
     public static final int MIN_HEIGHT = 24;
     private static final int PAD = 4;
     private static final int FILL_H = 5;
+    private final BarLook look = new BarLook();
 
     private final List<Zone> zones = new ArrayList<>();
     private long passMs = 1500;
@@ -190,7 +191,9 @@ public class ZoneGaugeComponent extends BaseComponent {
         int inner = this.w - 2 * PAD;
         int top = this.y + PAD;
         if (this.fill >= 0) {
-            frame.bar(d, p, left, top, inner, FILL_H, this.fill, this.fillColor != 0 ? this.fillColor : p.warn());
+            Palette bp = this.look.palette(p);
+            frame.bar(d, bp, left, top, inner, FILL_H, this.look.reach(this.fill), this.fillColor != 0 ? this.fillColor : p.warn());
+            this.look.paint(d, bp, left, top, inner, FILL_H, 0, 1, left, top);
             top += FILL_H + 1;
         }
         int stripTop = top + 3;
@@ -237,5 +240,40 @@ public class ZoneGaugeComponent extends BaseComponent {
         click();
         this.onHit.accept(hit());
         return true;
+    }
+
+    /** Marks the part of the fill bar from {@code from} to {@code to} (0 to 1) as out of reach: the empty track with {@link #lockedPattern} over it; the fill stops at {@code from}. */
+    @Incubating
+    public ZoneGaugeComponent locked(float from, float to) {
+        this.look.locked(from, to);
+        return this;
+    }
+
+    /** The pattern of the {@link #locked} range, {@link FillPattern#HATCH} by default. */
+    @Incubating
+    public ZoneGaugeComponent lockedPattern(FillPattern pattern) {
+        this.look.pattern(pattern);
+        return this;
+    }
+
+    /** The pattern's ink; 0, the default, takes {@link FillPattern#ink}. */
+    @Incubating
+    public ZoneGaugeComponent lockedInk(int ink) {
+        this.look.lockInk = ink;
+        return this;
+    }
+
+    /** The colour of the empty part of the fill bar, in place of the theme's; 0 keeps the theme's. Wins over {@link #trackShade}. */
+    @Incubating
+    public ZoneGaugeComponent trackColor(int argb) {
+        this.look.trackColor = argb;
+        return this;
+    }
+
+    /** Darkens the theme's track colour by {@code amount}, 0 (unchanged, the default) to 1 (black). */
+    @Incubating
+    public ZoneGaugeComponent trackShade(float amount) {
+        this.look.shade(amount);
+        return this;
     }
 }

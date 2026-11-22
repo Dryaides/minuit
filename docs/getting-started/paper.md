@@ -11,7 +11,7 @@ repositories {
     maven { url = "https://maven.dryaides.com/releases" }
 }
 dependencies {
-    implementation "dev.dryaides:minuit-paper-26.1.2:2.2.1" // its POM pulls minuit-protocol
+    implementation "dev.dryaides:minuit-paper-26.1.2:2.0.1" // its POM pulls minuit-protocol
     compileOnly "io.papermc.paper:paper-api:<paper-api-version>"
 }
 ```

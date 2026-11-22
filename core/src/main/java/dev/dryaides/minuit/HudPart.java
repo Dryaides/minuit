@@ -39,6 +39,8 @@ public abstract class HudPart {
     int modes = 1 << HudMode.FULL.ordinal();
     long wokeAt = Long.MIN_VALUE;
     float presence;
+    /** False for a part that shows and leaves in place, fading by itself: no slide and no fade from the layer. */
+    boolean slides = true;
     boolean placed;
     float move = 1F;
     float fromX;

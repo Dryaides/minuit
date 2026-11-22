@@ -38,6 +38,10 @@ if (project.findProperty('rei_fabric')) {
     viewerEntrypoints += ',\n    "rei_client": ["dev.dryaides.minuit.client.MinuitReiPlugin"]'
 }
 
+// Extra mixin configs of one version (fabric_extra_mixins in gradle/versions/<mc>.properties).
+def extraMixins = (project.findProperty('fabric_extra_mixins') ?: '').toString().split(',')
+        .collect { it.trim() }.findAll { it }.collect { ", \"${it}\"" }.join('')
+
 if (obfuscated) {
     // The refmap the 12x minuit.mixins.json names; NeoForge runs Mojang names and needs none.
     loom {
@@ -73,12 +77,13 @@ processResources {
             "mod_license"            : project.license,
             "minecraft_version_range": project.minecraft_version_range_alt.toString(),
             "java_version"           : project.java_version.toString(),
-            "fabric_loader_version"  : project.fabric_loader_version.toString(),
+            "fabric_loader_version"  : (project.findProperty('fabric_loader_floor') ?: project.fabric_loader_version).toString(),
             "sources_url"            : project.sources_url,
             "issues_url"             : project.issues_url,
             // Fabric API's mod id was "fabric" until the 1.19 era; 1.16.5 sets fabric_api_id=fabric.
             "fabric_api_id"          : (project.findProperty('fabric_api_id') ?: 'fabric-api').toString(),
             "viewer_entrypoints"     : viewerEntrypoints,
+            "extra_mixins"           : extraMixins,
     ]
     // Mod Menu's API package on 1.16.5 is not checked yet: no Config button there for now.
     def modMenu = project.minecraft_version.toString() != '1.16.5'
@@ -99,8 +104,8 @@ if (providers.gradleProperty('minuitDev').isPresent()) {
             filter { line ->
                 line.replace('"main": ["dev.dryaides.minuit.fabric.MinuitFabric"]',
                         '"main": ["dev.dryaides.minuit.fabric.MinuitFabric", "dev.dryaides.minuit.dev.FabricDev"]')
-                    .replace('"client": ["dev.dryaides.minuit.fabric.MinuitFabricClient"]',
-                        '"client": ["dev.dryaides.minuit.fabric.MinuitFabricClient", "dev.dryaides.minuit.dev.FabricDevClient"]')
+                    .replace('"client": ["dev.dryaides.minuit.fabric.MinuitFabricClient"',
+                        '"client": ["dev.dryaides.minuit.fabric.MinuitFabricClient", "dev.dryaides.minuit.dev.FabricDevClient"')
             }
         }
     }

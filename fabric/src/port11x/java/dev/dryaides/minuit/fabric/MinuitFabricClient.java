@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.fabric;
 
 import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.client.MinuitTooltip;
 import dev.dryaides.minuit.client.ThemeReload;
 import dev.dryaides.minuit.port.mc.Bridges;
 import dev.dryaides.minuit.port.mc.BubbleLayer;
@@ -20,6 +21,7 @@ import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.ResourceLocation;
@@ -40,7 +42,10 @@ public final class MinuitFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // No tooltip event on Fabric: the item tip mixins carry declared item tips.
+        dev.dryaides.minuit.client.ItemTipHook.mixinPath = true;
         Bridges.install();
+        dev.dryaides.minuit.client.ModIcons.source(FabricModIcons::file);
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
         KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
         ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
@@ -60,6 +65,7 @@ public final class MinuitFabricClient implements ClientModInitializer {
         });
         HudRenderCallback.EVENT.register(BubbleLayer::render);
         HudRenderCallback.EVENT.register(HudFeed::render);
+        TooltipComponentCallback.EVENT.register(data -> data instanceof MinuitTooltip own ? own.client() : null);
 
         ClientPlayNetworking.registerGlobalReceiver(WirePayload.HELLO,
                 (client, handler, buf, sender) -> sender.sendPacket(WirePayload.HELLO, hello().buf()));
@@ -71,6 +77,9 @@ public final class MinuitFabricClient implements ClientModInitializer {
             byte[] bytes = WirePayload.read(buf);
             client.execute(() -> ClientForms.screen(bytes));
         });
+        // 1.18.2: no chat event in this Fabric API, the Gui.handleChat mixin feeds the chat bubbles. 1.19.2 has
+        // no such Gui method; its ChatListener mixin (minuit-fabric1192.mixins.json) feeds them instead.
+        dev.dryaides.minuit.internal.ChatBubbles.fromGameChat = true;
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             joined = false;
             client.execute(ClientForms::left);

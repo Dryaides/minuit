@@ -53,6 +53,11 @@ public final class VanillaHud {
     public boolean subtitles;
     public boolean sidebar;
     public boolean crosshair = true;
+    /**
+     * The game shows its player list on this frame (the list key held, and not alone in a local world without a list
+     * objective). Read through {@link HudLayer#playerListHeld()}; no box is kept clear for it.
+     */
+    public boolean playerList;
 
     private int count;
     private final int[] boxes = new int[4 * 24];
@@ -95,6 +100,7 @@ public final class VanillaHud {
         subtitles = o.subtitles;
         sidebar = o.sidebar;
         crosshair = o.crosshair;
+        playerList = o.playerList;
     }
 
     public boolean sameAs(VanillaHud o) {

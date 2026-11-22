@@ -14,8 +14,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * A settings page: a rail of tabs on the left, the rows of the shown tab on the right, and a header with the
- * "Undo changes (n)" and "Changed (n)" chips. The mod declares its tabs and rows once; the panel turns the rows of the
+ * A settings page: a rail of tabs on the left, the rows of the shown tab on the right, a "Modified only" filter
+ * under the rail's search and an "Undo changes (n)" button under the rows. The mod declares its tabs and rows once; the panel turns the rows of the
  * shown tab into widgets and writes every change at once through the {@link Setting}s.
  *
  * <pre>{@code
@@ -23,12 +23,12 @@ import java.util.function.Supplier;
  * Setting<Boolean> sounds = model.add(Setting.of("sounds", true, cfg::sounds, cfg::sounds));
  * Setting<Integer> volume = model.add(Setting.of("volume", 80, cfg::volume, cfg::volume));
  * model.onChange(cfg::save).begin();
- * SettingsPanel page = new SettingsPanel(theme, words, SettingsPanel.left(w), SettingsPanel.top(h), model, "My mod",
- *         this::onClose, null)
+ * SettingsPanel page = new SettingsPanel(theme, words, 0, 0, model, "My mod", this::onClose, null)
  *         .railHeading("GENERAL")
  *         .tab("sound", Icon.SPEAKER, "Sound")
  *         .toggle(sounds, "Interface sounds", "A click on every button")
- *         .slider(volume, "Volume", null, 0, 100, 5, v -> v + " %").enabledWhen(sounds::get);
+ *         .slider(volume, "Volume", null, 0, 100, 5, v -> v + " %").enabledWhen(sounds::get)
+ *         .centredIn(w, h);
  * }</pre>
  *
  * <p>The host calls {@link SettingsModel#begin()} when the screen opens, not the panel: a panel rebuilt on the same
@@ -47,6 +47,8 @@ public class SettingsPanel extends PanelComponent {
     public static final int RAIL = 86;
     /** The rail grows past {@link #RAIL} for a name that would be cut, up to this. */
     private static final int RAIL_MAX = 128;
+    /** The height of the rail's badge slot, {@link #railBadge}. */
+    static final int BADGE_H = 28;
 
     private static final int EDGE = 6;
     private static final int HEADER_Y = 6;
@@ -63,7 +65,36 @@ public class SettingsPanel extends PanelComponent {
     /** Vanilla's 2-row rims leave a row of face over the cap and under the shadow from 16 px; inside the 18 px header. */
     private static final int HEADER_BUTTON_H = 16;
     private static final int FIELD_H = 14;
+    /** Between two header buttons, and between the title band and the first of them. */
+    private static final int HEADER_GAP = 4;
     private static final int FOOTER_H = 12;
+    /** The strip under the rows holding "Undo changes (n)", and the filter on a page with no rail. */
+    private static final int BAR_H = HEADER_BUTTON_H + 4;
+    /**
+     * The most a centred panel with the rail grows to, see {@link #centredIn}: past it rows and cards, which keep
+     * their own width, would only leave empty room.
+     */
+    static final int ROOMY_W = 640;
+    static final int ROOMY_H = 384;
+    /** What a roomy panel leaves free on each side; a narrow screen keeps the smaller one. */
+    private static final int ROOMY_MARGIN = 12;
+    private static final int ROOMY_MARGIN_NARROW = 6;
+    private static final int NARROW_SCREEN = 480;
+    /**
+     * The most rows a small page has: the one-line rows (24 px and the 2 px gap) the 240 px panel holds under its
+     * header without scrolling. A one-tab page with no more rows defaults to {@link Density#COMPACT}.
+     */
+    static final int SMALL_ROWS = (HEIGHT - BODY_Y - EDGE + ROW_GAP) / (24 + ROW_GAP);
+    /** The narrowest a centred page with no rail shrinks to. */
+    private static final int MIN_WIDTH = 200;
+
+    /** How much a row shows. */
+    public enum Density {
+        /** The title over its description, the description wrapped to two lines. */
+        COMFORTABLE,
+        /** The title alone on one line, the control beside it; the description shows as the row's tooltip. */
+        COMPACT
+    }
 
     private enum Kind { GROUP, ROW, BLOCK }
 
@@ -109,6 +140,11 @@ public class SettingsPanel extends PanelComponent {
         boolean ownsResetColumn;
         Supplier<String> titleFrom;
         Supplier<String> descriptionFrom;
+        /** A picture left of the title (a mod's icon), or null, and the square it is centred in. */
+        IconArt lead;
+        int leadSlot;
+        /** A block whose height follows the width it is built at (a grid that adds columns); null for controlH. */
+        java.util.function.IntUnaryOperator heightAt;
         BooleanSupplier enabledWhen;
         /** A changed mark that does not come from the tracked settings (a key binding); null reads them. */
         BooleanSupplier changedWhen;
@@ -189,6 +225,8 @@ public class SettingsPanel extends PanelComponent {
     private final ButtonComponent undo;
     private final ButtonComponent changedChip;
     private final List<ButtonComponent> headerButtons = new ArrayList<>();
+    /** Rail entries that run an action instead of showing a tab. */
+    private final java.util.Map<SidebarComponent.Item, Runnable> railLinks = new java.util.IdentityHashMap<>();
     private final SidebarComponent rail;
     private final ScrollComponent content;
     private TextFieldComponent search;
@@ -211,8 +249,21 @@ public class SettingsPanel extends PanelComponent {
     private FullScreen.Look look = FullScreen.Look.NONE;
     /** The theme as the host hands it, before the look's opacity and dim; null when built already themed. */
     private Theme baseTheme;
-    private final int width;
-    private final int height;
+    private int width;
+    private int height;
+    /** The area {@link #centredIn} keeps the panel centred in whatever its size; 0 keeps the given corner. */
+    private int areaW;
+    private int areaH;
+    /** Null for the rule: see {@link #rail(boolean)}, {@link #search(boolean)}, {@link #density(Density)}. */
+    private Boolean railWanted;
+    private Boolean searchWanted;
+    private Density densityWanted;
+    /** The size {@link #size} fixed, 0 for the rule. */
+    private int fixedW;
+    private int fixedH;
+    private boolean railOn = true;
+    private boolean compact;
+    private boolean fitting;
     private final Layouts layoutFor;
     private int mostCols = 2;
     private int rowMax = ROW_MAX;
@@ -223,9 +274,12 @@ public class SettingsPanel extends PanelComponent {
     /** The setting row built into the slot above the rows, or null when the slot holds a widget of the caller's. */
     private Row aboveRow;
     private int railW = RAIL;
+    /** The rail's badge for a rail width, or null for none; see {@link #railBadge}. */
+    private java.util.function.IntFunction<IconArt> badge;
+    private int badgeY;
     private int railX;
     private final int bodyY;
-    private final int bodyBottom;
+    private int bodyBottom;
     private int contentX;
     private int contentW;
     /** One cell's width; a spanning row takes {@link #lineWidth()}. */
@@ -239,7 +293,7 @@ public class SettingsPanel extends PanelComponent {
     private int pinnedScroll;
     private final int headerTop;
     private final int headerH;
-    private final int headerRight;
+    private int headerRight;
 
     /**
      * @param model the settings; it keeps the tab, the scroll and the query across panels built on it
@@ -248,7 +302,7 @@ public class SettingsPanel extends PanelComponent {
      */
     public SettingsPanel(Theme theme, Words words, int left, int top, SettingsModel model, String title,
                          Runnable close, Runnable back) {
-        this((rail, most, rowMax) -> Layout.centred(theme, left, top, rail), words, model, title, close, back);
+        this((rail, most, rowMax) -> Layout.centred(theme, left, top, rail, WIDTH, HEIGHT), words, model, title, close, back);
     }
 
     /**
@@ -302,6 +356,8 @@ public class SettingsPanel extends PanelComponent {
     private SettingsPanel(Layouts layoutFor, Layout l, Words words, SettingsModel model, String title,
                           Runnable close, Runnable back) {
         super(l.theme, words, l.left, l.top);
+        // A settings page is where a player drags a slider to judge a look against the world.
+        peekOnDrag(true);
         this.layoutFor = layoutFor;
         this.mode = l.mode;
         this.frame = l.frame;
@@ -324,10 +380,12 @@ public class SettingsPanel extends PanelComponent {
                 this.mode == null ? 8 : this.headerTop + (this.headerH - 15) / 2, 15, 15)), "", close)
                 .icon(Icon.CLOSE).style(ButtonComponent.Style.GHOST));
         this.close.tooltip(word("minuit.close", "Close"));
-        this.undo = add(ButtonComponent.small(at(new Box("undo", 0, headerButtonY(), 10, HEADER_BUTTON_H)), "", this::undoChanges));
+        this.undo = add(ButtonComponent.small(at(new Box("undo", 0, this.bodyBottom - HEADER_BUTTON_H, 10, HEADER_BUTTON_H)), "", this::undoChanges));
         this.undo.tooltip(word("minuit.settings.undo_tip", "Puts back every setting as it was when the page opened"));
-        this.changedChip = add(ButtonComponent.small(at(new Box("changed", 0, headerButtonY(), 10, HEADER_BUTTON_H)), "", this::toggleChanged));
+        this.undo.visible = false;
+        this.changedChip = add(ButtonComponent.small(at(new Box("changed", this.railX, this.bodyY, 10, HEADER_BUTTON_H)), "", this::toggleChanged));
         this.changedChip.tooltip(word("minuit.settings.changed_tip", "Shows only the settings changed from their default"));
+        this.changedChip.visible = false;
         this.search = add(new TextFieldComponent(at(new Box("search", this.railX, this.bodyY, this.railW, FIELD_H)), model.query,
                 this::searched).onSubmit(text -> jumpFirst()).leadingIcon(Icon.SEARCH).placeholder(word("minuit.settings.search", "Search")));
         this.rail = add(new SidebarComponent(at(new Box("rail", this.railX, this.bodyY, this.railW, this.bodyBottom - this.bodyY)), this)
@@ -384,19 +442,20 @@ public class SettingsPanel extends PanelComponent {
         int headerH = HEADER_H;
         int headerRight;
 
-        static Layout centred(Theme theme, int left, int top, int rail) {
+        /** {@code rail} 0 lays the rows over the rail's column. */
+        static Layout centred(Theme theme, int left, int top, int rail, int width, int height) {
             Layout l = new Layout();
             l.theme = theme;
             l.left = left;
             l.top = top;
-            l.width = WIDTH;
-            l.height = HEIGHT;
-            l.headerRight = WIDTH - EDGE;
+            l.width = width;
+            l.height = height;
+            l.headerRight = width - EDGE;
             l.railX = EDGE;
             l.bodyY = BODY_Y;
-            l.bodyBottom = HEIGHT - EDGE;
-            l.contentX = EDGE + rail + 4;
-            l.contentW = WIDTH - EDGE - l.contentX;
+            l.bodyBottom = height - EDGE;
+            l.contentX = rail > 0 ? EDGE + rail + 4 : EDGE;
+            l.contentW = width - EDGE - l.contentX;
             l.rowW = l.contentW - ScrollComponent.BAR - 2;
             return l;
         }
@@ -419,7 +478,7 @@ public class SettingsPanel extends PanelComponent {
             l.headerRight = header.right() - frame.x();
             l.bodyY = body.y() - frame.y() + 4;
             l.bodyBottom = body.bottom() - frame.y() - 2;
-            int railBlock = EDGE + rail + 4;
+            int railBlock = rail > 0 ? EDGE + rail + 4 : EDGE;
             int barBlock = ScrollComponent.BAR + 2;
             int groupX;
             int cells;
@@ -511,18 +570,94 @@ public class SettingsPanel extends PanelComponent {
                 }));
         placeRail();
         refresh();
+        rebuildContent();
         return this;
     }
 
-    /** The search field over the rail; shown by default. */
+    /** The search field over the rail; shown by default whenever the rail is. True also asks for the rail. */
     public SettingsPanel search(boolean shown) {
+        this.searchWanted = shown;
+        showSearch(shown);
+        placeRail();
+        rebuildContent();
+        return this;
+    }
+
+    private void showSearch(boolean shown) {
         this.search.visible = shown;
         if (!shown && !this.model.query.isEmpty()) {
             this.model.query = "";
             this.search.setText("");
         }
-        placeRail();
+    }
+
+    /**
+     * Draws the rail of tabs, or not. By default it shows when the page has two tabs or more, rail sections, a
+     * master switch, a footer or a search field asked for; a one-tab page lays its rows across the whole width.
+     */
+    @Incubating
+    public SettingsPanel rail(boolean shown) {
+        this.railWanted = shown;
+        rebuildContent();
         return this;
+    }
+
+    /**
+     * How much each row shows. By default {@link Density#COMPACT} for a small page (one tab, no rail sections, at
+     * most {@link #SMALL_ROWS} rows), else {@link Density#COMFORTABLE}.
+     */
+    @Incubating
+    public SettingsPanel density(Density density) {
+        this.densityWanted = Objects.requireNonNull(density, "density");
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Fixes the size of a centred panel. By default a panel with the rail is {@link #WIDTH} x {@link #HEIGHT}, and
+     * one without hugs its rows up to that; it keeps the corner it was given unless {@link #centredIn} is called.
+     */
+    @Incubating
+    public SettingsPanel size(int width, int height) {
+        if (this.mode != null) {
+            throw new IllegalStateException("size: a full-screen settings panel takes the window's frame");
+        }
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("size: " + width + " x " + height);
+        }
+        this.fixedW = width;
+        this.fixedH = height;
+        rebuildContent();
+        return this;
+    }
+
+    /**
+     * Keeps the panel centred on a screen {@code screenW} x {@code screenH}, now and whenever its size follows its
+     * rows; a screen calls it, a host that places the panel itself (a window) does not.
+     */
+    @Incubating
+    public SettingsPanel centredIn(int screenW, int screenH) {
+        if (this.mode != null) {
+            return this;
+        }
+        this.areaW = screenW;
+        this.areaH = screenH;
+        moveTo((screenW - this.width) / 2, (screenH - this.height) / 2, this.width, this.height);
+        relayout(this.railW);
+        fitShape();
+        return this;
+    }
+
+    /** The density the rows are built in now, after the rule. */
+    @Incubating
+    public Density density() {
+        return this.compact ? Density.COMPACT : Density.COMFORTABLE;
+    }
+
+    /** True while the rail of tabs is drawn. */
+    @Incubating
+    public boolean railShown() {
+        return this.railOn;
     }
 
     /** A button in the header, left of the cross: "Apply everywhere", "Demo". */
@@ -536,10 +671,23 @@ public class SettingsPanel extends PanelComponent {
         return this;
     }
 
+    /** A rail entry under the last heading that runs {@code run} instead of showing a tab, such as opening another screen. */
+    void railLink(String title, Runnable run) {
+        SidebarComponent.Item item = SidebarComponent.Item.of(title);
+        if (this.railItems.isEmpty()) {
+            this.railTitles.add(null);
+            this.railItems.add(new ArrayList<>());
+        }
+        this.railItems.get(this.railItems.size() - 1).add(item);
+        this.railLinks.put(item, Objects.requireNonNull(run, "run"));
+        this.railStale = true;
+    }
+
     /** Faint text at the rail's foot, such as a version. */
     public SettingsPanel footer(String text) {
         this.footer = text == null ? "" : text;
         placeRail();
+        rebuildContent();
         return this;
     }
 
@@ -928,6 +1076,57 @@ public class SettingsPanel extends PanelComponent {
     }
 
     /**
+     * Puts {@code icon} left of the last row's title, centred in a {@code slot} square. Every row of its group keeps
+     * the slot, so their texts start on one x; a null icon still lines up with its neighbours'.
+     */
+    SettingsPanel lead(IconArt icon, int slot) {
+        if (this.last != null) {
+            this.last.lead = icon;
+            this.last.leadSlot = Math.max(0, slot);
+            if (this.railSections || this.last.tab == shownTab()) {
+                rebuildContent();
+            }
+        }
+        return this;
+    }
+
+    /** The widest lead slot among the rows of {@code row}'s group that have an icon; 0 when none has. */
+    private static int leadSlot(Row row) {
+        List<Row> rows = row.tab.rows;
+        int at = rows.indexOf(row);
+        if (at < 0) {
+            return 0;
+        }
+        int from = at;
+        while (from > 0 && rows.get(from).kind != Kind.GROUP) {
+            from--;
+        }
+        int slot = 0;
+        for (int i = from; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            if (i > from && r.kind == Kind.GROUP) {
+                break;
+            }
+            if (r.lead != null) {
+                slot = Math.max(slot, r.leadSlot);
+            }
+        }
+        return slot;
+    }
+
+    /** {@link #block} whose height {@code height} gives for the width it is built at, read at each layout. */
+    SettingsPanel block(java.util.function.IntUnaryOperator height, Function<Box, BaseComponent> content) {
+        Objects.requireNonNull(content, "content");
+        Row row = new Row(Kind.BLOCK, currentTab("block"), "", "");
+        row.bare = true;
+        row.controlW = this.rowW;
+        row.controlH = Math.max(1, height.applyAsInt(this.rowW));
+        row.heightAt = height;
+        row.control = content::apply;
+        return row(row);
+    }
+
+    /**
      * A read-only line: the title and, where a control would sit, {@code value}'s text, read again on every frame so
      * the mod changes it by changing what the supplier returns. No setting, no reset.
      */
@@ -1133,7 +1332,8 @@ public class SettingsPanel extends PanelComponent {
 
     /**
      * The last row takes a line of its own across every column, its title, search match and live texts kept. A
-     * choice not fixed by {@link #asSegments} or {@link #asDropdown} measures its segments against that line. One
+     * choice not fixed by {@link #asSegments} or {@link #asDropdown} measures its segments against that line; a control wider than 55 % of one column goes under the text, as wide
+     * as the line. One
      * column: no change.
      */
     @Incubating
@@ -1290,7 +1490,7 @@ public class SettingsPanel extends PanelComponent {
         } else {
             for (Tab tab : this.tabs) {
                 for (Row row : tab.rows) {
-                    if (row.kind == Kind.ROW && row.changed()) {
+                    if ((row.kind == Kind.ROW || row.kind == Kind.BLOCK) && row.changed()) {
                         matches.add(row);
                     }
                 }
@@ -1606,15 +1806,20 @@ public class SettingsPanel extends PanelComponent {
                 }
             }
         }
+        int barBefore = bar();
         int undoCount = this.model.changesSinceBegin();
-        this.undo.label = word("minuit.settings.undo", "Undo (%s)", undoCount);
+        this.undo.label = word("minuit.settings.undo", "Undo changes (%s)", undoCount);
         this.undo.visible = undoCount > 0;
-        int changed = this.model.changedFromDefault();
-        this.changedChip.label = word("minuit.settings.changed", "Changed (%s)", changed);
-        this.changedChip.visible = changed > 0;
+        // Kept while on, so the player can still turn it off once nothing differs.
+        this.changedChip.label = word("minuit.settings.changed", "Modified only");
+        this.changedChip.visible = this.model.changedFromDefault() > 0 || this.model.changedOnly;
         this.changedChip.style(this.model.changedOnly ? ButtonComponent.Style.PRIMARY : ButtonComponent.Style.RAISED);
         refreshBadges();
         placeHeader();
+        placeRail();
+        if (bar() != barBefore) {
+            placeAbove();
+        }
     }
 
     private void refreshBadges() {
@@ -1672,7 +1877,9 @@ public class SettingsPanel extends PanelComponent {
 
     /** Moves the rail, the rows and the control above them to the layout for a rail {@code rail} wide. */
     private void relayout(int rail) {
-        Layout l = this.layoutFor.at(rail, this.mostCols, this.rowMax);
+        int shown = this.railOn ? rail : 0;
+        Layout l = this.mode == null ? Layout.centred(this.theme, this.left, this.top, shown, this.width, this.height)
+                : this.layoutFor.at(shown, this.mostCols, this.rowMax);
         this.railW = rail;
         this.railX = l.railX;
         this.contentX = l.contentX;
@@ -1687,10 +1894,143 @@ public class SettingsPanel extends PanelComponent {
         }
         this.rail.x = this.left + this.railX;
         this.rail.openWidth(this.railW);
+        this.rail.visible = this.railOn;
+        if (this.masterSwitch != null) {
+            this.masterSwitch.visible = this.railOn;
+        }
+        showSearch(this.searchWanted != null ? this.searchWanted : this.railOn);
+        placeRail();
         this.content.x = this.left + this.contentX;
         this.content.w = this.contentW;
         placeAbove();
         rebuildContent();
+    }
+
+    private boolean railRule() {
+        if (this.railWanted != null) {
+            return this.railWanted;
+        }
+        return this.tabs.size() > 1 || this.railSections || this.masterSwitch != null || !this.footer.isEmpty()
+                || Boolean.TRUE.equals(this.searchWanted);
+    }
+
+    private Density densityRule() {
+        if (this.densityWanted != null) {
+            return this.densityWanted;
+        }
+        boolean small = this.tabs.size() <= 1 && !this.railSections
+                && (this.tabs.isEmpty() || this.tabs.get(0).rows.size() <= SMALL_ROWS);
+        return small ? Density.COMPACT : Density.COMFORTABLE;
+    }
+
+    /**
+     * Applies the rail, density and size rules to what is declared now: shows or hides the rail, rebuilds the rows
+     * in their density and, for a centred panel with no rail, sizes it to its rows. Rows rebuilt at a new width can
+     * change height, hence a second pass.
+     */
+    private void fitShape() {
+        if (this.fitting) {
+            return;
+        }
+        this.fitting = true;
+        try {
+            for (int pass = 0; pass < 3; pass++) {
+                boolean rail = railRule();
+                boolean compactNow = densityRule() == Density.COMPACT;
+                int w = this.width;
+                int h = this.height;
+                if (this.mode == null) {
+                    w = this.fixedW > 0 ? this.fixedW : rail ? roomy(WIDTH, ROOMY_W, this.areaW, this.areaW)
+                            : !compactNow ? WIDTH : fitWidth();
+                    h = this.fixedH > 0 ? this.fixedH : rail ? roomy(HEIGHT, ROOMY_H, this.areaH, this.areaW) : fitHeight();
+                }
+                if (rail == this.railOn && compactNow == this.compact && w == this.width && h == this.height) {
+                    return;
+                }
+                this.railOn = rail;
+                this.compact = compactNow;
+                resize(w, h);
+                relayout(this.railW);
+            }
+        } finally {
+            this.fitting = false;
+        }
+    }
+
+    /**
+     * A side of a panel with the rail: the screen side {@code area} less a margin each side, at most {@code roomy},
+     * not under {@code base} unless the screen itself is smaller, then the whole side; {@code base} when the screen is
+     * unknown. The same share at every GUI scale until the
+     * cap; the margin narrows on a screen under {@link #NARROW_SCREEN} wide ({@code screenW}).
+     */
+    static int roomy(int base, int roomy, int area, int screenW) {
+        if (area <= 0) {
+            return base;
+        }
+        int margin = screenW < NARROW_SCREEN ? ROOMY_MARGIN_NARROW : ROOMY_MARGIN;
+        return Math.min(area, Math.min(roomy, Math.max(base, area - 2 * margin)));
+    }
+
+    /** Sets the size of a centred panel, centred in the box its corner was given for, and moves its widgets with it. */
+    private void resize(int w, int h) {
+        if (this.mode != null || w == this.width && h == this.height) {
+            return;
+        }
+        int left = this.areaW > 0 ? (this.areaW - w) / 2 : this.left;
+        int top = this.areaH > 0 ? (this.areaH - h) / 2 : this.top;
+        moveTo(left, top, w, h);
+    }
+
+    private void moveTo(int left, int top, int w, int h) {
+        int dx = left - this.left;
+        int dy = top - this.top;
+        for (BaseComponent widget : this.widgets) {
+            widget.x += dx;
+            widget.y += dy;
+        }
+        this.left = left;
+        this.top = top;
+        this.width = w;
+        this.height = h;
+        this.headerRight = w - EDGE;
+        this.bodyBottom = h - EDGE;
+        this.close.x = this.left + this.headerRight - 19;
+    }
+
+    /** The width the shown rows ask for, one line each, or the header's, within {@link #MIN_WIDTH} and {@link #WIDTH}. */
+    private int fitWidth() {
+        int rows = 0;
+        Tab tab = shownTab();
+        if (tab != null) {
+            for (Row row : tab.rows) {
+                rows = Math.max(rows, rowNeed(row));
+            }
+        }
+        int header = titleX() + TextMeasure.width(this.title) + 4 + 19 + 4 + EDGE;
+        int body = 2 * EDGE + Math.max(rows + ScrollComponent.BAR + 2,
+                TextMeasure.width(word("minuit.settings.changed", "Modified only")) + 12 + 4
+                        + TextMeasure.width(word("minuit.settings.undo", "Undo changes (%s)", 9)) + 12);
+        return Math.max(MIN_WIDTH, Math.min(WIDTH, Math.max(header, body)));
+    }
+
+    /** The width one row needs on one line: its title, then its control under the inline share, then the reset slot. */
+    private static int rowNeed(Row row) {
+        int slot = SettingRowComponent.RESET + 6;
+        if (row.kind != Kind.ROW) {
+            return TextMeasure.width(row.titleNow()) + 8;
+        }
+        int control = Math.max(0, row.controlW < 0 ? 120 : row.controlW);
+        if (row.bare) {
+            return control + slot;
+        }
+        int line = 4 + TextMeasure.width(row.titleNow()) + 6 + control + slot;
+        return Math.max(line, (int) Math.ceil(control / INLINE_SHARE) + 1);
+    }
+
+    /** Header, the rows as built now, and the bottom edge; at most {@link #HEIGHT}, past which the rows scroll. */
+    private int fitHeight() {
+        int above = this.content.y - (this.top + this.bodyY);
+        return Math.min(HEIGHT, this.bodyY + above + this.content.contentHeight() + bar() + EDGE);
     }
 
     /** Builds the control above the rows across the line's width and starts the scroll under it. */
@@ -1709,7 +2049,12 @@ public class SettingsPanel extends PanelComponent {
             }
         }
         this.content.y = this.top + this.bodyY + gap;
-        this.content.heightGiven(this.bodyBottom - this.bodyY - gap);
+        this.content.heightGiven(this.bodyBottom - this.bodyY - gap - bar());
+    }
+
+    /** The height the strip under the rows takes now: shown once there is something to undo, or for the rail-less filter. */
+    private int bar() {
+        return this.undo.visible || this.changedChip.visible && !this.railOn ? BAR_H : 0;
     }
 
     /** The list the rows scroll in. */
@@ -1723,6 +2068,13 @@ public class SettingsPanel extends PanelComponent {
     }
 
     private void railPicked(SidebarComponent.Item item) {
+        Runnable link = this.railLinks.get(item);
+        if (link != null) {
+            Tab shown = shownTab();
+            this.rail.select(shown == null ? null : shown.item);
+            link.run();
+            return;
+        }
         if (this.railSections) {
             for (Tab tab : this.tabs) {
                 for (Row row : tab.rows) {
@@ -1774,9 +2126,26 @@ public class SettingsPanel extends PanelComponent {
             Tab tab = shownTab();
             shown = tab == null ? new ArrayList<>() : place(tab.rows);
         }
+        alignSliders(shown);
         this.content.replaceChildren(shown);
         refresh();
         followScroll();
+        fitShape();
+    }
+
+    /** Gives every slider shown one value column, the widest any of them needs, so their tracks end on one x. */
+    private static void alignSliders(List<BaseComponent> rows) {
+        List<SliderComponent> sliders = new ArrayList<>();
+        int column = 0;
+        for (BaseComponent row : rows) {
+            if (row instanceof SettingRowComponent built && built.control() instanceof SliderComponent slider) {
+                sliders.add(slider);
+                column = Math.max(column, slider.valueWidth());
+            }
+        }
+        for (SliderComponent slider : sliders) {
+            slider.valueColumn = column;
+        }
     }
 
     /** Builds the widget of one row with its top left at {@code x, y}, unscrolled screen coordinates. */
@@ -1785,13 +2154,15 @@ public class SettingsPanel extends PanelComponent {
     }
 
     private SettingRowComponent buildRow(Row row, int x, int y, int width) {
-        row.builtDescription = row.descriptionNow();
+        // compact: the description leaves the row for its tooltip, so every row is one line
+        String description = this.compact ? "" : row.descriptionNow();
+        row.builtDescription = description;
         SettingRowComponent built;
         if (row.kind == Kind.GROUP) {
             built = new SettingRowComponent(new Box("group", x, y, width,
-                    SettingRowComponent.heightFor(SettingRowComponent.Shape.HEADER, row.descriptionNow(),
+                    SettingRowComponent.heightFor(SettingRowComponent.Shape.HEADER, description,
                             SettingRowComponent.textWidth(SettingRowComponent.Shape.HEADER, width, 0, false), 0)),
-                    row.titleNow(), row.descriptionNow(), null).shape(SettingRowComponent.Shape.HEADER).details(row.details);
+                    row.titleNow(), description, null).shape(SettingRowComponent.Shape.HEADER).details(row.details);
         } else {
             boolean resettable = !row.tracked.isEmpty() || row.resetWith != null;
             // a row with no reset keeps its column too, so every control of a column ends on one edge
@@ -1799,7 +2170,9 @@ public class SettingsPanel extends PanelComponent {
             int slot = reserved ? SettingRowComponent.RESET + 6 : 0;
             int cap = (int) (width * INLINE_SHARE);
             int wanted = row.controlW < 0 ? cap : row.controlW;
-            SettingRowComponent.Shape shape = row.bare || wanted > cap
+            // a control too wide for one cell stacks in a spanning row too, as in one column; an auto-width one is judged after its build
+            int cellCap = row.spans ? (int) (this.rowW * INLINE_SHARE) : cap;
+            SettingRowComponent.Shape shape = row.bare || wanted > (row.controlW < 0 ? cap : cellCap)
                     ? SettingRowComponent.Shape.STACKED : SettingRowComponent.Shape.INLINE;
             if (!row.bare && row.shapeWanted != null) {
                 shape = row.shapeWanted;
@@ -1810,14 +2183,15 @@ public class SettingsPanel extends PanelComponent {
             int h;
             Box box;
             if (row.bare) {
-                h = SettingRowComponent.heightBare(row.controlH);
-                box = new Box("control", x, y + 4, width - slot, row.controlH);
+                int controlH = row.heightAt != null ? Math.max(1, row.heightAt.applyAsInt(width - slot)) : row.controlH;
+                h = SettingRowComponent.heightBare(controlH);
+                box = new Box("control", x, y + 4, width - slot, controlH);
             } else if (shape == SettingRowComponent.Shape.INLINE) {
-                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                h = SettingRowComponent.heightFor(shape, description,
                         SettingRowComponent.textWidth(shape, width, wanted, reserved), row.controlH);
                 box = new Box("control", x + width - slot - wanted, y + (h - row.controlH) / 2, wanted, row.controlH);
             } else {
-                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                h = SettingRowComponent.heightFor(shape, description,
                         SettingRowComponent.textWidth(shape, width, 0, reserved), row.controlH);
                 box = new Box("control", x, y + h - 4 - row.controlH, width, row.controlH);
             }
@@ -1827,12 +2201,12 @@ public class SettingsPanel extends PanelComponent {
             } else if (row.mark != null && control instanceof DropdownComponent dropdown) {
                 dropdown.marked(row.mark);
             }
-            if (row.controlW < 0 && control != null && control.w > cap && row.shapeWanted == null) {
+            if (row.controlW < 0 && control != null && control.w > cellCap && row.shapeWanted == null) {
                 shape = SettingRowComponent.Shape.STACKED;
-                h = SettingRowComponent.heightFor(shape, row.descriptionNow(),
+                h = SettingRowComponent.heightFor(shape, description,
                         SettingRowComponent.textWidth(shape, width, 0, reserved), row.controlH);
             }
-            built = new SettingRowComponent(new Box("row", x, y, width, h), row.titleNow(), row.descriptionNow(), control)
+            built = new SettingRowComponent(new Box("row", x, y, width, h), row.titleNow(), description, control)
                     .shape(shape).details(row.details).reserveResetSlot(reserved);
             if (row.shapeWanted == SettingRowComponent.Shape.INLINE && !row.bare) {
                 built.keepText = ONE_LINE_TEXT;
@@ -1843,7 +2217,10 @@ public class SettingsPanel extends PanelComponent {
             }
         }
         if (row.titleFrom != null || row.descriptionFrom != null) {
-            built.textFrom(row::titleNow, row::descriptionNow);
+            built.textFrom(row::titleNow, this.compact ? () -> "" : row::descriptionNow);
+        }
+        if (this.compact) {
+            built.descriptionTip = row::descriptionNow;
         }
         if (row.detailsFrom != null) {
             built.detailsFrom(row.detailsFrom);
@@ -1851,6 +2228,8 @@ public class SettingsPanel extends PanelComponent {
         if (this.words != null) {
             built.words(this.words);
         }
+        built.lead = row.lead;
+        built.leadSlot = row.kind == Kind.GROUP ? 0 : leadSlot(row);
         row.built = built;
         return built;
     }
@@ -1955,36 +2334,38 @@ public class SettingsPanel extends PanelComponent {
 
     // ---- layout ----
 
-    /**
-     * Header, right to left: the cross, the mod's buttons, "Undo (n)", "Changed (n)". The title keeps its whole width:
-     * a chip that would reach it is dropped, "Changed" first, then "Undo".
-     */
+    /** Header, right to left: the cross, then the mod's own {@link #headerButton}s. */
     private void placeHeader() {
-        int titleEnd = this.left + titleX() + TextMeasure.width(this.title) + 4;
-        boolean room = true;
         int right = this.left + this.headerRight - 19 - 4;
-        List<ButtonComponent> order = new ArrayList<>();
         for (int i = this.headerButtons.size() - 1; i >= 0; i--) {
-            order.add(this.headerButtons.get(i));
-        }
-        order.add(this.undo);
-        order.add(this.changedChip);
-        for (ButtonComponent button : order) {
+            ButtonComponent button = this.headerButtons.get(i);
             if (!button.visible) {
                 continue;
             }
             button.w = TextMeasure.width(button.label) + 12;
             button.x = right - button.w;
-            if (button == this.undo || button == this.changedChip) {
-                room &= button.x >= titleEnd;
-                if (!room) {
-                    button.visible = false;
-                    continue;
-                }
-            }
             button.y = this.top + headerButtonY();
-            right = button.x - 3;
+            right = button.x - HEADER_GAP;
         }
+    }
+
+    /**
+     * A picture at the top of the rail, above its first entry and under the search, master switch and "Modified
+     * only" filter: the page's badge, as a mod's icon on its theme page. {@code fit} gives the picture for the rail's
+     * width, at most {@link #BADGE_H} tall, centred; null, or a picture 0 wide, leaves no room for it. Shown only while
+     * the rail is.
+     *
+     * @since 2.3.0
+     */
+    @Incubating
+    public SettingsPanel railBadge(java.util.function.IntFunction<IconArt> fit) {
+        this.badge = fit;
+        placeRail();
+        return this;
+    }
+
+    private IconArt shownBadge() {
+        return this.badge == null || !this.railOn ? null : this.badge.apply(this.railW);
     }
 
     /** The rail from the top: the search field, the master switch, the tabs, the footer. */
@@ -1997,6 +2378,33 @@ public class SettingsPanel extends PanelComponent {
         if (this.masterSwitch != null) {
             this.masterSwitch.y = y;
             y += 12 + 4;
+        }
+        int barY = this.top + this.bodyBottom - HEADER_BUTTON_H;
+        boolean chipInRail = this.changedChip.visible && this.railOn;
+        if (shownBadge() != null && !chipInRail) {
+            this.badgeY = y;
+            y += BADGE_H + 4;
+        }
+        if (this.changedChip.visible) {
+            if (this.railOn) {
+                this.changedChip.x = this.left + this.railX;
+                this.changedChip.w = this.railW;
+                this.changedChip.y = y;
+                y += HEADER_BUTTON_H + 4;
+                if (shownBadge() != null) {
+                    this.badgeY = y;
+                    y += BADGE_H + 4;
+                }
+            } else {
+                this.changedChip.w = TextMeasure.width(this.changedChip.label) + 12;
+                this.changedChip.x = this.left + this.contentX;
+                this.changedChip.y = barY;
+            }
+        }
+        if (this.undo.visible) {
+            this.undo.w = TextMeasure.width(this.undo.label) + 12;
+            this.undo.x = this.left + this.contentX + this.contentW - this.undo.w;
+            this.undo.y = barY;
         }
         int bottom = this.top + this.bodyBottom - (this.footer.isEmpty() ? 0 : FOOTER_H);
         this.rail.y = y;
@@ -2017,6 +2425,9 @@ public class SettingsPanel extends PanelComponent {
 
     /** True when a shown row's description from {@link #descriptionFrom} now wraps to another line count. */
     private boolean textsOutgrown() {
+        if (this.compact) {
+            return false;
+        }
         for (Tab tab : this.tabs) {
             for (Row row : tab.rows) {
                 if (row.built == null || row.descriptionFrom == null) {
@@ -2073,7 +2484,7 @@ public class SettingsPanel extends PanelComponent {
     public List<Box> textBoxes() {
         List<Box> boxes = new ArrayList<>(super.textBoxes());
         boxes.add(at(titleBox()));
-        if (!this.footer.isEmpty()) {
+        if (!this.footer.isEmpty() && this.railOn) {
             boxes.add(at(footerBox()));
         }
         return boxes;
@@ -2081,11 +2492,6 @@ public class SettingsPanel extends PanelComponent {
 
     private Box titleBox() {
         int right = this.headerRight - 19 - 4;
-        for (ButtonComponent b : List.of(this.undo, this.changedChip)) {
-            if (b.visible) {
-                right = Math.min(right, b.x - this.left - 4);
-            }
-        }
         for (ButtonComponent b : this.headerButtons) {
             if (b.visible) {
                 right = Math.min(right, b.x - this.left - 4);
@@ -2093,6 +2499,20 @@ public class SettingsPanel extends PanelComponent {
         }
         int titleY = this.mode == null ? 10 : this.headerTop + (this.headerH - 8) / 2;
         return new Box("title", titleX(), titleY, Math.max(1, right - titleX()), 10);
+    }
+
+    /**
+     * Where the title band ends: before the first of the mod's header buttons with the buttons' gap, so no edge or
+     * corner of a plate-drawing family shows behind or between them; the panel's edge without any.
+     */
+    private int headerPlateRight() {
+        int right = this.left + this.width - EDGE;
+        for (ButtonComponent b : this.headerButtons) {
+            if (b.visible) {
+                right = Math.min(right, b.x - HEADER_GAP);
+            }
+        }
+        return right;
     }
 
     private Box footerBox() {
@@ -2108,15 +2528,24 @@ public class SettingsPanel extends PanelComponent {
         Palette p = this.theme.palette();
         FrameStyle frame = this.theme.frame();
         if (this.mode == null) {
-            frame.panel(d, p, this.left, this.top, WIDTH, HEIGHT);
-            frame.header(d, p, this.left + EDGE, this.top + HEADER_Y, WIDTH - 2 * EDGE, HEADER_H);
+            frame.panel(d, p, this.left, this.top, this.width, this.height);
+            frame.header(d, p, this.left + EDGE, this.top + HEADER_Y, headerPlateRight() - this.left - EDGE, HEADER_H);
         } else {
             FullScreen.drawFrame(d, this.theme, this.mode, this.frame, true, this.look.isBarsOnly());
         }
         Box titleAt = at(titleBox());
-        // A title that does not fit whole is dropped, not cut to "...": the rail's selected tab already names the page.
         if (TextMeasure.width(this.title) <= titleAt.w()) {
             d.textIn(this.title, titleAt, p.text());
+        } else {
+            d.textFit(this.title, titleAt.x(), titleAt.y(), titleAt.w(), p.text());
+        }
+        if (!this.railOn) {
+            return;
+        }
+        IconArt badgeArt = shownBadge();
+        if (badgeArt != null && badgeArt.width() > 0) {
+            badgeArt.draw(d, this.left + this.railX + (this.railW - badgeArt.width()) / 2,
+                    this.badgeY + (BADGE_H - badgeArt.height()) / 2, p.text(), 1F);
         }
         int rule = Shapes.alpha(p.textFaint(), 0x60);
         d.fill(this.left + this.railX + this.railW + 1, this.top + this.bodyY, this.left + this.railX + this.railW + 2,
@@ -2195,6 +2624,9 @@ public class SettingsPanel extends PanelComponent {
         @Override
         protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
             place();
+            if (!this.focused) {
+                this.parts.forEach(part -> part.focused = false);
+            }
             for (BaseComponent part : this.parts) {
                 part.draw(d, theme, mx, my, this.delta);
             }
@@ -2204,7 +2636,60 @@ public class SettingsPanel extends PanelComponent {
         public boolean mouseClicked(double mx, double my, int button) {
             place();
             for (BaseComponent part : this.parts) {
+                part.focused = this.focused && part.visible && part.active && part.takesFocus() && part.isOver(mx, my);
+            }
+            for (BaseComponent part : this.parts) {
                 if (part.visible && part.mouseClicked(mx, my, button)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        protected boolean takesFocus() {
+            return this.parts.stream().anyMatch(BaseComponent::takesFocus);
+        }
+
+        @Override
+        public boolean keyPressed(InputKey key, boolean shift) {
+            for (BaseComponent part : this.parts) {
+                if (part.focused && part.keyPressed(key, shift)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        protected boolean capturesKeys() {
+            return this.parts.stream().anyMatch(part -> part.focused && part.capturesKeys());
+        }
+
+        @Override
+        public boolean keyCaptured(KeyPress key) {
+            for (BaseComponent part : this.parts) {
+                if (part.focused && part.capturesKeys() && part.keyCaptured(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean keyReleasedCaptured(KeyPress key) {
+            for (BaseComponent part : this.parts) {
+                if (part.focused && part.keyReleasedCaptured(key)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean charTyped(int codepoint) {
+            for (BaseComponent part : this.parts) {
+                if (part.focused && part.charTyped(codepoint)) {
                     return true;
                 }
             }

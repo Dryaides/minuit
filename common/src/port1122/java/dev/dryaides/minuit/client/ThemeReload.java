@@ -45,6 +45,10 @@ public final class ThemeReload implements IResourceManagerReloadListener {
 
     private static final Logger LOG = LogManager.getLogger("minuit");
 
+    static {
+        dev.dryaides.minuit.internal.GameLog.to(LOG::info);
+    }
+
     /** {@code assets/<namespace>/minuit/<path>.json}. */
     private static final Pattern FILE = Pattern.compile("assets/([a-z0-9_.-]+)/" + ThemeFiles.ROOT + "/(.+\\.json)");
 

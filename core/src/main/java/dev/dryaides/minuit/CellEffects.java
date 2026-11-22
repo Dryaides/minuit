@@ -14,6 +14,8 @@ final class CellEffects<T> {
     int maxLift;
     int liftedTop;
     int liftedBottom;
+    /** True when a cell drew an outline, a glow or a grow at the last frame. */
+    boolean outward;
 
     void set(On on, Effect[] effects) {
         this.declared.set(on, effects == null ? new Effect[0] : effects);
@@ -32,9 +34,14 @@ final class CellEffects<T> {
         return this.declared.bleedBottom();
     }
 
+    Insets bleed() {
+        return this.declared.bleed();
+    }
+
     /** Starts a frame. */
     void frame() {
         this.maxLift = 0;
+        this.outward = false;
     }
 
     /** Forgets the items' runners: the items changed. */
@@ -43,7 +50,7 @@ final class CellEffects<T> {
     }
 
     /** Steps {@code item}'s runners with the states {@code held} sets; null when it shows nothing. */
-    EffectSet step(T item, Box cell, int held, FrameStyle frame, boolean jump, long now) {
+    EffectSet step(T item, Box cell, int held, FrameStyle frame, boolean jump, boolean bouncy, long now) {
         EffectSet s = this.live.get(item);
         if (s == null) {
             if (held == 0) {
@@ -52,11 +59,12 @@ final class CellEffects<T> {
             s = this.declared.fresh();
             this.live.put(item, s);
         }
-        boolean moving = s.step(frame, held, jump, now);
-        if (held == 0 && !moving && s.lift == 0 && s.tint == 0F) {
+        boolean moving = s.step(frame, held, jump, bouncy, now);
+        if (held == 0 && !moving && !s.shows()) {
             this.live.remove(item);
             return null;
         }
+        this.outward |= s.outward() > 0;
         if (s.lift > this.maxLift) {
             this.maxLift = s.lift;
             this.liftedTop = cell.y();
@@ -88,6 +96,7 @@ final class CellEffects<T> {
             Palette p = theme.palette();
             theme.frame().plate(d, p, cell.x() + 1, cell.y() + 1, cell.w() - 2, cell.h() - 2, RowLook.tint(p, s.tint), 0);
         }
+        EffectSet.drawRings(d, theme, s, cell.x(), cell.y(), cell.w(), cell.h());
         if (s.lift > 0) {
             d.pop();
         }

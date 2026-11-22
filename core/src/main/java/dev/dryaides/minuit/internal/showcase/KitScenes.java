@@ -20,6 +20,7 @@ import dev.dryaides.minuit.HudAnchor;
 import dev.dryaides.minuit.HudLayer;
 import dev.dryaides.minuit.HudPanel;
 import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.IconArt;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.LabeledButtonRowComponent;
 import dev.dryaides.minuit.ListComponent;
@@ -28,6 +29,7 @@ import dev.dryaides.minuit.NoticeComponent;
 import dev.dryaides.minuit.On;
 import dev.dryaides.minuit.PageStackComponent;
 import dev.dryaides.minuit.Palette;
+import dev.dryaides.minuit.PlayerListPart;
 import dev.dryaides.minuit.ProgressComponent;
 import dev.dryaides.minuit.Rarity;
 import dev.dryaides.minuit.RewardStripComponent;
@@ -47,6 +49,7 @@ import dev.dryaides.minuit.Theme;
 import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.TipCardComponent;
 import dev.dryaides.minuit.TipFrame;
+import dev.dryaides.minuit.client.ClientPlayers;
 import dev.dryaides.minuit.TipStat;
 import dev.dryaides.minuit.ToggleComponent;
 import dev.dryaides.minuit.UnitFrameComponent;
@@ -54,6 +57,7 @@ import dev.dryaides.minuit.VanillaHud;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Card;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Stage;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -65,9 +69,9 @@ public final class KitScenes {
     /** The scenes this class draws, in the order {@link Showcase} lists them. */
     public static final List<String> IDS = List.of("attitude/horizon", "checklist/quest", "rewardstrip/daily",
             "dialogue/answers", "unitframe/party", "tipcard/perks", "editablelabel/name", "notice/variants",
-            "labeledbuttonrow/rows", "scene3d/globe", "button/confirm", "toggle/caption", "settings/sections", "pages/stack",
-            "progress/segments", "button/cooldown", "hud/panel", "tooltip/kit", "effects/lift", "effects/cells", "textstyle/paragraphs",
-            "particles/ambient");
+            "labeledbuttonrow/rows", "scene3d/globe", "button/confirm", "toggle/caption", "settings/sections", "settings/rows", "pages/stack",
+            "progress/segments", "button/cooldown", "hud/panel", "tooltip/kit", "effects/lift", "effects/cells", "effects/more", "effects/fade", "textstyle/paragraphs",
+            "particles/ambient", "playerlist/tab");
 
     private static final int PAD = SiteScenes.PAD;
 
@@ -139,6 +143,11 @@ public final class KitScenes {
                 c.put(new TipCardComponent(c.place(138, 8, 0, 0), perk("Angler", "fishing_rod", "Bites come 20% sooner", false)));
                 return card(id, t, c);
             }
+            case "playerlist/tab": {
+                Card c = new Card(t, 200, 130);
+                c.put(new LivePlayerList(c.place(8, 8, 0, 0)));
+                return card(id, t, c);
+            }
             case "editablelabel/name": {
                 Card c = new Card(t, 184, 16 + 16 + EditableLabelComponent.ERROR_LINE + 4);
                 c.put(new EditableLabelComponent(c.place(10, 8, 164, 16), "Survival with friends",
@@ -191,6 +200,9 @@ public final class KitScenes {
             case "settings/sections":
                 return new Stage(id, t, SettingsPanel.WIDTH + 2 * PAD, SettingsPanel.HEIGHT + 2 * PAD, 0, 0, -100, -100, 6)
                         .panel(sections(t));
+            case "settings/rows":
+                return new Stage(id, t, SettingsPanel.WIDTH + 2 * PAD, SettingsPanel.HEIGHT + 2 * PAD, 0, 0, -100, -100, 6)
+                        .panel(rows(t));
             case "pages/stack":
                 return pages(id, t);
             case "progress/segments": {
@@ -207,8 +219,8 @@ public final class KitScenes {
             }
             case "button/cooldown": {
                 Card c = new Card(t, 236, 36);
-                c.put(new ButtonComponent(c.place(8, 8, 110, 20), "Fireball", () -> { }).cooldown(1F / 3F));
-                c.put(new ButtonComponent(c.place(124, 8, 104, 20), "Dash", () -> { }));
+                c.put(new Cooling(c.place(8, 8, 110, 20), "Fireball", 60));
+                c.put(new Cooling(c.place(124, 8, 104, 20), "Dash", 30));
                 return card(id, t, c);
             }
             case "hud/panel": {
@@ -260,7 +272,7 @@ public final class KitScenes {
                 rows.cellEffect(On.HOVER, Effects.tint(0.5F));
                 TextComponent note = c.put(new TextComponent(c.place(164, 86, 64, 16), "Hello"));
                 note.plate(Palette.Role.ACCENT);
-                note.effect(On.APPEAR, Effects.fade()).effect(On.DISAPPEAR, Effects.fade());
+                note.effect(On.APPEAR, Effects.fade().ms(300)).effect(On.DISAPPEAR, Effects.fade().ms(300));
                 c.put(new ButtonComponent(c.place(164, 62, 64, 20), "Toggle", () -> {
                     if (note.visible()) {
                         note.disappear();
@@ -268,6 +280,50 @@ public final class KitScenes {
                         note.appear();
                     }
                 }));
+                return card(id, t, c);
+            }
+            case "effects/fade": {
+                Card c = new Card(t, 252, 124);
+                int[] lengths = {90, 150, 300};
+                List<BaseComponent> faders = new ArrayList<>();
+                for (int i = 0; i < lengths.length; i++) {
+                    int x = 8 + i * 80;
+                    int ms = lengths[i];
+                    c.put(new TextComponent(c.place(x, 8, 72, 14), ms + " ms")).align(TextComponent.Align.CENTER);
+                    TextComponent note = c.put(new TextComponent(c.place(x, 28, 72, 16), "Hello"));
+                    note.plate(Palette.Role.ACCENT);
+                    note.effect(On.APPEAR, Effects.fade().ms(ms)).effect(On.DISAPPEAR, Effects.fade().ms(ms));
+                    CardComponent popup = c.put(new CardComponent(c.place(x, 52, 72, 44)).title("Popup").text("Fades"));
+                    popup.effect(On.APPEAR, Effects.fade().ms(ms)).effect(On.DISAPPEAR, Effects.fade().ms(ms));
+                    faders.add(note);
+                    faders.add(popup);
+                }
+                c.put(new ButtonComponent(c.place(8, 102, 236, 18), "Fade all", () -> {
+                    boolean shown = faders.get(0).visible();
+                    for (BaseComponent f : faders) {
+                        if (shown) {
+                            f.disappear();
+                        } else {
+                            f.appear();
+                        }
+                    }
+                }));
+                return card(id, t, c);
+            }
+            case "effects/more": {
+                Card c = new Card(t, 236, 132);
+                c.put(new ButtonComponent(c.place(8, 10, 70, 20), "Outline", () -> { })).effect(On.HOVER, Effects.outline(1));
+                c.put(new ButtonComponent(c.place(86, 10, 70, 20), "Accent", () -> { }))
+                        .effect(On.HOVER, Effects.outline(2).color(Palette.Role.ACCENT));
+                c.put(new ButtonComponent(c.place(164, 10, 64, 20), "Glow", () -> { })).effect(On.HOVER, Effects.glow(2));
+                c.put(new CardComponent(c.place(8, 42, 100, 40)).title("Grow").text("On hover"))
+                        .effect(On.HOVER, Effects.grow(2));
+                TextComponent target = c.put(new TextComponent(c.place(8, 100, 220, 20), "Target"));
+                target.plate(Palette.Role.ACCENT);
+                c.put(new ButtonComponent(c.place(120, 42, 52, 20), "Shake", () -> target.fire(Effects.shake(2))));
+                c.put(new ButtonComponent(c.place(176, 42, 52, 20), "Pulse", () -> target.fire(Effects.pulse(4))));
+                c.put(new ButtonComponent(c.place(120, 66, 108, 20), "Glow once",
+                        () -> target.fire(Effects.glow(3).ms(180))));
                 return card(id, t, c);
             }
             case "textstyle/paragraphs": {
@@ -302,6 +358,42 @@ public final class KitScenes {
         return m.add(s);
     }
 
+    /**
+     * One page that shows each row shape once. The centred page keeps one column whatever columns() asks, so the
+     * row that spans columns looks like its neighbours here; it only differs on a full-screen page wider than two
+     * columns (the Full screen edge entry).
+     * The fog toggle greys the row declared above it and lengthens the report row's description to two lines.
+     */
+    private static SettingsPanel rows(Theme t) {
+        SettingsModel m = new SettingsModel();
+        Setting<Integer> stars = setting(m, "stars", 0);
+        Setting<Integer> shading = setting(m, "shading", 1);
+        Setting<Integer> relief = setting(m, "relief", 3);
+        Setting<Integer> mist = setting(m, "mist", 4);
+        Setting<Integer> density = setting(m, "density", 40);
+        Setting<Boolean> fog = setting(m, "fog", false);
+        Setting<Boolean> report = setting(m, "report", true);
+        m.begin();
+        return new SettingsPanel(t, McScenes.words, PAD, PAD, m, "World options", () -> { }, null)
+                .rail(true)
+                .density(SettingsPanel.Density.COMFORTABLE)
+                .tab("world", Icon.CHIP, "World")
+                .columns(2, 0)
+                .choice(stars, "One line row", null, "Auto", "0", "1", "2", "3", "4", "5").oneLine()
+                .choice(shading, "Stacked row", "The control sits under the text", "Flat", "Smooth", "Fancy").stacked()
+                .choice(relief, "Spans columns on a full-screen page", "One column here: looks like its neighbours", "Auto", "Off", "1", "2", "3")
+                .spanColumns()
+                .choice(mist, "Choice with stops", "Click a cell to pick it", "Clear", "Light", "Haze", "Thick", "Dense")
+                .slider(density, "Greyed until Fog is on", "Fog thickness", 0, 100, 10, null)
+                .enabledWhen(fog::get)
+                .toggle(fog, "Fog", "Turns the row above on")
+                .toggle(report, "Live description", "Placeholder")
+                .descriptionFrom(() -> fog.get()
+                        ? "Fog is on: it hides the edge of the world and thickens with distance, so no seam shows"
+                        + " between the loaded chunks and the sky"
+                        : "Fog is off");
+    }
+
     /** A one-tab world page in four sections, as the bench's settings demo builds it. */
     private static SettingsPanel sections(Theme t) {
         SettingsModel m = new SettingsModel();
@@ -315,7 +407,7 @@ public final class KitScenes {
         Setting<Boolean> shadows = setting(m, "shadows", false);
         m.begin();
         return new SettingsPanel(t, McScenes.words, PAD, PAD, m, "World options", () -> { }, null)
-                .footer("minuit 2.2.1")
+                .footer("minuit 2.2.0")
                 .tab("world", Icon.CHIP, "World")
                 .section("terrain", "Terrain")
                 .toggle(caves, "Caves", "Carves caves under the surface")
@@ -368,7 +460,47 @@ public final class KitScenes {
         return card(id, t, c);
     }
 
+    /**
+     * A button that starts a cooldown of {@code ticks} game ticks when clicked: the fill runs down and the button is
+     * off until it ends. Timed on the clock, not by counting {@link #tick()}: a showcase page may tick its scenes more
+     * than once per game tick.
+     */
+    private static final class Cooling extends ButtonComponent {
+        private final long totalMs;
+        private long startedAt = -1;
+
+        Cooling(Box box, String label, int ticks) {
+            this(box, label, ticks, new Runnable[1]);
+        }
+
+        private Cooling(Box box, String label, int ticks, Runnable[] start) {
+            super(box, label, () -> start[0].run());
+            this.totalMs = ticks * 50L;
+            start[0] = () -> {
+                this.startedAt = BaseComponent.clock().getAsLong();
+                cooldown(1F);
+                disabled(true);
+            };
+        }
+
+        @Override
+        protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+            if (this.startedAt >= 0) {
+                long left = this.totalMs - (BaseComponent.clock().getAsLong() - this.startedAt);
+                if (left <= 0) {
+                    this.startedAt = -1;
+                    cooldown(0F);
+                    disabled(false);
+                } else {
+                    cooldown(left / (float) this.totalMs);
+                }
+            }
+            super.render(d, theme, mx, my, hovered);
+        }
+    }
+
     /** A HUD layer of its own drawn in a card, as the game draws the real one over the world. */
+
     private static final class HudView extends BaseComponent {
         private final HudLayer layer;
         private final VanillaHud hud = new VanillaHud();
@@ -437,7 +569,44 @@ public final class KitScenes {
                 .cornerMark("R")
                 .line(Span.of("Found in a stronghold", Palette.Role.TEXT_SOFT))
                 .item(ItemView.of("minecraft:diamond_sword"))
+                .held()
+                .line(Span.of("Forged by the stronghold smiths.", Palette.Role.TEXT_SOFT))
+                .line(Span.of("Deals extra damage to zombies.", Palette.Role.TEXT_SOFT))
                 .build();
+    }
+
+    /** The game's player list as a tip card, rebuilt each frame so a join, a leave or a new latency shows. */
+    private static final class LivePlayerList extends TipCardComponent {
+        LivePlayerList(Box box) {
+            super(box, null);
+        }
+
+        private static Tip build() {
+            PlayerListPart players = new PlayerListPart(ClientPlayers::listed)
+                    .stat(IconArt.item("minecraft:bone"), 0xFF5555, p -> 0)
+                    .ping();
+            List<Span> info = new ArrayList<>();
+            info.add(Span.of(players.count() + " online", Palette.Role.TEXT_SOFT));
+            if (ClientPlayers.self() != null) {
+                info.add(Span.of(" · " + ClientPlayers.self().latency() + " ms", Palette.Role.TEXT_SOFT));
+            }
+            return Tip.card().center()
+                    .line(Span.of("Players", Palette.Role.TEXT).bold())
+                    .line(info.toArray(new Span[0]))
+                    .rule(Tip.RuleStyle.ORNAMENT)
+                    .part(players)
+                    .rule(Tip.RuleStyle.ORNAMENT)
+                    .build();
+        }
+
+        @Override
+        protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+            Tip next = build();
+            if (!next.equals(tip())) {
+                tip(next);
+            }
+            super.render(d, theme, mx, my, hovered);
+        }
     }
 
     private static Tip perk(String name, String item, String effect, boolean owned) {

@@ -83,10 +83,10 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
             int ch = cell.h();
             f.section(d, p, cx, cy, cw, ch);
             if (selected && rich) {
-                Shapes.ring(d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1, p.accent());
-                Shapes.ring(d, cx - 2, cy - 2, cw + 4, ch + 4, f.corner() + 2, p.accent());
+                RoundShapes.ringFor(f, d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1, p.accent());
+                RoundShapes.ringFor(f, d, cx - 2, cy - 2, cw + 4, ch + 4, f.corner() + 2, p.accent());
             } else if (selected || glow > 0F) {
-                Shapes.ring(d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1,
+                RoundShapes.ringFor(f, d, cx - 1, cy - 1, cw + 2, ch + 2, f.corner() + 1,
                         selected ? p.accent() : Shapes.mix(Shapes.alpha(p.wellEdge(), 0), p.wellEdge(), glow));
             }
             int thumbW = Math.min(cw - 8, (ch - 18) * 16 / 9);
@@ -182,6 +182,21 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
     @Override
     int bleedBottom() {
         return this.cellFx == null ? super.bleedBottom() : Math.max(super.bleedBottom(), this.cellFx.bleedBottom());
+    }
+
+    @Override
+    int bleedLeft() {
+        return this.cellFx == null ? super.bleedLeft() : Math.max(super.bleedLeft(), this.cellFx.bleed().left());
+    }
+
+    @Override
+    int bleedRight() {
+        return this.cellFx == null ? super.bleedRight() : Math.max(super.bleedRight(), this.cellFx.bleed().right());
+    }
+
+    @Override
+    boolean bleedShowing() {
+        return super.bleedShowing() || this.cellFx != null && this.cellFx.outward;
     }
 
     @Override
@@ -296,10 +311,11 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
         }
     }
 
-    /** The cells at rest first, then the lifted ones, so a lifted cell lies over its neighbours. */
+    /** The cells at rest first, then the lifted, ringed or grown ones, so they lie over their neighbours. */
     private void renderWithEffects(Draw d, Theme theme, T over, CellEffects<T> fx) {
         fx.frame();
         boolean jump = motion() == MotionStyle.NONE;
+        boolean bouncy = motion() == MotionStyle.BOUNCY;
         long now = Redraw.quietClock();
         int cursorAt = keyboardOn() ? this.cursor : -1;
         boolean lifted = false;
@@ -310,9 +326,9 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
             Box cell = cell(i);
             int held = (on ? 1 << On.HOVER.ordinal() : 0) | (chosen ? 1 << On.SELECTED.ordinal() : 0)
                     | (i == cursorAt ? 1 << On.FOCUS.ordinal() : 0);
-            EffectSet s = this.active ? fx.step(item, cell, held, theme.frame(), jump, now) : null;
+            EffectSet s = this.active ? fx.step(item, cell, held, theme.frame(), jump, bouncy, now) : null;
             float glow = this.glows.of(item, on);
-            if (s != null && s.lift > 0) {
+            if (s != null && (s.lift > 0 || s.outward() > 0)) {
                 lifted = true;
                 continue;
             }
@@ -326,7 +342,7 @@ public class GridComponent<T> extends BaseComponent implements Deselectable {
         for (int i = 0; i < this.items.size(); i++) {
             T item = this.items.get(i);
             EffectSet s = fx.of(item);
-            if (s == null || s.lift == 0) {
+            if (s == null || s.lift == 0 && s.outward() == 0) {
                 continue;
             }
             Box cell = cell(i);

@@ -17,7 +17,7 @@ public final class BubbleLayer {
     }
 
     public static void render(PoseStack pose, float partial) {
-        if (WorldBubbles.said().isEmpty() && !WorldTags.any()) {
+        if (WorldBubbles.quiet() && !WorldTags.any()) {
             return;
         }
         GuiDraw d = new GuiDraw(pose);

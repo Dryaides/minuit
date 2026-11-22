@@ -60,7 +60,7 @@ public abstract class AdvancementToastMixin {
             this.minuit$spec = AdvancementToasts.spec(type.getDisplayName(), display.getTitle(), this.minuit$kind,
                     display.getIcon());
         }
-        GameToasts.drawAdvancement(new GuiDraw(graphics), null, this.minuit$spec, this.minuit$kind, 0, 0, visibleForMs);
+        GameToasts.drawAdvancement(new GuiDraw(graphics), null, this.minuit$spec, this.minuit$kind, 0, 0, visibleForMs, toasts.getNotificationDisplayTimeMultiplier());
         if (!this.playedSound && visibleForMs > 0L) {
             this.playedSound = true;
             if (this.minuit$kind == GameToasts.Kind.CHALLENGE) {

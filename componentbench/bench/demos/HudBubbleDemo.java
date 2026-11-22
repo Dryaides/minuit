@@ -4,6 +4,10 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.BubbleStyle;
 import dev.dryaides.minuit.HudBubble;
+import dev.dryaides.minuit.client.WorldBubbles;
+import dev.dryaides.minuit.internal.BubbleFrame;
+
+import java.util.List;
 
 /** A bubble with no panel and no entity, as on a mod's HUD. */
 public final class HudBubbleDemo implements Demo {
@@ -12,6 +16,18 @@ public final class HudBubbleDemo implements Demo {
 
     private static void show(bench.api.Scene s, HudBubble b, int x, int y) {
         s.paint((d, t) -> b.draw(d, x, y, W, H, 0));
+    }
+
+    /** Three lines from one player, the newest {@code newestMillis} old; the tail points at 110, 124. */
+    private static void stack(bench.api.Scene s, long newestMillis) {
+        long now = 1_000_000L;
+        List<WorldBubbles.Said> said = List.of(
+                new WorldBubbles.Said(1, "anyone up for the nether?", 200, now - 4000, BubbleStyle.CLASSIC),
+                new WorldBubbles.Said(1, "found diamonds at y -58, bring a pickaxe", 200, now - 2000, BubbleStyle.CLASSIC),
+                new WorldBubbles.Said(1, "come see", 200, now - newestMillis - 1000, BubbleStyle.CLASSIC));
+        List<WorldBubbles.Said> shown = newestMillis == 0 ? said : List.of(said.get(0), said.get(1),
+                new WorldBubbles.Said(1, "come see", 200, now - newestMillis, BubbleStyle.CLASSIC));
+        s.paint((d, t) -> BubbleFrame.drawStack(d, shown, 110, 124, W, 130, now, false));
     }
 
     @Override
@@ -68,6 +84,8 @@ public final class HudBubbleDemo implements Demo {
             b.say("No fade", 20);
             show(s, b, 110, 50);
         });
+        stage.state("three chat lines stacked", W, 130, s -> stack(s, 0));
+        stage.state("stack rising under a new line", W, 130, s -> stack(s, 60));
         stage.state("logic", W, 24, s -> {
             HudBubble b = new HudBubble();
             b.say("One", 3);

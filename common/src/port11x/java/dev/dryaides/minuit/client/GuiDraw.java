@@ -6,12 +6,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import com.mojang.math.Vector3f;
 import com.mojang.math.Vector4f;
+import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.Draw;
 import dev.dryaides.minuit.EntityView;
 import dev.dryaides.minuit.ItemView;
 import dev.dryaides.minuit.RichText;
+import dev.dryaides.minuit.Span;
 import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
+import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
 import dev.dryaides.minuit.port.mc.EntityDraw;
 import dev.dryaides.minuit.port.mc.GameIds;
@@ -77,6 +82,11 @@ public final class GuiDraw extends Draw {
         return this.pose;
     }
 
+    /** Measures text only: for tooltip parts the game sizes before it hands them a renderer. */
+    static GuiDraw measure() {
+        return new GuiDraw(null);
+    }
+
     public int guiWidth() {
         return Minecraft.getInstance().getWindow().getGuiScaledWidth();
     }
@@ -108,7 +118,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(String itemId, int x, int y) {
         ItemStack stack = byId(itemId);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             renderItem(stack, x, y);
         }
     }
@@ -122,7 +132,7 @@ public final class GuiDraw extends Draw {
     }
 
     /** The view's own stack, else one of its id with its count. */
-    private static ItemStack stack(ItemView item) {
+    static ItemStack stack(ItemView item) {
         if (item.stack() instanceof ItemStack own) {
             return own;
         }
@@ -138,7 +148,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void item(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             renderItem(stack, x, y);
         }
     }
@@ -146,7 +156,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             posed(() -> items().renderGuiItemDecorations(this.font, stack, x, y));
         }
     }
@@ -154,7 +164,7 @@ public final class GuiDraw extends Draw {
     @Override
     public void itemDecorations(ItemView item, int x, int y, String count) {
         ItemStack stack = stack(item);
-        if (!stack.isEmpty()) {
+        if (!stack.isEmpty() && itemShown()) {
             // an empty string hides the count: the game draws its own for a null one
             posed(() -> items().renderGuiItemDecorations(this.font, stack, x, y, count == null ? "" : count));
         }
@@ -168,9 +178,42 @@ public final class GuiDraw extends Draw {
         if (stack.isEmpty() || screen == null) {
             return false;
         }
-        unscaled(() -> screen.renderTooltip(this.pose, screen.getTooltipFromItem(stack), stack.getTooltipImage(),
-                screenX(mx), screenY(my)));
+        unscaled(() -> TipPipe.item(screen, this.pose, stack, screenX(mx), screenY(my)));
         return true;
+    }
+
+    /** The game's item tooltip lines, colours and formats kept; null without an open screen, as {@link #itemTooltip}, or when all are blank. */
+    @Override
+    public List<List<Span>> itemTip(ItemView item) {
+        ItemStack stack = stack(item);
+        if (stack.isEmpty()) {
+            return null;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        ItemTipLines out = new ItemTipLines();
+        for (Component line : stack.getTooltipLines(mc.player, mc.options.advancedItemTooltips
+                ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED : net.minecraft.world.item.TooltipFlag.Default.NORMAL)) {
+            out.line();
+            line.visit((style, text) -> {
+                net.minecraft.network.chat.TextColor c = style.getColor();
+                out.run(text, c == null ? ItemTipLines.NO_COLOR : c.getValue(), style.isBold(), style.isItalic(),
+                        style.isUnderlined(), style.isStrikethrough(), style.isObfuscated());
+                return java.util.Optional.empty();
+            }, Style.EMPTY);
+        }
+        return out.lines();
+    }
+
+    /** The open screen places the tip; {@code area} is not used here. None over the HUD, as {@link #itemTooltip}. */
+    @Override
+    public boolean tip(Tip tip, int mx, int my, Theme theme, Box area) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen == null) {
+            return false;
+        }
+        boolean[] drawn = new boolean[1];
+        unscaled(() -> drawn[0] = TipPipe.render(screen, this.pose, this.font, tip, screenX(mx), screenY(my), theme));
+        return drawn[0];
     }
 
     @Override

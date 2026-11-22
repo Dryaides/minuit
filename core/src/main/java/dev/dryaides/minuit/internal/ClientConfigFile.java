@@ -31,7 +31,9 @@ import java.util.Set;
  *  "ownLook": ["sesame"],
  *  "reducedMotion": false, "motion": "bouncy",
  *  "containerTab": {"shown": true, "offsetX": 0, "offsetY": 0},
- *  "itemTips": "game", "wholeGame": false, "hudMode": "minimal", "gameToasts": "themed"}</pre>
+ *  "itemTips": "game", "wholeGame": false, "hudMode": "minimal", "gameToasts": "themed",
+ *  "toastLeave": "slide", "heldItemCard": true, "chatBubbles": true, "chatBubbleMax": 3, "peekOnDrag": false,
+ *  "bedrockHotbar": true}</pre>
  *
  * <p>{@code reducedMotion} sets {@link dev.dryaides.minuit.BaseComponent#reducedMotion} for every
  * animated widget. {@code motion} (none, subtle, bouncy) is the player's {@link MotionStyle} over every
@@ -41,7 +43,13 @@ import java.util.Set;
  * {@code themedItemTips} flag reads true as themed and false as game. {@code wholeGame} restyles
  * the game's own screens from textures drawn in the player's theme
  * ({@link WholeGame}); absent, off. {@code gameToasts} (game, vanilla, themed) is who draws toasts
- * ({@link GameToasts}); absent, game. {@code hudMode} (minimal, immersive) is the player's {@link HudMode};
+ * ({@link GameToasts}); absent, game. {@code toastLeave} (slide, fade) is how a toast minuit draws leaves
+ * ({@link ToastLeave}); absent, fade. {@code heldItemCard} true or false is the player's choice for the held item
+ * card; absent, no choice (off unless a mod turns it on). {@code chatBubbles} true shows a player's chat line as a
+ * bubble over the speaker; absent, off. {@code chatBubbleMax} (1 to 5) is how many of those bubbles stack over one
+ * speaker before the oldest goes; absent, 3. {@code peekOnDrag} false keeps every screen whole while a value is dragged,
+ * whatever its mod asked ({@code PanelComponent.peekOnDrag}); absent, on. {@code bedrockHotbar} true lifts the game's
+ * hotbar and the bars above it to where Bedrock Edition draws them ({@link BedrockHotbar}); absent, off. {@code hudMode} (minimal, immersive) is the player's {@link HudMode};
  * absent, full.
  *
  * <p>The shape before per-mod choices, {@code {"theme": {...}}}, reads as the global choice; its
@@ -81,23 +89,81 @@ public final class ClientConfigFile {
     public record Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
                            ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
                            HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
-                           GameToasts gameToasts) {
+                           GameToasts gameToasts, ToastLeave toastLeave, Boolean heldItemCard,
+                           boolean chatBubbles, boolean peekOnDrag, boolean bedrockHotbar, int chatBubbleMax) {
         public static final int FACE_OPACITY_DEFAULT = 80;
         public static final int FACE_OPACITY_MIN = 0;
         public static final int FACE_OPACITY_MAX = 100;
         public static final int FULL_SCREEN_DIM_DEFAULT = 75;
         public static final int FULL_SCREEN_DIM_MIN = 0;
         public static final int FULL_SCREEN_DIM_MAX = 100;
+        public static final int CHAT_BUBBLE_MAX_DEFAULT = 3;
+        public static final int CHAT_BUBBLE_MAX_MIN = 1;
+        public static final int CHAT_BUBBLE_MAX_MAX = 5;
 
         public static final Settings NONE = new Settings(ThemeChoices.NONE, false, null, TabPlace.DEFAULT,
                 ItemTips.GAME, null, false, 0, HudMode.FULL, FACE_OPACITY_DEFAULT, true, FULL_SCREEN_DIM_DEFAULT,
-                GameToasts.GAME);
+                GameToasts.GAME, ToastLeave.FADE, null, false, true, false, CHAT_BUBBLE_MAX_DEFAULT);
 
         public Settings {
             itemTips = itemTips == null ? ItemTips.GAME : itemTips;
             gameToasts = gameToasts == null ? GameToasts.GAME : gameToasts;
+            toastLeave = toastLeave == null ? ToastLeave.FADE : toastLeave;
             faceOpacity = Math.max(FACE_OPACITY_MIN, Math.min(FACE_OPACITY_MAX, faceOpacity));
             fullScreenDim = Math.max(FULL_SCREEN_DIM_MIN, Math.min(FULL_SCREEN_DIM_MAX, fullScreenDim));
+            chatBubbleMax = Math.max(CHAT_BUBBLE_MAX_MIN, Math.min(CHAT_BUBBLE_MAX_MAX, chatBubbleMax));
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts, ToastLeave toastLeave, Boolean heldItemCard, boolean chatBubbles,
+                        boolean peekOnDrag, boolean bedrockHotbar) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, toastLeave, heldItemCard, chatBubbles,
+                    peekOnDrag, bedrockHotbar, CHAT_BUBBLE_MAX_DEFAULT);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts, ToastLeave toastLeave, Boolean heldItemCard, boolean chatBubbles,
+                        boolean peekOnDrag) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, toastLeave, heldItemCard, chatBubbles,
+                    peekOnDrag, false);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts, ToastLeave toastLeave) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, toastLeave, null);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts, ToastLeave toastLeave, Boolean heldItemCard) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, toastLeave, heldItemCard, false);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts, ToastLeave toastLeave, Boolean heldItemCard, boolean chatBubbles) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, toastLeave, heldItemCard, chatBubbles, true);
+        }
+
+        public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
+                        ItemTips itemTips, String background, boolean wholeGame, int uiScaleSteps,
+                        HudMode hudMode, int faceOpacity, boolean fullScreenBlur, int fullScreenDim,
+                        GameToasts gameToasts) {
+            this(choices, reducedMotion, motion, containerTab, itemTips, background, wholeGame, uiScaleSteps, hudMode,
+                    faceOpacity, fullScreenBlur, fullScreenDim, gameToasts, ToastLeave.FADE);
         }
 
         public Settings(ThemeChoices choices, boolean reducedMotion, MotionStyle motion, TabPlace containerTab,
@@ -140,17 +206,20 @@ public final class ClientConfigFile {
 
         public Settings withChoices(ThemeChoices picked) {
             return new Settings(picked, this.reducedMotion, this.motion, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withReducedMotion(boolean value) {
             return new Settings(this.choices, value, this.motion, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withMotion(MotionStyle value) {
             return new Settings(this.choices, this.reducedMotion, value, this.containerTab, this.itemTips, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         /** True when the game's tooltips and minuit's tips wear the theme. */
@@ -160,51 +229,101 @@ public final class ClientConfigFile {
 
         public Settings withItemTips(ItemTips value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, value, this.background,
-                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withWholeGame(boolean value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, value, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.background, value, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withHudMode(HudMode mode) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, this.uiScaleSteps, mode == null || mode == HudMode.HIDDEN ? HudMode.FULL : mode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.background, this.wholeGame, this.uiScaleSteps, mode == null || mode == HudMode.HIDDEN ? HudMode.FULL : mode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withUiScaleSteps(int steps) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, steps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.background, this.wholeGame, steps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withBackground(String id) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    id == null || id.equals(ScreenBackground.NONE) ? null : id, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    id == null || id.equals(ScreenBackground.NONE) ? null : id, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withFaceOpacity(int percent) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
-                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, percent, this.fullScreenBlur, this.fullScreenDim, this.gameToasts);
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, percent, this.fullScreenBlur, this.fullScreenDim, this.gameToasts,
+                    this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withFullScreenBlur(boolean value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
                     this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, value, this.fullScreenDim,
-                    this.gameToasts);
+                    this.gameToasts, this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         public Settings withFullScreenDim(int percent) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
                     this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
-                    percent, this.gameToasts);
+                    percent, this.gameToasts, this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
         }
 
         /** Who draws toasts ({@link GameToasts}); the game's own by default. */
         public Settings withGameToasts(GameToasts value) {
             return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
                     this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
-                    this.fullScreenDim, value);
+                    this.fullScreenDim, value, this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
+        }
+
+        /** How a toast minuit draws leaves ({@link ToastLeave}); a fade by default. */
+        public Settings withToastLeave(ToastLeave value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, value, this.heldItemCard, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
+        }
+
+        /** The player's own choice for the held item card, or null while they have set nothing (then off, unless a mod turns it on). */
+        public Settings withHeldItemCard(Boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, this.toastLeave, value, this.chatBubbles, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
+        }
+
+        /** Whether a player's chat line shows as a bubble over the speaker; off by default. */
+        public Settings withChatBubbles(boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, this.toastLeave, this.heldItemCard, value, this.peekOnDrag, this.bedrockHotbar, this.chatBubbleMax);
+        }
+
+        /** Whether a screen whose author asked for it fades while the player drags a value; on by default. */
+        public Settings withPeekOnDrag(boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, this.toastLeave, this.heldItemCard, this.chatBubbles, value, this.bedrockHotbar, this.chatBubbleMax);
+        }
+
+        /** Whether the game's hotbar sits where Bedrock Edition draws it ({@link BedrockHotbar}); off by default. */
+        public Settings withBedrockHotbar(boolean value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag,
+                    value, this.chatBubbleMax);
+        }
+
+        /** How many chat bubbles stack over one player before the oldest goes; 3 by default. */
+        public Settings withChatBubbleMax(int value) {
+            return new Settings(this.choices, this.reducedMotion, this.motion, this.containerTab, this.itemTips,
+                    this.background, this.wholeGame, this.uiScaleSteps, this.hudMode, this.faceOpacity, this.fullScreenBlur,
+                    this.fullScreenDim, this.gameToasts, this.toastLeave, this.heldItemCard, this.chatBubbles, this.peekOnDrag,
+                    this.bedrockHotbar, value);
         }
     }
 
@@ -219,6 +338,12 @@ public final class ClientConfigFile {
             }
             boolean wholeGame = flag(root, "wholeGame");
             GameToasts gameToasts = GameToasts.parse(string(root, "gameToasts"));
+            ToastLeave toastLeave = ToastLeave.parse(string(root, "toastLeave"));
+            boolean chatBubbles = flag(root, "chatBubbles");
+            boolean peekOnDrag = !root.has("peekOnDrag") || flag(root, "peekOnDrag");
+            boolean bedrockHotbar = flag(root, "bedrockHotbar");
+            int bubbleMax = root.has("chatBubbleMax") ? integer(root, "chatBubbleMax") : Settings.CHAT_BUBBLE_MAX_DEFAULT;
+            Boolean heldItemCard = root.has("heldItemCard") ? Boolean.valueOf(flag(root, "heldItemCard")) : null;
             MotionStyle motion = MotionStyle.parse(string(root, "motion"));
             TabPlace tab = tabPlace(root.get("containerTab"));
             String background = string(root, "background");
@@ -231,7 +356,7 @@ public final class ClientConfigFile {
                 ThemeChoice old = choice(root.get("theme"));
                 return new Settings(new ThemeChoices(old == null || old.family().equals(OLD_OWN) ? null : old, Map.of()),
                         reduced, motion, tab, itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim,
-                        gameToasts);
+                        gameToasts, toastLeave, heldItemCard, chatBubbles, peekOnDrag, bedrockHotbar, bubbleMax);
             }
             Map<String, ThemeChoice> mods = new LinkedHashMap<>();
             if (root.get("mods") instanceof JsonObject byMod) {
@@ -247,7 +372,7 @@ public final class ClientConfigFile {
             }
             return new Settings(new ThemeChoices(choice(root.get("global")), mods, ownLook), reduced, motion, tab,
                     itemTips, background, wholeGame, uiScale, hudMode, faceOpacity, blur, dim,
-                        gameToasts);
+                        gameToasts, toastLeave, heldItemCard, chatBubbles, peekOnDrag, bedrockHotbar, bubbleMax);
         } catch (JsonParseException | IllegalStateException e) {
             return Settings.NONE;
         }
@@ -280,6 +405,24 @@ public final class ClientConfigFile {
         root.addProperty("wholeGame", settings.wholeGame());
         if (settings.gameToasts() != GameToasts.GAME) {
             root.addProperty("gameToasts", settings.gameToasts().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (settings.toastLeave() != ToastLeave.FADE) {
+            root.addProperty("toastLeave", settings.toastLeave().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (settings.heldItemCard() != null) {
+            root.addProperty("heldItemCard", settings.heldItemCard());
+        }
+        if (settings.chatBubbles()) {
+            root.addProperty("chatBubbles", true);
+        }
+        if (settings.chatBubbleMax() != Settings.CHAT_BUBBLE_MAX_DEFAULT) {
+            root.addProperty("chatBubbleMax", settings.chatBubbleMax());
+        }
+        if (!settings.peekOnDrag()) {
+            root.addProperty("peekOnDrag", false);
+        }
+        if (settings.bedrockHotbar()) {
+            root.addProperty("bedrockHotbar", true);
         }
         if (settings.uiScaleSteps() != 0) {
             root.addProperty("uiScale", settings.uiScaleSteps());

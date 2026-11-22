@@ -79,4 +79,13 @@ public final class GameItems implements ItemLookup {
         this.blocks = Collections.unmodifiableList(placed);
         this.items = Collections.unmodifiableList(all);
     }
+
+    @Override
+    public Wear wear(dev.dryaides.minuit.ItemView item) {
+        if (!(item.stack() instanceof ItemStack)) {
+            return null;
+        }
+        ItemStack stack = (ItemStack) item.stack();
+        return stack.isDamageableItem() && stack.getMaxDamage() > 0 ? new Wear(stack.getDamageValue(), stack.getMaxDamage()) : null;
+    }
 }

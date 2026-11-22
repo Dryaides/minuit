@@ -73,6 +73,17 @@ public final class ColorPickerComponent extends BaseComponent {
         return this;
     }
 
+    /**
+     * True: while the player drags the colour square, the hue bar or the alpha bar, the rest of the panel fades so the
+     * world behind the screen shows (see {@link PanelComponent#peekOnDrag}); false keeps the panel whole even where
+     * the panel turns it on. Unset, the panel decides.
+     */
+    @Incubating
+    public ColorPickerComponent peekOnDrag(boolean on) {
+        this.peekChoice = on;
+        return this;
+    }
+
     /** The recent colours, newest first; the picker adds to this list on each commit. */
     public ColorPickerComponent recent(List<Integer> colours) {
         this.recent = colours;
@@ -332,6 +343,7 @@ public final class ColorPickerComponent extends BaseComponent {
             }
             return false;
         }
+        Peek.hold(this, this.peekChoice);
         update(mx, my);
         return true;
     }
@@ -389,6 +401,7 @@ public final class ColorPickerComponent extends BaseComponent {
             return true;
         }
         this.drag = Drag.NONE;
+        Peek.release(this);
         commit();
         return true;
     }

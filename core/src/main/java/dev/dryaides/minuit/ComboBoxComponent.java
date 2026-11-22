@@ -795,7 +795,7 @@ public class ComboBoxComponent<T> extends BaseComponent implements ItemSource {
         }
         drawButtons(d, t, p, frame, active && inField(mx, my) ? buttonAt(mx, my) : NO_BUTTON);
         if (open) {
-            d.overlay(layer, mx, my, (on, x, y) -> layer.draw(on, t, x, y, delta)).onClose(() -> {
+            d.overlay(layer, mx, my, (on, x, y) -> layer.draw(on, t, x, y, delta)).anchor(this).onClose(() -> {
                 BaseComponent.click();
                 close();
             });

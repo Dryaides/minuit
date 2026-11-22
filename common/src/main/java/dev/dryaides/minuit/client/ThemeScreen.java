@@ -54,12 +54,22 @@ public final class ThemeScreen extends MinuitScreen {
             rebuildPanel();
         }, this::closeAll, this.parent == null ? null : this::onClose, () -> show(new DemoScreen(this, this.ownThemeId)),
                 this.model);
+        page.modsUsingMinuit(modId -> show(new ThemeScreen(this, modId)));
         page.itemTips(MinuitClient.itemTips(), MinuitClient::itemTips);
         if (dev.dryaides.minuit.internal.GameToasts.served()) {
             page.gameToasts(MinuitClient.gameToasts(), MinuitClient::gameToasts);
         }
+        page.toastLeave(MinuitClient.toastLeave(), MinuitClient::toastLeave);
+        page.chatBubbles(MinuitClient.chatBubbles(), MinuitClient::chatBubbles);
+        page.chatBubbleMax(MinuitClient.chatBubbleMax(), ClientConfigFile.Settings.CHAT_BUBBLE_MAX_MIN,
+                ClientConfigFile.Settings.CHAT_BUBBLE_MAX_MAX, ClientConfigFile.Settings.CHAT_BUBBLE_MAX_DEFAULT,
+                MinuitClient::chatBubbleMax);
+        page.peekOnDrag(MinuitClient.peekOnDrag(), MinuitClient::peekOnDrag);
         if (wholeGame) {
             page.wholeGame(MinuitClient.wholeGame(), MinuitClient::wholeGame);
+            if (dev.dryaides.minuit.internal.BedrockHotbar.served()) {
+                page.bedrockHotbar(MinuitClient.bedrockHotbar(), MinuitClient::bedrockHotbar);
+            }
         }
         page.background(MinuitClient.background().id(), MinuitClient::background);
         page.faceOpacity(MinuitClient.faceOpacity(), ClientConfigFile.Settings.FACE_OPACITY_MIN,
@@ -70,10 +80,11 @@ public final class ThemeScreen extends MinuitScreen {
                 ClientConfigFile.Settings.FULL_SCREEN_DIM_MAX, ClientConfigFile.Settings.FULL_SCREEN_DIM_DEFAULT,
                 MinuitClient::fullScreenDim);
         // A new scale changes the screen's size in panel pixels: init runs again, on the same model.
-        return page.uiScale(MinuitClient.uiScaleSteps(), steps -> {
+        page.uiScale(MinuitClient.uiScaleSteps(), steps -> {
             MinuitClient.uiScaleSteps(steps);
             show(this);
         });
+        return page.centredIn(screenWidth, screenHeight);
     }
 
     private void closeAll() {

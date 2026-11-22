@@ -14,12 +14,15 @@ class CutTipsTest {
 
     /** A font of 6 px per character, so a 60 px box holds 10 characters. */
     private static final class Font extends Draw {
+        final List<String> drawn = new java.util.ArrayList<>();
+
         @Override
         protected void rect(int x0, int y0, int x1, int y1, int argb) {
         }
 
         @Override
         protected void string(String text, int x, int y, int argb) {
+            this.drawn.add(text);
         }
 
         @Override
@@ -67,6 +70,10 @@ class CutTipsTest {
     }
 
     private static PanelComponent panelWith(BaseComponent widget) {
+        return panelWith(widget, new Font(), 0, 0);
+    }
+
+    private static PanelComponent panelWith(BaseComponent widget, Draw d, int mx, int my) {
         PanelComponent panel = new PanelComponent(Themes.MINIMALIST, (k, a) -> k, 0, 0) {
             {
                 add(widget);
@@ -86,8 +93,7 @@ class CutTipsTest {
             protected void drawBackground(Draw d, int mx, int my) {
             }
         };
-        Draw d = new Font();
-        panel.draw(d, 0, 0, 0F);
+        panel.draw(d, mx, my, 0F);
         return panel;
     }
 
@@ -157,5 +163,44 @@ class CutTipsTest {
         LayoutFindings.begin();
         panelWith(label(new Box("l", 10, 20, 60, 9)));
         assertEquals(0, LayoutFindings.size());
+    }
+
+    /** Since 2.3.0, a hovered cut text scrolls so all of it can be read; the tip that repeated it goes. */
+    @Test
+    void aHoveredCutLabelDrawsItsFullTextInPlaceOfTheCutAndNoTip() {
+        Font hovered = new Font();
+        PanelComponent panel = panelWith(label(new Box("l", 10, 20, 60, 9)), hovered, 30, 24);
+        assertEquals(List.of(LABEL), hovered.drawn);
+        assertNull(panel.tipAt(30, 24));
+        Font away = new Font();
+        panelWith(label(new Box("l", 10, 20, 60, 9)), away, 0, 0);
+        assertEquals(List.of("Steps f..."), away.drawn, "60 px at 6 px a character: 7 letters and the dots");
+    }
+
+    @Test
+    void aScrollRestsOnItsStartThenMovesAtThirtyPixelsASecondThenRestsOnItsEnd() {
+        int travel = 300 - 100;
+        assertEquals(0F, CutScroll.offset(900, travel), "inside the one second start pause");
+        assertEquals(60F, CutScroll.offset(1000 + 2000, travel), 0.01F, "two seconds of motion at 30 px/s");
+        assertEquals(200F, CutScroll.offset(1000 + 7000, travel), "200 px take 6.67 s, then it rests on the end");
+        assertEquals(0F, CutScroll.offset(1000 + 6667 + 1500 + 500, travel), "after the 1.5 s end pause it starts over");
+    }
+
+    /** A setting row tips its own cut description; while that description scrolls, the tip keeps only the rest. */
+    @Test
+    void aWidgetTipThatRepeatsAScrollingTextDropsThatLineAndKeepsItsOwn() {
+        BaseComponent row = new BaseComponent(new Box("r", 10, 20, 60, 9)) {
+            @Override
+            protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
+                d.textFit(LABEL, box().x(), box().y(), box().w(), 0xFFFFFF);
+            }
+
+            @Override
+            public List<String> tooltipAt(double mx, double my) {
+                return List.of(LABEL, "Changes apply on the next frame");
+            }
+        };
+        PanelComponent panel = panelWith(row, new Font(), 30, 24);
+        assertEquals(Tip.lines(List.of("Changes apply on the next frame")), panel.tipAt(30, 24));
     }
 }

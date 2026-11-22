@@ -177,6 +177,30 @@ public abstract class PanelComponent {
         return false;
     }
 
+    private boolean peekOnDrag;
+
+    /**
+     * True: while the player drags a slider, a range slider or a colour picker of this panel (or changes one with the
+     * keys), everything but that widget's row fades to 15 % so the world behind the screen shows, for a screen whose
+     * values change something in the world. Off by default; a widget's own {@code peekOnDrag} wins over this.
+     */
+    @Incubating
+    public PanelComponent peekOnDrag(boolean on) {
+        this.peekOnDrag = on;
+        return this;
+    }
+
+    @Incubating
+    public boolean peekOnDrag() {
+        return this.peekOnDrag;
+    }
+
+    /** How far the drag fade of {@link #peekOnDrag} has gone now, 0 (none) to 1; the host lifts its dim and blur by it. */
+    @Internal
+    public final float peekShown() {
+        return Peek.shown(this);
+    }
+
     /**
      * The back arrow of a sub-page, top left of the header before the title: leaves for the page it
      * was opened from, while the header's cross closes everything. Null adds nothing. A page with
@@ -382,9 +406,12 @@ public abstract class PanelComponent {
         }
         if (root) {
             this.cuts.begin(d);
+            this.cuts.pointer(mx, my);
             d.cuts = this.cuts;
         }
         dropLeft();
+        boolean peek = root && beginPeek(d);
+        Peek.seen = false;
         drawBackground(d, mx, my);
         if (this.noticeMade && this.notice != null) {
             Box line = noticeBox();
@@ -415,11 +442,43 @@ public abstract class PanelComponent {
         }
         drawForeground(d, mx, my);
         if (this.ring && !popupOpen() && this.cursor != null && this.cursor.visible) {
+            boolean whole = peek && Peek.source() != null && this.cursor.peekRow(Peek.source());
+            if (whole) {
+                d.pushAlphaAt(Peek.base);
+            }
             drawRing(d);
+            if (whole) {
+                d.popAlpha();
+            }
+        }
+        if (peek) {
+            endPeek(d, false);
         }
         if (root) {
             this.layer.end(d);
         }
+    }
+
+    /**
+     * Opens the drag fade of {@link #peekOnDrag} for this frame's widgets when it is on here; always marks this
+     * panel as the one drawing, so a source it no longer draws is forgotten in {@link #endPeek}.
+     */
+    private boolean beginPeek(Draw d) {
+        float level = Peek.shown(this);
+        Peek.drawing = this;
+        Peek.base = d.alpha();
+        Peek.fading = level > 0F;
+        if (Peek.fading) {
+            d.pushAlpha(Peek.rest(level));
+        }
+        return true;
+    }
+
+    private void endPeek(Draw d, boolean frameEnd) {
+        if (Peek.fading) {
+            d.popAlpha();
+        }
+        Peek.end(this, frameEnd);
     }
 
     /**
@@ -428,11 +487,12 @@ public abstract class PanelComponent {
      */
     public final void drawOverlay(Draw d, int mx, int my, float delta) {
         boolean root = this.layer.begin(d, false);
+        boolean peek = root && beginPeek(d);
         BaseComponent open = this.overlay;
         if (open != null) {
             Theme theme = this.theme;
             open.placeOverlay(theme, overlayArea());
-            d.overlay(open, mx, my, (on, x, y) -> open.draw(on, theme, x, y, delta)).keys()
+            d.overlay(open, mx, my, (on, x, y) -> open.draw(on, theme, x, y, delta)).keys().anchor(open.overlayOpener())
                     .openWhile(() -> this.overlay == open)
                     .onClose(() -> {
                         if (this.overlay == open) {
@@ -461,6 +521,9 @@ public abstract class PanelComponent {
         }
         if (collecting) {
             d.cuts = null;
+        }
+        if (peek) {
+            endPeek(d, true);
         }
     }
 
@@ -691,9 +754,30 @@ public abstract class PanelComponent {
      */
     @Incubating
     public Tip tipAt(double mx, double my) {
-        Tip tip = walkTip(mx, my);
+        Tip tip = withoutScrolled(walkTip(mx, my));
         int cut = this.cuts.at(mx, my, this.tipFromLayer || this.layer.isOpen() || this.overlay != null);
         return cut < 0 ? tip : withCut(this.cuts.full(cut), tip);
+    }
+
+    /**
+     * {@code tip} without its plain lines that repeat a text scrolling under the pointer (a row that tips its own cut
+     * description), null when nothing else is left: the scroll already shows that text.
+     */
+    private Tip withoutScrolled(Tip tip) {
+        if (tip == null || !this.cuts.anyScrolled() || tip.isEmpty() || !plain(tip)) {
+            return tip;
+        }
+        List<String> kept = new ArrayList<>(tip.parts().size());
+        for (Tip.Part part : tip.parts()) {
+            String line = ((Tip.Text) part).text();
+            if (!this.cuts.repeatsScrolled(line)) {
+                kept.add(line);
+            }
+        }
+        if (kept.size() == tip.parts().size()) {
+            return tip;
+        }
+        return kept.isEmpty() ? null : Tip.lines(kept);
     }
 
     /**
@@ -998,10 +1082,13 @@ public abstract class PanelComponent {
         } else if (open != null) {
             if (open.isOver(mx, my)) {
                 open.mouseClicked(mx, my, button);
-            } else {
-                this.overlay = null;
+                return true;
             }
-            return true;
+            this.overlay = null;
+            BaseComponent opener = open.overlayOpener();
+            if (opener != null && opener.isOver(mx, my)) {
+                return true;
+            }
         }
         this.ring = false;
         BaseComponent under = null;

@@ -72,11 +72,22 @@ public final class SiteScenes {
     public static volatile java.util.function.BiFunction<String, Theme, Stage> gallery = (id, t) -> null;
 
     /**
-     * The picture of a map in {@link #MAPS}: one face of the game's title panorama, which every version ships. The
-     * site plugs in its own map shots.
+     * The picture of a map in {@link #MAPS}: Meccha Crafteleon's 320x180 map preview shipped under
+     * textures/gui/maps (used with the Meccha owner's permission), or one face of the game's title panorama for a name
+     * without a picture. The site plugs in its own map shots.
      */
-    public static volatile java.util.function.Function<String, AsyncImage> thumbs = s -> AsyncImage.of(
-            "minecraft:textures/gui/title/background/panorama_" + Math.floorMod(SiteScenes.MAPS.indexOf(s), 6) + ".png", 256, 256);
+    public static volatile java.util.function.Function<String, AsyncImage> thumbs = SiteScenes::mapPicture;
+
+    private static AsyncImage mapPicture(String name) {
+        String id = name.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
+        if (MAP_PICTURES.contains(id)) {
+            return AsyncImage.of("minuit:textures/gui/maps/" + id + ".png", 320, 180);
+        }
+        return AsyncImage.of("minecraft:textures/gui/title/background/panorama_" + Math.floorMod(MAPS.indexOf(name), 6) + ".png", 256, 256);
+    }
+
+    private static final java.util.Set<String> MAP_PICTURES = java.util.Set.of("baroquepalace", "domeofislands", "polaroid",
+            "circus", "galleon", "gluttonary", "trainstation", "spaceship");
 
     public static final List<String> MAPS = List.of("Baroque Palace", "Dome of Islands", "Polaroid", "Circus", "Galleon", "Gluttonary", "Trainstation", "Spaceship");
 
@@ -819,8 +830,11 @@ public final class SiteScenes {
             super.drawBackground(d, mx, my);
             Palette p = this.theme.palette();
             d.text(this.title, this.left + 10, this.top + 10, p.text());
-            for (int i = 0; i < this.lines.size(); i++) {
-                d.text(this.lines.get(i), this.left + 10, this.top + 24 + i * 11, p.textSoft());
+            int row = 0;
+            for (String line : this.lines) {
+                for (String part : d.wrap(line, HW - 20)) {
+                    d.text(part, this.left + 10, this.top + 24 + row++ * 11, p.textSoft());
+                }
             }
         }
     }

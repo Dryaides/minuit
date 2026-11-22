@@ -112,6 +112,18 @@ class ThemesTest {
         assertEquals(bw.track(), blue.track());
     }
 
+    /** A player asked for "#3366CC" as the button colour; a malformed code means no accent. */
+    @Test
+    void aHexAccentSurvivesTheConfigAndRecoloursThePrimary() {
+        String saved = "{\"global\": {\"family\": \"soft\", \"chroma\": \"minimalist\", \"variant\": \"light\", \"accent\": \"#3366CC\"}, \"mods\": {}}";
+        ThemeChoices read = ClientConfigFile.parse(saved).choices();
+        assertEquals("#3366cc", read.global().accent());
+        Themes.choose(new ThemeChoices(null, Map.of("goodboy", read.global())));
+        assertEquals(0xFF3366CC, Themes.byId("goodboy").palette().primary());
+        assertEquals("", new ThemeChoice("soft", "minimalist", ThemeChoice.Variant.LIGHT, "#33").accent());
+        assertEquals("", new ThemeChoice("soft", "minimalist", ThemeChoice.Variant.LIGHT, "#GG66CC").accent());
+    }
+
     /**
      * Wiki joins Bedrock. A config saved while Wiki was a family draws Bedrock's
      * shapes in the wiki colours (#F6F9FA page grey in chromas/wiki.json), and one that named no chroma keeps them.
@@ -128,5 +140,14 @@ class ThemesTest {
             assertTrue(ClientConfigFile.write(new ClientConfigFile.Settings(read, false))
                     .contains("\"family\": \"bedrock\""), text);
         }
+    }
+
+    @Test
+    void aPrivateFamilyCountsAsPickedOnlyForTheModThatOffersIt() {
+        Themes.choose(ThemeChoices.NONE.everyMod(NOTEBOOK));
+        assertEquals(NOTEBOOK, Themes.picked("goodboy").orElseThrow());
+        assertTrue(Themes.picked("sesame").isEmpty());
+        Themes.choose(new ThemeChoices(GLASS, Map.of()));
+        assertEquals(GLASS, Themes.picked("sesame").orElseThrow());
     }
 }

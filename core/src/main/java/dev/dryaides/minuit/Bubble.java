@@ -170,6 +170,11 @@ public final class Bubble {
 
     /** Draws the bubble in {@code style}; {@code alpha} 0 draws nothing. */
     public static void draw(Draw d, BubbleStyle style, List<String> lines, Box box, int anchorX, float alpha) {
+        draw(d, style, lines, box, anchorX, alpha, true);
+    }
+
+    /** As {@link #draw(Draw, BubbleStyle, List, Box, int, float)}; {@code tail} false leaves the tail out, for a bubble stacked over another. */
+    public static void draw(Draw d, BubbleStyle style, List<String> lines, Box box, int anchorX, float alpha, boolean tail) {
         float a = Maths.clamp(alpha, 0F, 1F);
         if (a * 255 <= 8) {
             return;
@@ -179,7 +184,7 @@ public final class Bubble {
         int w = Math.max(box.w(), CAP_LEFT + 1 + CAP_RIGHT);
         int h = Math.max(box.h(), ROWS_TOP + 1 + ROWS_MID + 1 + ROWS_BOTTOM);
         if (style == BubbleStyle.THOUGHT) {
-            cloud(d, x, y, w, h, anchorX, a);
+            cloud(d, x, y, w, h, anchorX, a, tail);
             words(d, lines, x, y, w, a);
             return;
         }
@@ -200,7 +205,9 @@ public final class Bubble {
             dy += rowH[r];
         }
         int tipX = Maths.clamp(anchorX, x + 5, x + w - 8);
-        d.blit(TEXTURE, tipX - 1, y + h - 1, TAIL_U, 0, 4, 4, ATLAS, ATLAS, a);
+        if (tail) {
+            d.blit(TEXTURE, tipX - 1, y + h - 1, TAIL_U, 0, 4, 4, ATLAS, ATLAS, a);
+        }
         words(d, lines, x, y, w, a);
     }
 
@@ -225,7 +232,7 @@ public final class Bubble {
      * and bottom edges every {@link #BUMP_STEP} pixels, and two circles stepping down to the speaker, the larger by
      * the body.
      */
-    private static void cloud(Draw d, int x, int y, int w, int h, int anchorX, float a) {
+    private static void cloud(Draw d, int x, int y, int w, int h, int anchorX, float a, boolean trail) {
         int ink = Shapes.alpha(TEXT, Math.round(255 * a));
         int body = Shapes.alpha(CLOUD, Math.round(255 * a));
         Shapes.rounded(d, x, y, w, h, 3, ink);
@@ -237,9 +244,12 @@ public final class Bubble {
             int cx = first + i * BUMP_STEP;
             bump(d, cx, y, -1, ink, body);
             // The trail leaves the bottom edge at tipX: a bump there would merge with its first circle.
-            if (cx + 3 < tipX - 1 || cx - 3 > tipX + 5) {
+            if (!trail || cx + 3 < tipX - 1 || cx - 3 > tipX + 5) {
                 bump(d, cx, y + h - 1, 1, ink, body);
             }
+        }
+        if (!trail) {
+            return;
         }
         int ty = y + h;
         d.fill(tipX + 1, ty, tipX + 4, ty + 1, ink);

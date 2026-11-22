@@ -126,40 +126,61 @@ public class ToggleComponent extends BaseComponent {
                 int moved = Bounce.knob(since, run);
                 this.knob = this.flipFrom + Math.signum(target - this.flipFrom) * moved / (float) (SWITCH - 10);
             }
-            default -> this.knob += (target - this.knob) * 0.35F;
+            default -> this.knob = glide(this.flipFrom, target, since);
         }
         int lh = lineHeight();
         int sy = this.y + (lh - 10) / 2;
+        int kx = this.x + 1 + Math.round(this.knob * (SWITCH - 10));
+        paintSwitch(d, theme, this.x, sy, SWITCH, 10, kx, sy + 1, this.value, this.hoverAnim, this.active);
+        int tx = this.x + SWITCH + 4;
+        d.textShrink(this.label, tx, this.y + 1, this.x + this.w - tx, lh, 0.75F,
+                this.active ? p.text() : p.disabledText());
+        drawCaption(d, p, tx);
+    }
+
+    /**
+     * The knob {@code since} ms into a smooth flip from {@code from} to {@code to}, shared with
+     * {@link MultiStopToggleComponent}: 35% of the way left each 60th of a second, on the clock rather than per frame,
+     * so a fast client still shows the travel.
+     */
+    static float glide(float from, float to, long since) {
+        float left = (float) Math.pow(0.65D, since / (1000D / 60D));
+        return left < 0.002F ? to : to + (from - to) * left;
+    }
+
+    /**
+     * The switch itself, shared with {@link MultiStopToggleComponent}: the groove ({@code on} lights it in the
+     * palette's primary), its rim when off, and the knob at {@code knobX}, with the hover, disabled and family looks.
+     */
+    static void paintSwitch(Draw d, Theme theme, int x, int y, int w, int h, int knobX, int knobY,
+                            boolean on, float hoverAnim, boolean active) {
+        Palette p = theme.palette();
+        FrameStyle style = theme.frame();
         int track;
-        if (!this.active) {
+        if (!active) {
             track = p.disabled();
         } else {
             // Official palettes are checked at design time: the OFF groove is the palette track grey, the ON one its primary, unshifted.
-            int off = Shapes.mix(p.track(), p.raisedHover(), this.value ? 0F : this.hoverAnim * 0.3F);
-            if (this.value) {
+            int off = Shapes.mix(p.track(), p.raisedHover(), on ? 0F : hoverAnim * 0.3F);
+            if (on) {
                 // The palette's own primary, as on buttons and the slider fill; in glass the half's, unmuted.
                 Palette m = GlassPalette.marks(p);
-                track = Shapes.mix(m.primary(), m.primaryHover(), this.hoverAnim);
+                track = Shapes.mix(m.primary(), m.primaryHover(), hoverAnim);
             } else {
                 track = off;
             }
         }
         FrameStyle shape = style instanceof GlassFrame glass ? glass.base() : style;
         boolean bedrock = (shape instanceof ImageFamily images ? images.base() : shape) == FrameStyles.BEDROCK;
-        style.track(d, p, this.x, sy, SWITCH, 10, this.active ? track : bedrock ? p.disabled() : p.wellEdge());
-        if (this.active && !this.value) {
-            style.trackEdge(d, p, this.x, sy, SWITCH, 10, p.textFaint());
+        style.track(d, p, x, y, w, h, active ? track : bedrock ? p.disabled() : p.wellEdge());
+        if (active && !on) {
+            style.trackEdge(d, p, x, y, w, h, p.textFaint());
         }
-        if (!this.active && !bedrock) {
-            Shapes.rounded(d, this.x + 1, sy + 1, SWITCH - 2, 8, 4, track);
+        if (!active && !bedrock) {
+            Shapes.rounded(d, x + 1, y + 1, w - 2, h - 2, (h - 2) / 2, track);
         }
-        int kx = this.x + 1 + Math.round(this.knob * (SWITCH - 10));
-        int knobFace = this.active ? 0xFFF7F7F7 : p.disabledText();
-        style.toggleKnob(d, p, kx, sy + 1, knobFace, this.active, this.active && this.hoverAnim >= 0.5F);
-        int tx = this.x + SWITCH + 4;
-        d.textShrink(this.label, tx, this.y + 1, this.x + this.w - tx, lh, 0.75F,
-                this.active ? p.text() : p.disabledText());
-        drawCaption(d, p, tx);
+        int knobFace = active ? 0xFFF7F7F7 : p.disabledText();
+        style.toggleKnob(d, p, knobX, knobY, knobFace, active, active && hoverAnim >= 0.5F);
     }
 
     @Override

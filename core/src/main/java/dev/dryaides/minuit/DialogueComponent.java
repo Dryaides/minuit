@@ -45,6 +45,13 @@ public class DialogueComponent extends BaseComponent {
     private static final int KEY_W = 6;
     private static final int COLUMN_GAP = 3;
     private static final int BLINK_MS = 400;
+    /** Lines of a paragraph kept on each side of a page break when {@link #keepLines} is not called; 1 pages as plain chunks. */
+    static final int DEFAULT_KEEP_LINES = 2;
+    /**
+     * Ends a page where the author writes it: a form feed, {@code "\f"} in Java and in a JSON lang file, as {@code "\n"}
+     * ends a line. Markers at the start or the end, or several in a row, make no empty page.
+     */
+    public static final char PAGE_BREAK = '\f';
 
     private static final class Choice {
         final IconArt icon;
@@ -73,7 +80,13 @@ public class DialogueComponent extends BaseComponent {
     private String laidText;
     private int laidWidth = -1;
     private int laidPerPage = -1;
+    private int keepLines = DEFAULT_KEEP_LINES;
+    private int laidKeep = -1;
     private int laidFont = -1;
+    private boolean fixedPages;
+    private boolean laidFixed;
+    /** The view over a fixed page taller than the box, in lines. */
+    private final ScrollBar scroll = new ScrollBar();
     private Class<?> laidBy;
     /** The Draw of the last frame: words are measured in the font they are drawn in; the kit's measure before that. */
     private Draw measure;
@@ -136,7 +149,10 @@ public class DialogueComponent extends BaseComponent {
         return this;
     }
 
-    /** New words: back to the first page, revealed again when {@link #reveal} is on. */
+    /**
+     * New words: back to the first page, revealed again when {@link #reveal} is on. "\n" ends a line,
+     * {@link #PAGE_BREAK} a page.
+     */
     @Incubating
     public DialogueComponent text(String text) {
         String next = text == null ? "" : text;
@@ -151,6 +167,7 @@ public class DialogueComponent extends BaseComponent {
     @Incubating
     public DialogueComponent restart() {
         this.page = 0;
+        scroll.offset(0);
         restartReveal();
         return this;
     }
@@ -165,6 +182,31 @@ public class DialogueComponent extends BaseComponent {
     public DialogueComponent reveal(int charsPerSecond) {
         this.charsPerSecond = Math.max(0, charsPerSecond);
         restartReveal();
+        return this;
+    }
+
+    /**
+     * Lines of a paragraph to keep on each side of a page break; a paragraph that cannot split that way starts the
+     * next page. 2 by default; 1 cuts pages at fixed line counts. Off on pages of fewer than 3 lines, and never leaves a
+     * page empty.
+     */
+    @Incubating
+    public DialogueComponent keepLines(int lines) {
+        this.keepLines = Math.max(1, lines);
+        lay();
+        return this;
+    }
+
+    /**
+     * The author's {@link #PAGE_BREAK} markers are the only page breaks: each written page stays one page, and a page
+     * taller than the box (a translation, say) scrolls inside it. The wheel, Up and Down, Home and End scroll it; a
+     * click, Enter or Space scrolls down a view before it turns the page, and the answers wait for the end. The words
+     * give up the scroll bar's width on every page. Off by default.
+     */
+    @Incubating
+    public DialogueComponent fixedPages(boolean on) {
+        this.fixedPages = on;
+        lay();
         return this;
     }
 
@@ -267,7 +309,7 @@ public class DialogueComponent extends BaseComponent {
     @Incubating
     public boolean choosing() {
         lay();
-        return !choices.isEmpty() && page == pages.size() - 1 && !revealing();
+        return !choices.isEmpty() && page == pages.size() - 1 && !revealing() && scroll.offset() >= scroll.max();
     }
 
     /** The answer under the keyboard, -1 for none. */
@@ -287,8 +329,13 @@ public class DialogueComponent extends BaseComponent {
             revealDone = true;
             return true;
         }
+        if (scroll.offset() < scroll.max()) {
+            scroll.offset(scroll.offset() + linesPerPage());
+            return true;
+        }
         if (page < pages.size() - 1) {
             page++;
+            scroll.offset(0);
             restartReveal();
             return true;
         }
@@ -426,20 +473,35 @@ public class DialogueComponent extends BaseComponent {
         return Math.max(1, (textBottom() - textTop() + LINE - RowLook.FONT_H) / LINE);
     }
 
+    /** Lines of the shown page hidden below the view; 0 unless {@link #fixedPages} and the page is taller than the box. */
+    int scrollRange() {
+        lay();
+        return scroll.max();
+    }
+
     /** The words cut into pages of {@code perPage} lines of {@code width} pixels; "\n" breaks a line. */
     static List<List<String>> paginate(String text, int width, int perPage) {
         return paginate(TextMeasure.draw(), text, width, perPage);
     }
 
-    /** As {@link #paginate(String, int, int)}, measured by {@code measure}'s font. */
+    /** As {@link #paginate(String, int, int)}, measured by {@code measure}'s font, with the default {@link #keepLines}. */
     static List<List<String>> paginate(Draw measure, String text, int width, int perPage) {
-        List<String> lines = new ArrayList<>();
-        for (String paragraph : text.split("\n", -1)) {
-            lines.addAll(measure.wrapAll(paragraph, Math.max(1, width)));
-        }
+        return paginate(measure, text, width, perPage, DEFAULT_KEEP_LINES);
+    }
+
+    /** As above, keeping {@code keep} lines of a paragraph on each side of a page break (see {@link #keepLines}). */
+    static List<List<String>> paginate(Draw measure, String text, int width, int perPage, int keep) {
+        return paginate(measure, text, width, perPage, keep, false);
+    }
+
+    /** As above; {@code fixed} makes each run between {@link #PAGE_BREAK} markers one page, however long. */
+    static List<List<String>> paginate(Draw measure, String text, int width, int perPage, int keep, boolean fixed) {
         List<List<String>> out = new ArrayList<>();
-        for (int i = 0; i < lines.size(); i += perPage) {
-            out.add(List.copyOf(lines.subList(i, Math.min(lines.size(), i + perPage))));
+        for (String part : text.split(String.valueOf(PAGE_BREAK), -1)) {
+            String words = trimBreaks(part);
+            if (!words.isEmpty()) {
+                out.addAll(cut(measure, words, width, fixed ? Integer.MAX_VALUE : perPage, keep));
+            }
         }
         if (out.isEmpty()) {
             out.add(List.of());
@@ -447,21 +509,88 @@ public class DialogueComponent extends BaseComponent {
         return out;
     }
 
+    /** {@code part} without the line breaks at its ends, which an author writes around a {@link #PAGE_BREAK}. */
+    private static String trimBreaks(String part) {
+        int from = 0;
+        int to = part.length();
+        while (from < to && part.charAt(from) == '\n') {
+            from++;
+        }
+        while (to > from && part.charAt(to - 1) == '\n') {
+            to--;
+        }
+        return part.substring(from, to);
+    }
+
+    /** One run of words between manual breaks cut into pages. */
+    private static List<List<String>> cut(Draw measure, String text, int width, int perPage, int keep) {
+        List<String> lines = new ArrayList<>();
+        List<Integer> first = new ArrayList<>();
+        List<Integer> last = new ArrayList<>();
+        for (String paragraph : text.split("\n", -1)) {
+            List<String> wrapped = measure.wrapAll(paragraph, Math.max(1, width));
+            int from = lines.size();
+            lines.addAll(wrapped);
+            for (int k = 0; k < wrapped.size(); k++) {
+                first.add(from);
+                last.add(from + wrapped.size());
+            }
+        }
+        int n = lines.size();
+        boolean keeping = keep > 1 && perPage >= 3;
+        List<List<String>> out = new ArrayList<>();
+        int start = 0;
+        while (start < n) {
+            int end = Math.min(n, start + perPage);
+            if (keeping && end < n) {
+                for (int e = end; e > start; e--) {
+                    if (!first.get(e).equals(first.get(e - 1))) {
+                        end = e;
+                        break;
+                    }
+                    int before = e - Math.max(start, first.get(e));
+                    int after = last.get(e) - e;
+                    if (before >= keep && after >= keep) {
+                        end = e;
+                        break;
+                    }
+                }
+            }
+            out.add(List.copyOf(lines.subList(start, end)));
+            start = end;
+        }
+        return out;
+    }
+
     private void lay() {
-        int width = textRight() - textLeft();
+        int width = textRight() - textLeft() - (fixedPages ? ScrollBar.WIDTH + 1 : 0);
         int perPage = linesPerPage();
         Draw m = measure != null ? measure : TextMeasure.draw();
-        if (text.equals(laidText) && width == laidWidth && perPage == laidPerPage && laidFont == TextMeasure.fontGeneration()
-                && laidBy == m.getClass()) {
-            return;
+        if (!(text.equals(laidText) && width == laidWidth && perPage == laidPerPage && keepLines == laidKeep
+                && fixedPages == laidFixed && laidFont == TextMeasure.fontGeneration() && laidBy == m.getClass())) {
+            laidBy = m.getClass();
+            laidText = text;
+            laidWidth = width;
+            laidPerPage = perPage;
+            laidKeep = keepLines;
+            laidFixed = fixedPages;
+            laidFont = TextMeasure.fontGeneration();
+            pages = paginate(m, text, width, perPage, keepLines, fixedPages);
+            page = Math.min(page, pages.size() - 1);
         }
-        laidBy = m.getClass();
-        laidText = text;
-        laidWidth = width;
-        laidPerPage = perPage;
-        laidFont = TextMeasure.fontGeneration();
-        pages = paginate(m, text, width, perPage);
-        page = Math.min(page, pages.size() - 1);
+        scroll.content(fixedPages ? pages.get(page).size() : 0, perPage);
+    }
+
+    /** The line the letter {@code shown} falls on: the one being written while the words come in. */
+    private static int lineAt(List<String> lines, long shown) {
+        long left = shown;
+        for (int i = 0; i < lines.size(); i++) {
+            if (left <= lines.get(i).length()) {
+                return i;
+            }
+            left -= lines.get(i).length();
+        }
+        return Math.max(0, lines.size() - 1);
     }
 
     private int choiceAt(double mx, double my) {
@@ -519,22 +648,35 @@ public class DialogueComponent extends BaseComponent {
         List<String> lines = pages.get(page);
         int tx = textLeft();
         int ty = textTop();
+        int rows = fixedPages ? linesPerPage() : lines.size();
+        if (still) {
+            int writing = lineAt(lines, shown);
+            if (writing >= scroll.offset() + rows) {
+                scroll.offset(writing - rows + 1);
+            }
+        }
+        int first = scroll.offset();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (shown <= 0) {
                 break;
             }
-            String part = shown >= line.length() ? line : line.substring(0, (int) shown);
-            d.text(part, tx, ty + i * LINE, ink);
+            if (i >= first && i < first + rows) {
+                d.text(shown >= line.length() ? line : line.substring(0, (int) shown), tx, ty + (i - first) * LINE, ink);
+            }
             shown -= line.length();
         }
+        if (fixedPages) {
+            scroll.draw(d, theme, ScrollBar.x(frame, textRight()), ty, textBottom() - ty, false);
+        }
 
-        boolean more = page < pages.size() - 1 || choices.isEmpty() && onContinue != null;
+        boolean more = scroll.offset() < scroll.max() || page < pages.size() - 1 || choices.isEmpty() && onContinue != null;
         if (!still && more && active) {
             long now = BaseComponent.clock().getAsLong();
             if (still() || (now / BLINK_MS) % 2 == 0) {
                 IconArt mark = theme.icon(Icon.CARET);
-                mark.draw(d, textRight() - mark.width(), textBottom() - mark.height(), p.markInk(), 1F);
+                int right = textRight() - (fixedPages ? ScrollBar.WIDTH + 1 : 0);
+                mark.draw(d, right - mark.width(), textBottom() - mark.height(), p.markInk(), 1F);
             }
         }
 
@@ -609,6 +751,19 @@ public class DialogueComponent extends BaseComponent {
     }
 
     @Override
+    public boolean mouseScrolled(double mx, double my, double amount) {
+        if (!visible || !isOver(mx, my)) {
+            return false;
+        }
+        lay();
+        if (scroll.max() == 0) {
+            return false;
+        }
+        scroll.wheel(amount, ScrollBar.WHEEL_ROWS);
+        return true;
+    }
+
+    @Override
     protected boolean navigable() {
         return active;
     }
@@ -659,6 +814,18 @@ public class DialogueComponent extends BaseComponent {
     public boolean keyPressed(InputKey key, boolean shift) {
         if (!visible || !active) {
             return false;
+        }
+        lay();
+        boolean arrow = key == InputKey.UP || key == InputKey.DOWN;
+        if (scroll.max() > 0 && (key == InputKey.HOME || key == InputKey.END || arrow && !choosing())) {
+            int by = switch (key) {
+                case UP -> -1;
+                case DOWN -> 1;
+                case HOME -> -scroll.max();
+                default -> scroll.max();
+            };
+            scroll.offset(scroll.offset() + by);
+            return true;
         }
         switch (key) {
             case UP, DOWN -> {

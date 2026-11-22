@@ -113,6 +113,16 @@ public final class MinuitClient {
         save(settings().withItemTips(value));
     }
 
+    /** The player's own choice for the held item's card ({@code HeldItemCard}): null while they have set nothing, then it is off unless a mod turns it on. */
+    public static Boolean heldItemCard() {
+        return settings().heldItemCard();
+    }
+
+    /** Shows the held item's card, or the game's own name line, from the next change on, and saves it. */
+    public static void heldItemCard(boolean value) {
+        save(settings().withHeldItemCard(value));
+    }
+
     /** Who draws toasts, the player's choice; the game's own by default. */
     @Incubating
     public static dev.dryaides.minuit.internal.GameToasts gameToasts() {
@@ -125,6 +135,18 @@ public final class MinuitClient {
         save(settings().withGameToasts(value));
     }
 
+    /** How a toast minuit draws leaves, the player's choice; a fade by default. */
+    @Incubating
+    public static dev.dryaides.minuit.internal.ToastLeave toastLeave() {
+        return settings().toastLeave();
+    }
+
+    /** Toasts minuit draws leave as {@code value} says from the next frame on, and saves it. */
+    @Incubating
+    public static void toastLeave(dev.dryaides.minuit.internal.ToastLeave value) {
+        save(settings().withToastLeave(value));
+    }
+
     /** True when the player chose to restyle the game's own screens in minuit's theme ({@code WholeGame}); off by default. */
     public static boolean wholeGame() {
         return settings().wholeGame();
@@ -133,6 +155,49 @@ public final class MinuitClient {
     /** Saves the whole-game choice; the game applies it when the theme page closes. */
     public static void wholeGame(boolean value) {
         save(settings().withWholeGame(value));
+    }
+
+    /** True when a player's chat line shows as a speech bubble over that player ({@code chatBubbles} in the config); off by default. */
+    public static boolean chatBubbles() {
+        return settings().chatBubbles();
+    }
+
+    /** Switches chat bubbles on or off for this player, saved in the client config; a mod may call it too. */
+    public static void chatBubbles(boolean value) {
+        save(settings().withChatBubbles(value));
+    }
+
+    /** How many chat bubbles stack over one player before the oldest goes ({@code chatBubbleMax} in the config); 3 by default. */
+    public static int chatBubbleMax() {
+        return settings().chatBubbleMax();
+    }
+
+    /** Sets how many chat bubbles stack over one player, 1 to 5, saved in the client config. */
+    public static void chatBubbleMax(int value) {
+        save(settings().withChatBubbleMax(value));
+    }
+
+    /**
+     * False when the player keeps every screen whole while a value is dragged ({@code peekOnDrag} in the config),
+     * whatever a mod asked with {@code PanelComponent.peekOnDrag}; on by default.
+     */
+    public static boolean peekOnDrag() {
+        return settings().peekOnDrag();
+    }
+
+    /** Lets screens fade while a value is dragged, or keeps them whole, saved in the client config. */
+    public static void peekOnDrag(boolean value) {
+        save(settings().withPeekOnDrag(value));
+    }
+
+    /** True when the game's hotbar sits where Bedrock Edition draws it ({@code bedrockHotbar} in the config); off by default. */
+    public static boolean bedrockHotbar() {
+        return settings().bedrockHotbar();
+    }
+
+    /** Lifts the game's hotbar to the Bedrock place, or puts it back, from the next frame on, and saves it. */
+    public static void bedrockHotbar(boolean value) {
+        save(settings().withBedrockHotbar(value));
     }
 
     /** What minuit screens draw behind their panel, the player's pick for the whole game; {@link ScreenBackground#NONE}'s by default. */
@@ -231,6 +296,8 @@ public final class MinuitClient {
             HostState.uiScaleSteps(now.uiScaleSteps());
             HostState.hudMode(now.hudMode());
             HostState.itemTips(now.itemTips());
+            HostState.toastLeave(now.toastLeave());
+            HostState.peekOnDrag(now.peekOnDrag());
             HostState.playerMotion(now.motion());
             HostState.fullScreen(fullScreenLook(now));
             HostState.hudThemes(Themes::byId);
@@ -259,6 +326,8 @@ public final class MinuitClient {
         HostState.uiScaleSteps(picked.uiScaleSteps());
         HostState.hudMode(picked.hudMode());
         HostState.itemTips(picked.itemTips());
+        HostState.toastLeave(picked.toastLeave());
+        HostState.peekOnDrag(picked.peekOnDrag());
         HostState.playerMotion(picked.motion());
         HostState.fullScreen(fullScreenLook(picked));
         try {

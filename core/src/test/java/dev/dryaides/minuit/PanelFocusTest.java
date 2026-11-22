@@ -263,4 +263,65 @@ class PanelFocusTest {
         outer.keyPressed(InputKey.ESCAPE, false);
         assertEquals(List.of("back"), went);
     }
+
+    @Test
+    void aFieldInsideAStripTakesTheKeyboardAndTheTyping() {
+        SettingsPanel.Strip strip = new SettingsPanel.Strip(new Box("strip", 0, 0, 200, 20));
+        TextFieldComponent field = strip.add(new TextFieldComponent(new Box("f", 0, 0, 80, 14), "", t -> { }));
+        PanelComponent panel = new PanelComponent(null, null, 0, 0) {
+            {
+                add(strip);
+            }
+
+            @Override
+            public int width() {
+                return 200;
+            }
+
+            @Override
+            public int height() {
+                return 100;
+            }
+
+            @Override
+            protected void drawBackground(Draw d, int mx, int my) {
+            }
+        };
+        panel.mouseClicked(10, 10, 0);
+        for (char c : "#ff8800".toCharArray()) {
+            panel.charTyped(c);
+        }
+        assertEquals("#ff8800", field.text());
+    }
+
+    @Test
+    void selectAllInAFieldOfAStripLetsTypingReplaceAFullText() {
+        TextFieldComponent field = new TextFieldComponent(new Box("hex", 0, 0, 100, 14), "#3366cc", t -> { })
+                .maxLength(7);
+        SettingsPanel.Strip strip = new SettingsPanel.Strip(new Box("strip", 0, 0, 200, 14));
+        strip.add(field);
+        PanelComponent panel = new PanelComponent(null, null, 0, 0) {
+            {
+                add(strip);
+            }
+
+            @Override
+            public int width() {
+                return 200;
+            }
+
+            @Override
+            public int height() {
+                return 100;
+            }
+
+            @Override
+            protected void drawBackground(Draw d, int mx, int my) {
+            }
+        };
+        panel.mouseClicked(50, 7, 0);
+        panel.keyPressed(InputKey.SELECT_ALL, false);
+        "#CC3366".codePoints().forEach(panel::charTyped);
+        assertEquals("#CC3366", field.text());
+    }
 }

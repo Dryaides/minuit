@@ -11,4 +11,8 @@ public interface GuiSubtitlesAccessor {
 
     @Accessor("subtitleOverlay")
     SubtitleOverlay minuit$subtitleOverlay();
+
+    /** The game's held item name ticks; set to 0 while minuit's held item card replaces that line. */
+    @Accessor("toolHighlightTimer")
+    void minuit$toolHighlightTimer(int ticks);
 }

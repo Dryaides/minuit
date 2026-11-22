@@ -45,13 +45,13 @@ public final class TipFrame {
     }
 
     /**
-     * A border and corner marks in {@code rarity}'s palette role ({@link Rarity#role()}); the plain frame for
-     * {@link Rarity#COMMON}.
+     * A border in {@code rarity}'s fixed colour ({@link Rarity#hue()}), the same in every theme, so two rarities
+     * never share a colour. The corner squares are off; {@link #looks} with {@link Tip.Decor#CORNERS} turns them on.
      */
     @Incubating
     public static TipFrame rarity(Rarity rarity) {
-        Palette.Role r = Objects.requireNonNull(rarity, "rarity").role();
-        return r == null ? PLAIN : new TipFrame(r, 0, null, Set.of(Tip.Decor.BORDER, Tip.Decor.CORNERS), false);
+        int hue = Objects.requireNonNull(rarity, "rarity").hue();
+        return new TipFrame(null, hue, null, Set.of(Tip.Decor.BORDER), false);
     }
 
     /** The frame with no colour and no look: the popup alone. */

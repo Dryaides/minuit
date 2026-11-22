@@ -1,5 +1,6 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.internal.EntityPose;
 import dev.dryaides.minuit.internal.Maths;
 import java.util.List;
 import java.util.function.Consumer;
@@ -15,7 +16,7 @@ public class EntityPreviewComponent extends BaseComponent {
     public EntityView view;
     /** Degrees; 210 is a three-quarter view with the face toward the player. */
     public float yaw = 210F;
-    /** Degrees, -30 to 30. */
+    /** Degrees, -30 to 30; positive looks from above, as a drag down shows the top. */
     public float pitch;
 
     private final String turnTip;
@@ -58,7 +59,7 @@ public class EntityPreviewComponent extends BaseComponent {
     /** Sets {@link #pitch}, clamped to -30 to 30 as a turn does. */
     @Incubating
     public EntityPreviewComponent pitch(float pitch) {
-        this.pitch = Maths.clamp(pitch, -30F, 30F);
+        this.pitch = Maths.clamp(pitch, -EntityPose.MAX_PITCH, EntityPose.MAX_PITCH);
         return this;
     }
 
@@ -87,7 +88,7 @@ public class EntityPreviewComponent extends BaseComponent {
 
     private void turn(float byYaw, float byPitch) {
         this.yaw = ((this.yaw + byYaw) % 360F + 360F) % 360F;
-        this.pitch = Maths.clamp(this.pitch + byPitch, -30F, 30F);
+        this.pitch = Maths.clamp(this.pitch + byPitch, -EntityPose.MAX_PITCH, EntityPose.MAX_PITCH);
         this.turned = true;
         this.onTurn.accept(this.yaw);
     }
@@ -102,7 +103,7 @@ public class EntityPreviewComponent extends BaseComponent {
             float cx = this.x + this.w / 2F;
             float cy = this.y + this.h / 2F;
             yaw = 180F + (float) Math.toDegrees(Math.atan((cx - mx) / 40F)) * 0.7F;
-            pitch = Maths.clamp((float) Math.toDegrees(Math.atan((cy - my) / 40F)) * 0.35F, -30F, 30F);
+            pitch = Maths.clamp((float) Math.toDegrees(Math.atan((my - cy) / 40F)) * 0.35F, -EntityPose.MAX_PITCH, EntityPose.MAX_PITCH);
         }
         if (this.view != null && d.entity(this.view, this.x + 1, this.y + 1, this.x + this.w - 1, this.y + this.h - 1, yaw, pitch)) {
             return;

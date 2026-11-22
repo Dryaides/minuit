@@ -241,35 +241,13 @@ public class ScrollComponent extends BaseComponent {
         this.bleed = FrameStyle.bleedOf(theme.frame()).bottom();
         fitContent();
         setScroll(this.bar.offset());
-        d.scissor(this.x, this.y, this.x + this.w, this.y + this.h);
+        d.clipChildren(this.x, this.y, this.x + this.w, this.y + this.h);
         for (BaseComponent child : this.children) {
             if (child.y < this.y + this.h && child.y + child.h > this.y) {
-                // A lifted child whose box lies inside on a side may draw its declared bleed past that edge:
-                // nothing scrolled out is there. The content height never counts it.
-                int top = this.y;
-                int bottom = this.y + this.h;
-                if (child.liftNow() > 0 || cx >= child.x && cx < child.x + child.w && cy >= child.y && cy < child.y + child.h) {
-                    int from = child.bleedFromY();
-                    int to = child.bleedToY();
-                    if (from >= this.y) {
-                        top = Math.min(top, from - child.bleedTop());
-                    }
-                    if (to <= this.y + this.h) {
-                        bottom = Math.max(bottom, to + child.bleedBottom());
-                    }
-                }
-                if (top < this.y || bottom > this.y + this.h) {
-                    d.endScissor();
-                    d.scissor(this.x, top, this.x + this.w, bottom);
-                    child.draw(d, theme, cx, cy, this.delta);
-                    d.endScissor();
-                    d.scissor(this.x, this.y, this.x + this.w, this.y + this.h);
-                } else {
-                    child.draw(d, theme, cx, cy, this.delta);
-                }
+                child.draw(d, theme, cx, cy, this.delta);
             }
         }
-        d.endScissor();
+        d.endClipChildren();
         int barX = this.x + this.w - BAR;
         boolean lit = hovered && this.bar.overThumb(mx, my, barX, this.y + 2, this.h - 4);
         this.bar.draw(d, theme, barX, this.y + 2, this.h - 4, lit);

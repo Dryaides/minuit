@@ -75,6 +75,7 @@ public final class DialogComponent extends BaseComponent {
     private Glide slide = new Glide(Slide.DOWN, OPEN_MS);
     private String title = "";
     private String message = "";
+    private TextStyle textStyle = TextStyle.DEFAULT;
     private BaseComponent content;
     private InputField input;
     private java.util.function.Function<String, String> onInput;
@@ -150,6 +151,14 @@ public final class DialogComponent extends BaseComponent {
 
     public DialogComponent message(String message) {
         this.message = message == null ? "" : message;
+        dirty = true;
+        return this;
+    }
+
+    /** How the message is laid out: alignment, spacing, indents, the last-line rule. */
+    @Incubating
+    public DialogComponent textStyle(TextStyle style) {
+        this.textStyle = style == null ? TextStyle.DEFAULT : style;
         dirty = true;
         return this;
     }
@@ -508,7 +517,7 @@ public final class DialogComponent extends BaseComponent {
         int capH = Math.min(fitH, maxHeight);
         int room = Math.max(LINE, capH - chromeH);
 
-        List<String> lines = wrapMessage(inner);
+        TextLayout lines = wrapMessage(inner);
         int viewW = inner;
         if (flowHeight(lines) > room) {
             viewW = Math.max(1, inner - SCROLL_ROOM);
@@ -536,9 +545,9 @@ public final class DialogComponent extends BaseComponent {
         }
         List<BaseComponent> flow = new ArrayList<>();
         int flowY = top;
-        if (!lines.isEmpty()) {
-            flow.add(new TextBlock(new Box("message", left, flowY, viewW, lines.size() * LINE), lines));
-            flowY += lines.size() * LINE + (content != null ? GAP : 0);
+        if (lines != null) {
+            flow.add(new TextBlock(new Box("message", left, flowY, viewW, textHeight(lines)), lines));
+            flowY += textHeight(lines) + (content != null ? GAP : 0);
         }
         if (content != null) {
             content.x = left;
@@ -624,14 +633,19 @@ public final class DialogComponent extends BaseComponent {
         return kept;
     }
 
-    private List<String> wrapMessage(int width) {
-        return message.isEmpty() ? List.of() : TextMeasure.wrapAll(message, width);
+    private TextLayout wrapMessage(int width) {
+        return message.isEmpty() ? null : TextLayout.lay(TextMeasure.draw(), message, 0, Math.max(1, width), LINE, textStyle);
     }
 
-    private int flowHeight(List<String> lines) {
-        int height = lines.size() * LINE;
+    /** The message's height with the 2 px under its last line that a line pitch of {@link #LINE} gives. */
+    private static int textHeight(TextLayout lines) {
+        return lines == null ? 0 : lines.height() + 2;
+    }
+
+    private int flowHeight(TextLayout lines) {
+        int height = textHeight(lines);
         if (content != null) {
-            height += content.h + (lines.isEmpty() ? 0 : GAP);
+            height += content.h + (lines == null ? 0 : GAP);
         }
         return height;
     }
@@ -689,7 +703,7 @@ public final class DialogComponent extends BaseComponent {
         boolean live = open && !moving && active;
         body.use(t);
         if (moving) {
-            d.scissor(x, y, x + w, y + h);
+            d.clipChildren(x, y, x + w, y + h);
         }
         d.push(dx, dy, 1F);
         t.frame().popup(d, p, card.x(), card.y(), card.w(), card.h());
@@ -699,7 +713,7 @@ public final class DialogComponent extends BaseComponent {
         body.drawOverlay(d, pointerX, pointerY, delta);
         d.pop();
         if (moving) {
-            d.endScissor();
+            d.endClipChildren();
         }
     }
 
@@ -1062,9 +1076,9 @@ public final class DialogComponent extends BaseComponent {
     private static final class TextBlock extends BaseComponent {
         private static final double READABLE = 4.5D;
 
-        private final List<String> lines;
+        private final TextLayout lines;
 
-        TextBlock(Box box, List<String> lines) {
+        TextBlock(Box box, TextLayout lines) {
             super(box);
             this.lines = lines;
         }
@@ -1076,10 +1090,11 @@ public final class DialogComponent extends BaseComponent {
 
         @Override
         protected void render(Draw d, Theme t, int mx, int my, boolean hovered) {
-            int line = y;
-            for (String text : lines) {
-                d.text(text, x, line, ink(t.palette()));
-                line += LINE;
+            int ink = ink(t.palette());
+            for (TextLayout.Line row : lines.lines()) {
+                for (TextLayout.Placed piece : row.runs()) {
+                    d.text(piece.run().text(), x + piece.x(), y + row.y(), ink);
+                }
             }
         }
     }

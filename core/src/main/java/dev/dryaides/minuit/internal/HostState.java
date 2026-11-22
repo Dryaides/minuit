@@ -24,6 +24,8 @@ public final class HostState {
     private static volatile String language = "en_us";
     private static volatile HudMode hudMode = HudMode.FULL;
     private static volatile ItemTips itemTips = ItemTips.THEMED;
+    private static volatile ToastLeave toastLeave = ToastLeave.FADE;
+    private static volatile boolean peekOnDrag = true;
     private static volatile MotionStyle screenMotion = MotionStyle.SUBTLE;
     private static volatile MotionStyle playerMotion;
     private static volatile HeldKeys keys = HeldKeys.NONE;
@@ -91,6 +93,24 @@ public final class HostState {
 
     public static void itemTips(ItemTips now) {
         itemTips = now == null ? ItemTips.THEMED : now;
+    }
+
+    /** How a toast minuit draws leaves; the game host sets the player's choice. */
+    /** False when the player keeps every screen whole while a value is dragged; pushed by the client config. */
+    public static boolean peekOnDrag() {
+        return peekOnDrag;
+    }
+
+    public static void peekOnDrag(boolean now) {
+        peekOnDrag = now;
+    }
+
+    public static ToastLeave toastLeave() {
+        return toastLeave;
+    }
+
+    public static void toastLeave(ToastLeave now) {
+        toastLeave = now == null ? ToastLeave.FADE : now;
     }
 
     public static MotionStyle screenMotion() {

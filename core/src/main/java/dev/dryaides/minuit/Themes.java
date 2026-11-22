@@ -161,17 +161,31 @@ public final class Themes {
         ThemeGeneration.bump();
     }
 
+    /**
+     * The one switch that lists the smooth families ({@link FrameStyle#smooth()}) on theme pages. Off in 2.x: they
+     * are reached by id ({@link #family}), or listed with {@code -Dminuit.smoothFamilies=true}.
+     */
+    static final boolean SMOOTH_LISTED = false;
+
+    private static boolean listed(ThemeFamily f) {
+        return SMOOTH_LISTED || !f.frame().smooth() || Boolean.getBoolean("minuit.smoothFamilies");
+    }
+
     /** The families {@code modId}'s theme page offers, in its order: the shared ones and its own. */
     public static List<ThemeFamily> families(String modId) {
         synchronized (FAMILIES) {
-            return FAMILIES.stream().filter(f -> f.shared() || f.owner().equals(modId)).toList();
+            return FAMILIES.stream().filter(f -> (f.shared() || f.owner().equals(modId)) && listed(f)).toList();
         }
     }
 
-    /** The family {@code modId}'s theme page offers under {@code id}, its own first, or null. */
+    /** The family {@code modId} may wear under {@code id}, its own first, or null; an unlisted smooth family too. */
     public static ThemeFamily family(String modId, String id) {
         ThemeFamily shared = null;
-        for (ThemeFamily family : families(modId)) {
+        List<ThemeFamily> reachable;
+        synchronized (FAMILIES) {
+            reachable = FAMILIES.stream().filter(f -> f.shared() || f.owner().equals(modId)).toList();
+        }
+        for (ThemeFamily family : reachable) {
             if (family.id().equals(id)) {
                 if (!family.shared()) {
                     return family;
@@ -201,9 +215,26 @@ public final class Themes {
         return choices;
     }
 
+    /** The ids mods called {@link #register} under, the kit's presets left out; a new list the caller may change. */
+    static List<String> modIds() {
+        return new java.util.ArrayList<>(BY_MOD);
+    }
+
     /** True when a mod called {@link #register} under {@code id}, whatever palette it gave. */
     public static boolean isRegistered(String id) {
         return id != null && BY_MOD.contains(id);
+    }
+
+    /**
+     * The look the player picked for {@code modId}'s screens (its own choice, else the global one), or empty
+     * when {@link #byId} answers the mod's {@link #registered} theme: no choice, own look kept, or a family
+     * that mod is not offered.
+     */
+    public static java.util.Optional<ThemeChoice> picked(String modId) {
+        String id = registered(modId).id();
+        ThemeChoice choice = choices.forMod(id);
+        return choice != null && family(id, choice.family()) != null
+                ? java.util.Optional.of(choice) : java.util.Optional.empty();
     }
 
     /** The theme a mod registered under {@code id}, the player's choice left out, or the default look under {@code id}. */
@@ -266,8 +297,9 @@ public final class Themes {
         if (chroma == null) {
             chroma = family.first();
         }
-        FrameStyle frame = picked.variant() == ThemeChoice.Variant.GLASS
-                || RasterCache.ENABLED && !(family.frame() instanceof ImageFamily)
+        // A smooth family blends its own translucent layers in screen pixels; flattening would redraw it in GUI pixels.
+        FrameStyle frame = !family.frame().smooth() && (picked.variant() == ThemeChoice.Variant.GLASS
+                || RasterCache.ENABLED && !(family.frame() instanceof ImageFamily))
                 ? GLASS.computeIfAbsent(family.frame(), GlassFrame::new) : family.frame();
         return new Theme(own.id(), Accent.apply(chroma.palette(picked.variant()), picked.accent()), frame, own.icons());
     }
