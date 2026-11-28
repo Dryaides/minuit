@@ -30,7 +30,7 @@ dependencies {
 Declare it in `fabric.mod.json` so the launcher asks the player for minuit:
 
 ```json
-"depends": { "minuit": ">=2.0.0 <3.0.0" }
+"depends": { "minuit": ">=3.0.0 <4.0.0" }
 ```
 
 Register your theme in your client entry point, then open a screen:

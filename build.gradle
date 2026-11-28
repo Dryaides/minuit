@@ -1,8 +1,7 @@
-// Multi-loader root for minuit, the UI theme library. The code lives in :core and :common;
-// :fabric and :neoforge compile both into one mod jar each, installed on its own.
+// Root build: :core and :common are compiled into one mod jar per loader.
 
-// :core-java8 runs JvmDowngrader, which needs commons-compress 1.26+; the loader plugins pull an older one
-// onto this classloader. Raised only for a java8 task or a Java 8 version (1.16.5), so the other builds keep their classpath.
+// :core-java8 runs JvmDowngrader, which needs commons-compress 1.26+; the loader plugins pull an older one.
+// Raised only for a java8 task or Java 8, so the other builds keep their classpath.
 buildscript {
     def mcv = gradle.startParameter.projectProperties.getOrDefault('mc_version', '26.1.2')
     def versionFile = file("gradle/versions/${mcv}.properties")
@@ -16,8 +15,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148' apply false
     // MinecraftForge 1.20.1 (:forge, and :common compiled against plain 1.20.1): the same ModDevGradle jar.
     id 'net.neoforged.moddev.legacyforge' version '2.0.148' apply false
-    // 26.x ships unobfuscated, no mojmap artifact published. Use the -no-remap Architectury Loom
-    // variant on the Fabric side and skip the mappings configuration entirely.
+    // 26.x is unobfuscated: the -no-remap Loom, no mappings.
     id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT' apply false
 }
 
@@ -36,7 +34,6 @@ subprojects {
                 name = 'dryaidesLocal'
                 url = mavenDir.toURI()
             }
-            // The public repository (maven.dryaides.com/releases), only when -Pmaven_url is given.
             if (rootProject.hasProperty('maven_url')) {
                 maven {
                     name = 'dryaidesRemote'
@@ -51,9 +48,7 @@ subprojects {
     }
 }
 
-// The MC version is picked at configuration time (-Pmc_version), so each version publishes
-// through a nested build: `./gradlew publishLocal_26_1_2` and so on. Local iterations publish as
-// <version>-SNAPSHOT; `-Prelease` publishes the plain version from gradle.properties.
+// Each version publishes through a nested build (publishLocal_26_1_2); -SNAPSHOT unless -Prelease.
 def publishedVersion = project.hasProperty('release') ? version.toString() : "${version}-SNAPSHOT".toString()
 rootProject.file('gradle/versions').listFiles().findAll { it.name.endsWith('.properties') }.each { f ->
     def mcv = f.name - '.properties'
@@ -61,11 +56,12 @@ rootProject.file('gradle/versions').listFiles().findAll { it.name.endsWith('.pro
     def loader = (f.text =~ /(?m)^forge_version=/).find() ? 'forge' : 'neoforge'
     tasks.register("publishLocal_${mcv.replace('.', '_')}", GradleBuild) {
         group = 'publishing'
-        description = "Publishes the Fabric and NeoForge (Forge on 1.20.1) jars for MC ${mcv} (and Paper where it exists), and the protocol, to the shared maven/."
+        description = "Publishes the Fabric and NeoForge (Forge on 1.20.1, both on 1.21.1 and 26.1.2) jars for MC ${mcv} (and Paper where it exists), and the protocol, to the shared maven/."
         buildName = "minuit-publish-${mcv}"
-        tasks = [':fabric:publishAllPublicationsToDryaidesLocalRepository',
-                 ":${loader}:publishAllPublicationsToDryaidesLocalRepository".toString(),
+        tasks = (f.text.contains('fabric_version=') ? [':fabric:publishAllPublicationsToDryaidesLocalRepository'] : []) +
+                [":${loader}:publishAllPublicationsToDryaidesLocalRepository".toString(),
                  ':protocol:publishAllPublicationsToDryaidesLocalRepository'] +
+                (f.text.contains('forge_fg7_version=') ? [':forge:publishAllPublicationsToDryaidesLocalRepository'] : []) +
                 (paper ? [':paper:publishAllPublicationsToDryaidesLocalRepository'] : [])
         startParameter.projectProperties = [mc_version: mcv, version: publishedVersion]
     }

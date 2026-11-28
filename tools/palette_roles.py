@@ -33,7 +33,7 @@ def fail(msg):
 
 
 def roles_and_meanings():
-    java = (SRC / "Palette.java").read_text(encoding="utf-8")
+    java = (SRC / "theme" / "Palette.java").read_text(encoding="utf-8")
     head = re.search(r"public record Palette\(([^)]*)\)", java)
     if not head:
         fail("no record header in Palette.java")
@@ -70,7 +70,9 @@ def readers_and_floors(roles):
     floors = {r: set() for r in roles}
     call = re.compile(r"\bp\.(\w+)\(\)")
     readable = re.compile(r"Ink\.readable\(p\.(\w+)\(\)[^;]*?Ink\.(TEXT|MARK)\)")
-    for f in sorted(SRC.glob("*.java")):
+    for f in sorted([f for d in ("", "widget", "theme", "draw") for f in (SRC / d).glob("*.java")]
+                    + [SRC / "internal" / (n + ".java") for n in ['GlassFrame', 'GlassFrameTest', 'GlassPalette', 'GlassPaletteTest', 'ItemTipLook', 'RasterCache', 'ThemeChoices', 'ThemeTab', 'TipDelay', 'TipLayout', 'TipShine', 'TipShineTest']],
+                    key=lambda f: f.name):
         if f.name == "Palette.java":
             continue
         text = f.read_text(encoding="utf-8")

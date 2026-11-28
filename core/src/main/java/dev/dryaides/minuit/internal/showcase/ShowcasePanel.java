@@ -1,43 +1,32 @@
 package dev.dryaides.minuit.internal.showcase;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CopyFieldComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.ListComponent;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.SideRailComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.CopyFieldComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.SideRailComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.MinuitVersion;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * The game's demo of the kit: a rail of categories on the left, then either the home mosaic of live cards or the
- * category's scene list beside one live scene; under it the component's class, one sentence and its page on the
- * site. Every scene is the site's own ({@link SiteScenes}), played with the real mouse and keyboard in the theme
- * the page was opened in. One panel shows one place; the host builds a new panel for {@code open}, as the theme
- * page does for a pick.
- */
 public final class ShowcasePanel extends PanelComponent {
 
-    /** The place of the home mosaic; any other place is a scene id of {@link Showcase#ENTRIES}. */
     public static final String HOME = "home";
 
     private static final int RAIL = SideRailComponent.SIZE + SideRailComponent.POP;
-    /** The scene list never narrower than this, nor wider than half the panel. */
     private static final int LIST_MIN = 84;
     private static final int ROW_H = 14;
     private static final int GAP = 6;
-    /** The header strip and the room under it. */
     private static final int HEAD = 28;
-    /** The two info lines and the copy field beside them. */
     private static final int FOOT = 32;
 
     private final int pw;
@@ -48,12 +37,6 @@ public final class ShowcasePanel extends PanelComponent {
     private final Box live;
     private final Box info;
 
-    /**
-     * @param place the scene to show ({@link #HOME} or an id of {@link Showcase#ENTRIES}); an unknown one shows home
-     * @param open  a place the player asked for, for the host to build a new panel on
-     * @param back  the arrow and Escape on home: back to the page the demo was opened from; in a scene they
-     *              go to home first
-     */
     public ShowcasePanel(Words words, Theme theme, int screenWidth, int screenHeight, String place,
                          Consumer<String> open, Runnable back) {
         super(theme, words, left(screenWidth), top(screenHeight));
@@ -82,10 +65,6 @@ public final class ShowcasePanel extends PanelComponent {
         }
     }
 
-    /**
-     * What the demo screen shows at {@code place}: a full-screen page of {@link ScreenScenes} or this panel. The
-     * full-screen page's arrow goes back to home, its cross and Escape close as {@code back} does.
-     */
     public static PanelComponent page(Words words, Theme theme, int screenWidth, int screenHeight, String place,
                                       Consumer<String> open, Runnable back) {
         PanelComponent full = ScreenScenes.fullScreen(place, words, theme, screenWidth, screenHeight,
@@ -97,10 +76,6 @@ public final class ShowcasePanel extends PanelComponent {
         return new ShowcasePanel(words, theme, screenWidth, screenHeight, place, open, back);
     }
 
-    /**
-     * The scene list wide enough for the longest scene name of any category, so the column keeps one width
-     * from scene to scene and no name ends in an ellipsis: the row's insets of {@link #row} and the list's.
-     */
     static int listWidth(int pw) {
         int name = 0;
         for (Showcase.Entry e : Showcase.ENTRIES) {
@@ -109,22 +84,16 @@ public final class ShowcasePanel extends PanelComponent {
         return Math.max(LIST_MIN, Math.min(pw / 2, name + 4 + 4 + ListComponent.BAR + 6));
     }
 
-    /**
-     * The copy field wide enough to show all of {@code url}: CopyFieldComponent's text insets (4 a side) and its
-     * button, as wide as the longer of its two words plus 6 a side.
-     */
     private int copyWidth(String url) {
         int button = Math.max(TextMeasure.width(this.words.get("minuit.copy.action")),
                 TextMeasure.width(this.words.get("minuit.copy.done"))) - 1 + 12;
         return TextMeasure.width(url) - 1 + 8 + button + 1;
     }
 
-    /** The footer's first line: the component's class, or minuit and its version on home. */
     private String label() {
         return this.entry == null ? "minuit " + MinuitVersion.VERSION : this.entry.className();
     }
 
-    /** The panel's width on a screen {@code screenWidth} GUI pixels wide, the rail left out. */
     public static int width(int screenWidth) {
         return Math.max(300, Math.min(480, screenWidth - RAIL - 12));
     }
@@ -165,12 +134,10 @@ public final class ShowcasePanel extends PanelComponent {
         rail.selected(this.category.ordinal(), true);
     }
 
-    /** The mosaic: every home card live, in as many columns as fit, each in the shortest column so far. */
     private void addHome(Box body, Consumer<String> open) {
         ScrollComponent scroll = add(new ScrollComponent(body));
-        scroll.fit = false;
-        scroll.step = 20;
-        scroll.bottomRoom = 4;
+        scroll.step(20);
+        scroll.bottomRoom(4);
         int usable = body.w() - ScrollComponent.BAR - 2;
         int cardW = SiteScenes.HW + 2 * SiteScenes.PAD;
         int cols = Math.max(1, (usable + GAP) / (cardW + GAP));
@@ -200,8 +167,8 @@ public final class ShowcasePanel extends PanelComponent {
                 this.list.y() + 3, this.list.w() - 4, this.list.h() - 6), ROW_H, ShowcasePanel::row,
                 (Showcase.Entry picked) -> open.accept(picked.id()))).deselectOnEmpty(false);
         rows.setItems(Showcase.of(this.category));
-        rows.selected = this.entry;
-        SiteScenes.Stage stage = SiteScenes.stage(this.entry.id(), this.theme);
+        rows.selected(this.entry);
+        SiteScenes.Stage stage = SiteScenes.stage(this.entry.id(), this.theme, false);
         if (stage != null) {
             add(new StageView(new Box("stage", this.live.x() + 4, this.live.y() + 4, this.live.w() - 8,
                     this.live.h() - 8), stage, null));
@@ -210,7 +177,6 @@ public final class ShowcasePanel extends PanelComponent {
 
     private static void row(Draw d, Theme theme, Showcase.Entry e, Box row, boolean hovered, boolean selected) {
         Palette p = theme.palette();
-        // The plate (primary when selected, the fading raised wash on hover) is ListComponent's; this draws the label only.
         int ink = selected ? Shapes.textFor(p, p.primaryText(), p.primary()) : hovered ? Shapes.textOn(p, p.raised()) : p.text();
         d.textFit(e.name(), row.x() + 4, row.y() + 3, row.w() - ListComponent.BAR - 6, ink);
     }

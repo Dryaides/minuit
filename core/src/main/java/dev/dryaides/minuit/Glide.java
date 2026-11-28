@@ -1,5 +1,6 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.internal.Redraw;
 import dev.dryaides.minuit.internal.Maths;
 
@@ -45,9 +46,7 @@ public final class Glide {
     private final int durationMs;
     private Easing easing = Easing.OUT_CUBIC;
     private boolean shown = true;
-    /** The part of the time covered toward shown, 0 to 1, at {@link #at}. */
     private float phase = 1F;
-    /** The clock when {@link #phase} was taken; negative starts the clock on the next read. */
     private long at;
 
     /** Shown and at rest; {@code from} is the side it hides to, {@code durationMs} a full way. */

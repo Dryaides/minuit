@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import com.mojang.math.Quaternion;
 import com.mojang.math.Vector3f;
-import dev.dryaides.minuit.EntityView;
+import dev.dryaides.minuit.draw.EntityView;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.internal.EntityPose;
 import dev.dryaides.minuit.internal.ModelBounds;
@@ -33,7 +33,6 @@ import java.util.WeakHashMap;
  * Draws an {@link EntityView} in a box, from the calls 1.20.1's {@code InventoryScreen.renderEntityInInventory}
  * makes, on the frame's pose: the helper of these versions takes a {@code LivingEntity} only and draws through
  * the model-view stack. The entity's angles are set for the draw and put back after, as the inventory does.
- * Client only, not API.
  */
 public final class EntityDraw {
 
@@ -188,7 +187,7 @@ public final class EntityDraw {
         return bounds;
     }
 
-    /** The block's item model, scaled to the box: the block display path is not spiked yet. */
+    /** The block's item model, scaled to the box. */
     private static boolean block(GuiDraw d, String id, int x0, int y0, int x1, int y1) {
         ResourceLocation parsed = GameIds.id(id);
         ItemStack stack = parsed == null ? ItemStack.EMPTY

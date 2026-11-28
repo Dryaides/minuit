@@ -17,15 +17,20 @@ public final class MinuitFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        FabricBundling.check();
+        FabricMods.read();
         PayloadTypeRegistry.serverboundPlay().register(WirePayload.HELLO, WirePayload.codec(WirePayload.HELLO));
         PayloadTypeRegistry.clientboundPlay().register(WirePayload.HELLO, WirePayload.codec(WirePayload.HELLO));
         PayloadTypeRegistry.clientboundPlay().register(WirePayload.SCREEN, WirePayload.codec(WirePayload.SCREEN));
+        PayloadTypeRegistry.clientboundPlay().register(WirePayload.HUD, WirePayload.codec(WirePayload.HUD));
         PayloadTypeRegistry.serverboundPlay().register(WirePayload.INPUT, WirePayload.codec(WirePayload.INPUT));
 
         ServerForms.sender((player, bytes) -> ServerPlayNetworking.send(player, new WirePayload(WirePayload.SCREEN, bytes)));
+        ServerForms.hudSender((player, bytes) -> ServerPlayNetworking.send(player, new WirePayload(WirePayload.HUD, bytes)));
         ServerPlayNetworking.registerGlobalReceiver(WirePayload.HELLO,
-                (payload, context) -> context.server().execute(() -> Handshakes.received(context.player().getUUID(), payload.bytes(), LOG::warn)));
+                (payload, context) -> context.server().execute(() -> {
+                    Handshakes.received(context.player().getUUID(), payload.bytes(), LOG::warn);
+                    ServerForms.hello(context.player());
+                }));
         ServerPlayNetworking.registerGlobalReceiver(WirePayload.INPUT,
                 (payload, context) -> context.server().execute(() -> ServerForms.input(context.player(), payload.bytes())));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

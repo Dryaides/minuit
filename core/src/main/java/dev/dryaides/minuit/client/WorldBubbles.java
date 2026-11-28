@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.Bubble;
-import dev.dryaides.minuit.BubbleStyle;
+import dev.dryaides.minuit.widget.Bubble;
+import dev.dryaides.minuit.theme.BubbleStyle;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -27,7 +27,6 @@ public final class WorldBubbles {
     public record Said(int entityId, String text, int lifeTicks, long startMillis, BubbleStyle style) {
     }
 
-    /** Per entity, oldest first: the last is the bubble by the head, the others stand above it. */
     private static final Map<Integer, List<Said>> SAID = new ConcurrentHashMap<>();
     private static final Map<Integer, List<Said>> STACKS = Collections.unmodifiableMap(SAID);
 
@@ -56,7 +55,6 @@ public final class WorldBubbles {
         SAID.compute(entityId, (id, old) -> pushed(old == null ? List.of() : old, said, max));
     }
 
-    /** {@code stack} with {@code said} added last and the oldest dropped past {@code max} (at least one stays). */
     static List<Said> pushed(List<Said> stack, Said said, int max) {
         List<Said> next = new ArrayList<>(stack);
         next.add(said);

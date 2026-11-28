@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.mixin.client;
 
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.widget.ToastSpec;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.internal.GameToasts;

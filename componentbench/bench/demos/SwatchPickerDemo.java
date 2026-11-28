@@ -4,7 +4,7 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SwatchPickerComponent;
+import dev.dryaides.minuit.widget.SwatchPickerComponent;
 
 /** Picking a dye colour. */
 public final class SwatchPickerDemo implements Demo {

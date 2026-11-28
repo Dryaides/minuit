@@ -1,11 +1,11 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemTipLook;
-import dev.dryaides.minuit.Tip;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.TipLayout;
+import dev.dryaides.minuit.internal.ItemTipLook;
+import dev.dryaides.minuit.widget.Tip;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.internal.TipLayout;
 import dev.dryaides.minuit.internal.TipRuns;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;

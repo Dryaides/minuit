@@ -22,7 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 GRADLE_HOME = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
-CORE_SRC = [PROJECT / "core" / "src" / "main" / "java", PROJECT / "protocol" / "src" / "main" / "java"]
+CORE_SRC = [PROJECT / "core" / "src" / "main" / "java", PROJECT / "protocol" / "src" / "main" / "java",
+            # the studio's model and panels are plain Java over core: the creator's demo draws them
+            PROJECT / "studio-core" / "src" / "main" / "java"]
 CORE_ASSETS = PROJECT / "core" / "src" / "main" / "resources" / "assets"
 # Themes and textures sit in core, the lang files in common: the bench reads one merged folder.
 ASSET_DIRS = [CORE_ASSETS, PROJECT / "common" / "src" / "main" / "resources" / "assets"]
@@ -176,7 +178,7 @@ def run(cmd, args):
             if listed.returncode != 0:
                 sys.stderr.write(listed.stderr)
                 sys.exit(listed.returncode)
-            themes = [t for t in listed.stdout.splitlines() if re.fullmatch(r"[a-z0-9_]+:[a-z0-9_]+:(light|dark)", t)]
+            themes = [t for t in listed.stdout.splitlines() if re.fullmatch(r"[a-z0-9_]+:[a-z0-9_]+:(light|dark|glass)", t)]
             if not themes:
                 sys.exit("no theme to draw")
             code = 0
@@ -206,6 +208,19 @@ def run(cmd, args):
                                    "-Dfile.encoding=UTF-8", "-Dbench.classes=" + str(cp[0]),
                                    "-Dbench.assets=" + str(merged_assets(d)), "-Dbench.mcjar=" + mc_jar(),
                                    "-cp", os.pathsep.join(str(c) for c in cp), "bench.render.ImageFamilyProof",
+                                   *args[1:]]).returncode
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        sys.exit(code)
+    elif cmd == "imgdemo":
+        # imgdemo [chroma] [outdir]: a format 2 family from images (metrics, controls, hotbar marker, decor, frames)
+        d = run_dir()
+        try:
+            cp = compile_all(d)
+            code = subprocess.run([find_tool("java"), "-Xms32m", "-Xmx768m", "-Djava.awt.headless=true",
+                                   "-Dfile.encoding=UTF-8", "-Dbench.classes=" + str(cp[0]),
+                                   "-Dbench.assets=" + str(merged_assets(d)), "-Dbench.mcjar=" + mc_jar(),
+                                   "-cp", os.pathsep.join(str(c) for c in cp), "bench.render.ImageFamilyDemo",
                                    *args[1:]]).returncode
         finally:
             shutil.rmtree(d, ignore_errors=True)

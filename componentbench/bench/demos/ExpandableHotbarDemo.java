@@ -2,7 +2,7 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.ExpandableHotbarComponent;
+import dev.dryaides.minuit.widget.ExpandableHotbarComponent;
 
 /** The edge hotbar with the game's HUD hidden: dropped to its strip, back on hover, rows unfolded. */
 public final class ExpandableHotbarDemo implements Demo {

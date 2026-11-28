@@ -4,9 +4,9 @@
     "dark": {
       "frame": "#26FFFFFF",
       "frameDark": "#59000000",
-      "frameLight": "#8A5C5F64",
+      "frameLight": "#E65C5F64",
       "trim": "#FF5AB4FF",
-      "surface": "#7B32363C",
+      "surface": "#E632363C",
       "surfaceEdge": "#66FFFFFF",
       "section": "#14FFFFFF",
       "well": "#590A0D12",

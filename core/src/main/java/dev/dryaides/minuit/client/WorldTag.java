@@ -1,10 +1,10 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.Incubating;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.theme.Theme;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
@@ -24,7 +24,9 @@ import java.util.function.Predicate;
  * Setters return this. Hidden behind blocks unless {@link #seeThrough}.
  *
  * <p>{@link Mode#SURFACE} lays the tag flat on its anchor's block face instead, sized in blocks and depth tested
- * like the face: content drawn into a texture on the face, text only in the {@link #hint} label of the aimed tag.
+ * like the face: content drawn into a texture on the face, its strings in the game's font over it. A component tree
+ * as content is a panel: the crosshair's hit point is its mouse, the attack and use keys press the widget there, the
+ * wheel scrolls it.
  */
 @Incubating
 public class WorldTag {
@@ -32,8 +34,7 @@ public class WorldTag {
     /**
      * How the tag is drawn. {@code FACING}: a billboard on minuit's HUD layer, a constant size on screen.
      * {@code SURFACE}: flat on a block face ({@link WorldAnchor#face} anchors only), {@link #worldWidth} blocks
-     * wide, hidden by what stands in front of it; on ports without a world pass (1.12.2, 1.16.5 to 1.19.2) it
-     * is drawn as {@code FACING}.
+     * wide, hidden by what stands in front of it.
      */
     @Incubating
     public enum Mode { FACING, SURFACE }
@@ -77,9 +78,7 @@ public class WorldTag {
     float screenY;
     float scale;
     float alpha;
-    /** Added while no level was live: kept by the next level entered. */
     volatile boolean pending;
-    /** Drawn flat on its face this frame. */
     boolean flat;
     int hoverX;
     int hoverY;
@@ -210,8 +209,8 @@ public class WorldTag {
     }
 
     /**
-     * One line under the tag while it is aimed; null for none. On a {@link Mode#SURFACE} tag it is the tag's only
-     * text, on a theme plate under the tile, one line per {@code \n}.
+     * One line under the tag while it is aimed; null for none. On a {@link Mode#SURFACE} tag it shows on a theme
+     * plate under the tile, one line per {@code \n}.
      */
     @Incubating
     public WorldTag hint(String line) {
@@ -261,10 +260,10 @@ public class WorldTag {
     }
 
     int width() {
-        return this.painter != null ? this.painterBox.w() : this.content.w;
+        return this.painter != null ? this.painterBox.w() : this.content.w();
     }
 
     int height() {
-        return this.painter != null ? this.painterBox.h() : this.content.h;
+        return this.painter != null ? this.painterBox.h() : this.content.h();
     }
 }

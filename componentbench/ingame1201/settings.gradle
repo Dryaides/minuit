@@ -9,7 +9,6 @@ pluginManagement {
         mavenCentral()
         maven { name = "Fabric"; url = "https://maven.fabricmc.net/" }
         maven { name = "Architectury"; url = "https://maven.architectury.dev/" }
-        // Architectury Loom transitively needs mcinjector + DiffPatch from Forge maven.
         maven { name = "MinecraftForge"; url = "https://maven.minecraftforge.net/" }
     }
 }

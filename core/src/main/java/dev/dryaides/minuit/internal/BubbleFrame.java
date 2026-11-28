@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Bubble;
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.widget.Bubble;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.client.WorldBubbles;
 import dev.dryaides.minuit.client.WorldTags;
 import dev.dryaides.minuit.internal.port.CameraPose;
@@ -16,12 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * One frame of {@link WorldBubbles}: drops the expired and the gone, places each speaker's stack over its
- * mouth and draws the stacks far to near. On the HUD rather than in the world so the words are
- * the crisp GUI font at any distance; the price is that a bubble shows through a wall, which the
- * range of whoever says it bounds. Render thread only. Not API.
- */
 public final class BubbleFrame {
 
     /**
@@ -30,16 +24,9 @@ public final class BubbleFrame {
      */
     private static final double NAME_TAG_TOP = 0.85;
 
-    /** Pixels between two bubbles stacked over one speaker. */
     static final int STACK_GAP = 2;
-    /** How long the older bubbles take to move up when a new one comes under them. */
     static final float RISE_MILLIS = 180F;
 
-    /**
-     * One speaker's live bubbles, oldest first, with the point they hang from this frame. Kept across frames while
-     * the speaker has the same stack, so the wrapped lines and the boxes are only redone when the stack or the
-     * place changes.
-     */
     private static final class Shown {
         List<WorldBubbles.Said> stack;
         List<String>[] lines;
@@ -67,7 +54,6 @@ public final class BubbleFrame {
         }
     }
 
-    /** Per speaker, dropped once it says nothing. */
     private static final Map<Integer, Shown> CACHE = new HashMap<>();
     private static final List<Shown> SHOWN = new ArrayList<>();
     private static final Comparator<Shown> FAR_FIRST = Comparator.comparingDouble((Shown entry) -> -entry.distance);
@@ -88,12 +74,10 @@ public final class BubbleFrame {
         return mouth;
     }
 
-    /** Twice the GUI size up to 4 blocks away, then shrinking with distance down to 60 %: a far speaker keeps a small bubble. */
     static float bubbleScale(double distance) {
         return (float) Maths.clamp(8.0 / Math.max(distance, 1.0E-3), 0.6, 2.0);
     }
 
-    /** One frame of the world layer: the bubbles, then the {@link WorldTags} over them. */
     public static void draw(Draw d, WorldView view, float partial) {
         drawBubbles(d, view, partial);
         WorldTags.draw(d, view, partial);
@@ -142,7 +126,6 @@ public final class BubbleFrame {
             entry.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             shown.add(entry);
         }
-        // Far ones first, so the nearest speaker's words are drawn on top.
         shown.sort(FAR_FIRST);
         int guiScale = Math.max(1, view.guiScale());
         boolean still = BaseComponent.reducedMotion();
@@ -151,7 +134,6 @@ public final class BubbleFrame {
             if (ndc[2] > 1.0 || Math.abs(ndc[0]) > 1.1 || Math.abs(ndc[1]) > 1.1) {
                 continue;
             }
-            // A whole number of screen pixels per bubble pixel, so the pixel-art bubble stays crisp.
             float scale = Math.max(1, Math.round(bubbleScale(entry.distance) * guiScale)) / (float) guiScale;
             int x = (int) Math.round((ndc[0] + 1.0) / 2.0 * camera.guiWidth() / scale);
             int y = (int) Math.round((1.0 - ndc[1]) / 2.0 * camera.guiHeight() / scale);
@@ -163,11 +145,6 @@ public final class BubbleFrame {
         shown.clear();
     }
 
-    /**
-     * One speaker's bubbles, the newest by the head with the tail, each older one {@link #STACK_GAP} over the one
-     * after it. A newer bubble lifts the ones above it by its height as it comes in, over {@link #RISE_MILLIS}, at
-     * once under reduced motion.
-     */
     public static void drawStack(Draw d, List<WorldBubbles.Said> stack, int x, int y, int screenW, int screenH, long now,
                           boolean still) {
         Shown entry = new Shown();
@@ -204,7 +181,6 @@ public final class BubbleFrame {
         }
     }
 
-    /** 0 to 1 over {@link #RISE_MILLIS}, easing out; 1 at once when {@code still}. */
     static float rise(long millis, boolean still) {
         if (still) {
             return 1F;

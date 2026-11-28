@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.widget.ToastSpec;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.port.Platform;
 
@@ -32,10 +32,6 @@ public final class Bundling {
     private Bundling() {
     }
 
-    /**
-     * The loader found minuit nested in another mod's jar. {@code name} is the bundling mod's display name,
-     * null when the loader cannot tell which mod it is.
-     */
     public static void found(String name) {
         String who = name == null || name.isBlank() ? null : name;
         System.getLogger("minuit").log(System.Logger.Level.WARNING, (who == null ? "minuit is bundled inside another mod's jar"
@@ -52,7 +48,6 @@ public final class Bundling {
         }
     }
 
-    /** Shows the toast once; false while the language is not loaded yet (the key comes back unchanged). */
     static boolean onScreen(Words words, BiConsumer<String, ToastSpec> toasts) {
         if (shown) {
             return false;
@@ -84,7 +79,6 @@ public final class Bundling {
                     return i;
                 }
             } catch (IOException | RuntimeException e) {
-                // an unreadable metadata file names no parent
             }
         }
         return -1;
@@ -114,7 +108,6 @@ public final class Bundling {
                     }
                 }
             } catch (IOException | RuntimeException e) {
-                // an unreadable jar names no parent
             }
         }
         return -1;

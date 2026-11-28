@@ -1,7 +1,7 @@
 package bench.demos;
 
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.ItemLookup;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.ItemLookup;
 import java.util.List;
 import java.util.Locale;
 

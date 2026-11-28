@@ -2,10 +2,10 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AlertComponent;
+import dev.dryaides.minuit.widget.AlertComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.NoticeComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.NoticeComponent;
 
 /** One line of feedback that fades: a panel's own notice after Save, and a NoticeComponent in each variant. */
 public final class NoticeDemo implements Demo {

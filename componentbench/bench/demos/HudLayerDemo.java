@@ -3,16 +3,16 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.HudAnchor;
-import dev.dryaides.minuit.HudBar;
-import dev.dryaides.minuit.HudWidget;
-import dev.dryaides.minuit.HudCounter;
-import dev.dryaides.minuit.HudLayer;
-import dev.dryaides.minuit.HudPanel;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.VanillaHud;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.HudAnchor;
+import dev.dryaides.minuit.widget.HudBar;
+import dev.dryaides.minuit.widget.HudWidget;
+import dev.dryaides.minuit.widget.HudCounter;
+import dev.dryaides.minuit.widget.HudLayer;
+import dev.dryaides.minuit.widget.HudPanel;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.VanillaHud;
 
 /**
  * HUD parts over a fake game frame: the vanilla HUD as grey silhouettes (the boxes {@link VanillaHud} keeps clear),
@@ -36,18 +36,18 @@ public final class HudLayerDemo implements Demo {
         stage.state(name, w, h, s -> {
             s.noSurface();
             VanillaHud hud = new VanillaHud();
-            hud.guiWidth = w;
-            hud.guiHeight = h;
-            hud.offhand = -1;
+            hud.guiWidth(w);
+            hud.guiHeight(h);
+            hud.offhand(-1);
             if (busy) {
-                hud.healthRows = VanillaHud.healthRows(20F, 16F);
-                hud.armour = true;
-                hud.air = true;
-                hud.bossBars = 2;
-                hud.goodEffects = 3;
-                hud.badEffects = 1;
-                hud.subtitles = true;
-                hud.sidebar = true;
+                hud.healthRows(VanillaHud.healthRows(20F, 16F));
+                hud.armour(true);
+                hud.air(true);
+                hud.bossBars(2);
+                hud.goodEffects(3);
+                hud.badEffects(1);
+                hud.subtitles(true);
+                hud.sidebar(true);
             }
             HudLayer layer = new HudLayer();
             layer.add(new HudBar("demo", "mana", HudAnchor.TOP_LEFT, 90).label("Mana").text("34/50")
@@ -61,7 +61,7 @@ public final class HudLayerDemo implements Demo {
             layer.add(new HudPanel("demo", "kills", HudAnchor.BOTTOM_LEFT, 2).title("Arena")
                     .line(0, "Wave 3 of 5"));
             ProgressComponent raid = new ProgressComponent(new Box("raid", 0, 0, 120, 6));
-            raid.fraction = 0.3F;
+            raid.fraction(0.3F);
             layer.add(new HudWidget<>("demo", "raid", HudAnchor.TOP_CENTER, raid));
             s.paint((d, t) -> {
                 world(d, w, h);

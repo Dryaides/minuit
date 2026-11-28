@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SpecialSlot;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.SpecialSlot;
 
 public final class SpecialSlotDemo implements Demo {
     @Override
@@ -23,7 +23,7 @@ public final class SpecialSlotDemo implements Demo {
                     .carried(() -> diamond).accepts(v -> v.id().contains("sword")));
             SpecialSlot off = s.add(new SpecialSlot(new Box("c", 72, 8, 18, 18)).ghostItem(sword)
                     .carried(() -> diamond).accepts(v -> true));
-            off.active = false;
+            off.active(false);
         });
     }
 }

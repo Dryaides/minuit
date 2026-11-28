@@ -4,13 +4,13 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.KanbanComponent;
+import dev.dryaides.minuit.widget.KanbanComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,7 +59,7 @@ public final class KanbanDemo implements Demo {
         stage.state("cards with items", 240, 110, s -> s.add(new KanbanComponent<String>(new Box("k", 6, 6, 228, 98), v -> v)
                 .column("To craft", java.util.List.of("diamond_sword", "apple", "oak_sapling"))
                 .column("Done", java.util.List.of("stone"))
-                .iconArt(v -> ItemView.of("minecraft:" + v))));
+                .icon(v -> ItemView.of("minecraft:" + v))));
         stage.state("cards with covers", 240, 150, s -> s.add(new KanbanComponent<String>(new Box("k", 6, 6, 228, 138), v -> v)
                 .column("Ideas", java.util.List.of("Spawn", "Night"))
                 .column("Built", java.util.List.of("Snow"))
@@ -289,7 +289,7 @@ public final class KanbanDemo implements Demo {
             List<String> heard = new ArrayList<>();
             KanbanComponent<String> c = s.add(board(heard));
             holdOver(s, c, 0, 0, 1, 40);
-            c.visible = false;
+            c.visible(false);
             s.tick(1);
             s.release(100, 40);
         });

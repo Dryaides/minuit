@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.TierLadderComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.TierLadderComponent;
 import java.util.List;
 
 public final class TierLadderDemo implements Demo {

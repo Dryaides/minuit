@@ -4,8 +4,8 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.RatingComponent;
-import dev.dryaides.minuit.RatingComponent.Mark;
+import dev.dryaides.minuit.widget.RatingComponent;
+import dev.dryaides.minuit.widget.RatingComponent.Mark;
 
 /** Stars and hearts. */
 public final class RatingDemo implements Demo {

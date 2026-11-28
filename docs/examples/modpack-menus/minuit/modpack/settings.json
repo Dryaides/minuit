@@ -1,0 +1,25 @@
+{
+  "global": {"family": "bubbly", "chroma": "lilac", "variant": "light", "accent": "violet"},
+  "wholeGame": true,
+  "menus": {
+    "background": {"texture": "minecraft:textures/block/purpur_block.png", "size": 16, "scale": 2, "tint": 0.55},
+    "title": {
+      "background": {"texture": "minecraft:textures/block/amethyst_block.png", "size": 16, "scale": 3, "tint": 0.35},
+      "logo": {"image": "minecraft:textures/gui/title/minecraft.png", "width": 1024, "height": 256, "y": 14, "maxWidth": 0.6},
+      "splash": "hide",
+      "decor": [
+        {"image": "minecraft:textures/item/totem_of_undying.png", "width": 16, "height": 16, "scale": 2,
+         "anchor": "button.0", "at": [1, 0], "offset": [-4, -32]},
+        {"image": "minecraft:textures/item/amethyst_shard.png", "width": 16, "height": 16, "scale": 3,
+         "anchor": "screen.bottom_left", "offset": [8, -8], "layer": "under"}
+      ]
+    },
+    "pause": {"background": "game"}
+  },
+  "containers": {
+    "decor": [
+      {"image": "minecraft:textures/item/amethyst_shard.png", "width": 16, "height": 16,
+       "anchor": "panel.top_right", "offset": [6, -6]}
+    ]
+  }
+}

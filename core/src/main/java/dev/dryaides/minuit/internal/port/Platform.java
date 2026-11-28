@@ -1,22 +1,18 @@
 package dev.dryaides.minuit.internal.port;
 
 import dev.dryaides.minuit.internal.HostState;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.ItemLookup;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.ItemLookup;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
 import dev.dryaides.minuit.Words;
-import dev.dryaides.minuit.WindowComponent;
+import dev.dryaides.minuit.widget.WindowComponent;
 import dev.dryaides.minuit.client.MinuitClient;
 
 import java.nio.file.Path;
 import java.util.Objects;
 
-/**
- * The installed {@link GamePlatform}, one static slot per bridge. Before {@link #install} every slot
- * holds its {@code NONE}. Not API.
- */
 public final class Platform {
 
     private static volatile GamePlatform game = new GamePlatform() {
@@ -34,7 +30,6 @@ public final class Platform {
     private Platform() {
     }
 
-    /** The loader's client entry calls it, through the variant's {@code Bridges.install()}, before anything reads a slot. */
     public static void install(GamePlatform platform) {
         game = Objects.requireNonNull(platform);
         textures = platform.textures();
@@ -45,13 +40,16 @@ public final class Platform {
         keyCodes = platform.keyCodes();
         words = platform.words();
         installed = true;
+        HostState.settings(dev.dryaides.minuit.internal.SettingsStore.files());
+        HostState.hudPlaces(dev.dryaides.minuit.internal.HudPlaces.files(
+                () -> gameDir().resolve("config").resolve("minuit-hud.json"),
+                () -> gameDir().resolve("minuit").resolve("modpack").resolve("hud.json")));
+        HostState.colors(dev.dryaides.minuit.internal.ColorProfiles.files(
+                () -> gameDir().resolve("config").resolve("minuit-colors.json"),
+                () -> gameDir().resolve("minuit").resolve("modpack").resolve("colors.json")));
         plugIn();
     }
 
-    /**
-     * Sets the public hooks on the components (sound cues, held keys, clipboard, links, font, item
-     * lookup, window places) from the installed platform. Idempotent; a screen calls it on each init.
-     */
     public static void plugIn() {
         if (!installed) {
             return;
@@ -59,16 +57,15 @@ public final class Platform {
         GamePlatform now = game;
         HostState.sound(now.sound());
         HostState.keys(now.keys());
-        TextFieldComponent.clipboard = now.clipboard();
+        TextFieldComponent.clipboard(now.clipboard());
         HostState.links(now.links());
-        TextMeasure.font = now.font();
-        TextMeasure.fontChanged();
+        TextMeasure.font(now.font());
         ItemLookup items = now.items();
         if (items != null) {
             ItemLookup.plugIn(items);
         }
-        WindowComponent.layouts = MinuitClient.layouts();
-        dev.dryaides.minuit.OnceHints.store(MinuitClient.onceHints());
+        WindowComponent.layouts(MinuitClient.layouts());
+        dev.dryaides.minuit.widget.OnceHints.store(MinuitClient.onceHints());
     }
 
     public static Path gameDir() {
@@ -87,7 +84,6 @@ public final class Platform {
         return players;
     }
 
-    /** A bench or the site sets the listed players by hand; a game installs them through {@link #install}. */
     public static void players(PlayerBridge bridge) {
         players = Objects.requireNonNull(bridge);
     }
@@ -108,12 +104,10 @@ public final class Platform {
         return words;
     }
 
-    /** The loader's client entry calls it once: true in a development environment, where the kit writes notes for the modder. */
     public static void development(boolean on) {
         development = on;
     }
 
-    /** False until the loader says otherwise, so a released game never gets the modder's notes. */
     public static boolean development() {
         return development;
     }

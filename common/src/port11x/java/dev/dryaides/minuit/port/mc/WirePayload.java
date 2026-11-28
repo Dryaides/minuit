@@ -6,7 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The body of a message on one of the three minuit channels, kept as raw bytes: the protocol module
+ * The body of a message on one of the minuit channels, kept as raw bytes: the protocol module
  * decodes them, so this side holds no format. 1.19.2 and 1.18.2 have no payload types: a message is its
  * channel id and a byte buffer, which the loader sends on that channel.
  */
@@ -15,6 +15,7 @@ public record WirePayload(ResourceLocation channel, byte[] bytes) {
     public static final ResourceLocation HELLO = id(Channels.HELLO);
     public static final ResourceLocation SCREEN = id(Channels.SCREEN);
     public static final ResourceLocation INPUT = id(Channels.INPUT);
+    public static final ResourceLocation HUD = id(Channels.HUD);
 
     /** The payload of {@code bytes} on {@code channel}, one of {@code Channels}' paths. */
     public static WirePayload of(String channel, byte[] bytes) {

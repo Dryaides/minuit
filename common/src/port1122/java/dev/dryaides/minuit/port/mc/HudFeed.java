@@ -1,10 +1,11 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.HeldItemCard;
-import dev.dryaides.minuit.HudLayer;
-import dev.dryaides.minuit.VanillaHud;
+import dev.dryaides.minuit.widget.HeldItemCard;
+import dev.dryaides.minuit.widget.HudLayer;
+import dev.dryaides.minuit.widget.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitItems;
+import dev.dryaides.minuit.internal.HostState;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -25,7 +26,7 @@ import java.util.Map;
 
 /**
  * The HUD layer of {@link HudLayer#main()}, under the chat: fills a {@link VanillaHud} from the 1.12.2 client with
- * the fields {@code GuiIngameForge} reads, then draws the parts. Client only, render thread only.
+ * the fields {@code GuiIngameForge} reads, then draws the parts. Render thread only.
  */
 public final class HudFeed {
 
@@ -51,6 +52,7 @@ public final class HudFeed {
 
     public static void render(float partial) {
         Minecraft client = Minecraft.getMinecraft();
+        HostState.framebuffer(client.displayWidth, client.displayHeight);
         EntityPlayerSP player = client.player;
         if (player != null) {
             ItemStack held = player.getHeldItemMainhand();
@@ -61,9 +63,11 @@ public final class HudFeed {
         }
         if (HudLayer.main().idle()) {
             effectsSeen = -1;
+            HUD.camera.clear();
             return;
         }
         if (player == null || client.gameSettings.hideGUI) {
+            HUD.camera.clear();
             return;
         }
         if (res == null || client.displayWidth != resWidth || client.displayHeight != resHeight
@@ -75,6 +79,11 @@ public final class HudFeed {
             resUnicode = client.isUnicode();
         }
         fill(client, player, res.getScaledWidth(), res.getScaledHeight());
+        if (HudLayer.main().needsCamera()) {
+            HUD.camera.set(new GameWorldView(client, res.getScaledWidth(), res.getScaledHeight(), partial).camera(partial));
+        } else {
+            HUD.camera.clear();
+        }
         HudLayer.main().render(new GuiDraw(), HUD, partial);
     }
 
@@ -106,20 +115,20 @@ public final class HudFeed {
     private static void fill(Minecraft client, EntityPlayerSP player, int width, int height) {
         GameSettings options = client.gameSettings;
         VanillaHud hud = HUD;
-        hud.guiWidth = width;
-        hud.guiHeight = height;
-        hud.hidden = false;
-        hud.statusBars = client.playerController != null && client.playerController.shouldDrawHUD();
-        hud.healthRows = VanillaHud.healthRows(player.getMaxHealth(), player.getAbsorptionAmount());
-        hud.armour = player.getTotalArmorValue() > 0;
-        hud.air = player.isInsideOfMaterial(Material.WATER);
-        hud.mountRows = mountRows(player.getRidingEntity());
-        hud.contextualBar = client.playerController != null && client.playerController.gameIsSurvivalOrAdventure()
-                || player.isRidingHorse();
+        hud.guiWidth(width);
+        hud.guiHeight(height);
+        hud.hidden(false);
+        hud.statusBars(client.playerController != null && client.playerController.shouldDrawHUD());
+        hud.healthRows(VanillaHud.healthRows(player.getMaxHealth(), player.getAbsorptionAmount()));
+        hud.armour(player.getTotalArmorValue() > 0);
+        hud.air(player.isInsideOfMaterial(Material.WATER));
+        hud.mountRows(mountRows(player.getRidingEntity()));
+        hud.contextualBar(client.playerController != null && client.playerController.gameIsSurvivalOrAdventure()
+                || player.isRidingHorse());
         boolean rightHanded = player.getPrimaryHand() == EnumHandSide.RIGHT;
-        hud.offhand = player.getHeldItemOffhand().isEmpty() ? 0 : rightHanded ? -1 : 1;
-        hud.attackIndicator = options.attackIndicator == 2 ? (rightHanded ? 1 : -1) : 0;
-        hud.bossBars = bossBars(client.ingameGUI.getBossOverlay());
+        hud.offhand(player.getHeldItemOffhand().isEmpty() ? 0 : rightHanded ? -1 : 1);
+        hud.attackIndicator(options.attackIndicator == 2 ? (rightHanded ? 1 : -1) : 0);
+        hud.bossBars(bossBars(client.ingameGUI.getBossOverlay()));
         int effects = player.getActivePotionEffects().size();
         if (effects != effectsSeen || ++effectAge >= EFFECT_RECOUNT) {
             effectsSeen = effects;
@@ -138,18 +147,18 @@ public final class HudFeed {
             goodEffects = good;
             badEffects = bad;
         }
-        hud.goodEffects = goodEffects;
-        hud.badEffects = badEffects;
-        hud.chat = options.chatVisibility != EntityPlayer.EnumChatVisibility.HIDDEN;
+        hud.goodEffects(goodEffects);
+        hud.badEffects(badEffects);
+        hud.chat(options.chatVisibility != EntityPlayer.EnumChatVisibility.HIDDEN);
         float chatScale = options.chatScale;
-        hud.chatWidth = (int) Math.ceil(GuiNewChat.calculateChatboxWidth(options.chatWidth) * chatScale);
-        hud.chatHeight = (int) Math.ceil(GuiNewChat.calculateChatboxHeight(options.chatHeightUnfocused) * chatScale);
+        hud.chatWidth((int) Math.ceil(GuiNewChat.calculateChatboxWidth(options.chatWidth) * chatScale));
+        hud.chatHeight((int) Math.ceil(GuiNewChat.calculateChatboxHeight(options.chatHeightUnfocused) * chatScale));
         // GuiIngameForge moves the chat to height - 48, then GuiNewChat 8 down before its last line ends.
-        hud.chatBottom = 40;
-        hud.subtitles = options.showSubtitles;
-        hud.sidebar = client.world != null && client.world.getScoreboard().getObjectiveInDisplaySlot(1) != null;
-        hud.playerList = GamePlayers.listShown(client);
-        hud.crosshair = options.thirdPersonView == 0;
+        hud.chatBottom(40);
+        hud.subtitles(options.showSubtitles);
+        hud.sidebar(client.world != null && client.world.getScoreboard().getObjectiveInDisplaySlot(1) != null);
+        hud.playerList(GamePlayers.listShown(client));
+        hud.crosshair(options.thirdPersonView == 0);
     }
 
     /** Rows of the ridden animal's hearts, as GuiIngameForge draws them: 10 a row, 30 at most. */

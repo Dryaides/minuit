@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DonutChartComponent;
+import dev.dryaides.minuit.widget.DonutChartComponent;
 
 /** DonutChartComponent.tooltips: every slice, only where a name is cut, or never. */
 public final class DonutTooltipsDemo implements Demo {
@@ -18,8 +18,8 @@ public final class DonutTooltipsDemo implements Demo {
 
     /** A point on a legend row, as DonutChartDemo aims: rows of 10, centred down the box, at its right. */
     private static int[] onRow(DonutChartComponent c, int row) {
-        int shown = Math.min(c.rowCount(), c.h / 10);
-        return new int[] {c.x + c.w - Math.min(c.w - c.h - 6, 80) + 10, c.y + (c.h - shown * 10) / 2 + row * 10 + 4};
+        int shown = Math.min(c.rowCount(), c.h() / 10);
+        return new int[] {c.x() + c.w() - Math.min(c.w() - c.h() - 6, 80) + 10, c.y() + (c.h() - shown * 10) / 2 + row * 10 + 4};
     }
 
     @Override

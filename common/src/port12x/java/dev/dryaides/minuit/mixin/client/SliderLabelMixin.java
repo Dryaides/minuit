@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.mixin.client;
 
+import dev.dryaides.minuit.internal.GameArea;
 import dev.dryaides.minuit.internal.WholeGame;
 import dev.dryaides.minuit.internal.LabelShadow;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -18,7 +19,7 @@ public abstract class SliderLabelMixin {
             target = "Lnet/minecraft/client/gui/components/AbstractSliderButton;renderScrollingString(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;II)V"))
     private int minuit$sliderInk(int color) {
         int ink = WholeGame.buttonText(color, ((AbstractWidget) (Object) this).active);
-        LabelShadow.ink = WholeGame.packLoaded() ? ink : 0;
+        LabelShadow.ink = WholeGame.on(GameArea.MENUS) ? ink : 0;
         return ink;
     }
 

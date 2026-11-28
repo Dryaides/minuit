@@ -3,19 +3,19 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemePickerPanel;
-import dev.dryaides.minuit.TierLadderComponent;
-import dev.dryaides.minuit.ToggleGroupComponent;
-import dev.dryaides.minuit.ToggleGroupComponent.Mode;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.widget.ThemePickerPanel;
+import dev.dryaides.minuit.widget.TierLadderComponent;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.ToggleGroupComponent.Mode;
 import java.util.List;
 import java.util.Set;
 
@@ -53,9 +53,9 @@ public final class FixesProofDemo implements Demo {
         p.uiScale(0, v -> { });
         s.add(new Host(p));
         // a changed setting makes the header show "Changed" and "Undo changes"
-        for (dev.dryaides.minuit.Setting<?> st : model.settings()) {
+        for (dev.dryaides.minuit.widget.Setting<?> st : model.settings()) {
             if (st.id().endsWith("face opacity")) {
-                @SuppressWarnings("unchecked") dev.dryaides.minuit.Setting<Integer> o = (dev.dryaides.minuit.Setting<Integer>) st;
+                @SuppressWarnings("unchecked") dev.dryaides.minuit.widget.Setting<Integer> o = (dev.dryaides.minuit.widget.Setting<Integer>) st;
                 o.set(80);
             }
         }

@@ -4,12 +4,12 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.GridComponent;
+import dev.dryaides.minuit.widget.GridComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ModelPreviewComponent;
-import dev.dryaides.minuit.VoxelModel;
+import dev.dryaides.minuit.widget.ModelPreviewComponent;
+import dev.dryaides.minuit.draw.VoxelModel;
 import java.util.ArrayList;
 import java.util.List;
 

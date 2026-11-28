@@ -2,16 +2,16 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.Palette.Role;
-import dev.dryaides.minuit.PlayerEntry;
-import dev.dryaides.minuit.PlayerListPart;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.Tip;
-import dev.dryaides.minuit.TipCardComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.theme.Palette.Role;
+import dev.dryaides.minuit.widget.PlayerEntry;
+import dev.dryaides.minuit.widget.PlayerListPart;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.Tip;
+import dev.dryaides.minuit.widget.TipCardComponent;
 
 import java.util.ArrayList;
 import java.util.List;

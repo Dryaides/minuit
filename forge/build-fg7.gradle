@@ -1,0 +1,115 @@
+// Forge for 1.21.1 and 26.x: ModDevGradle has no Forge past 1.20.1, so this one runs ForgeGradle 7.
+// Mojang names at runtime: no reobfuscation.
+
+plugins {
+    id 'multiloader-loader'
+    id 'net.minecraftforge.gradle' version '7.0.40'
+}
+
+minecraft {
+    if (!minecraft_version.toString().startsWith('26.')) {
+        mappings channel: 'official', version: minecraft_version
+    }
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+        }
+        register('client')
+        register('server') {
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_fg7_version}")
+}
+
+// Forge 26 has no level-render event: its surface pass is a Forge-only mixin config (forge/src/port26x).
+def forge26 = port_dirs.split(',')*.trim().contains('26x')
+if (forge26) {
+    sourceSets.main.resources.srcDir 'src/port26x/resources'
+}
+
+// Forge 64 bundles Mixin 0.8.7, which knows no level past JAVA_21 and skips any mixin class newer than version 65
+// (debug log only). Only Mixin reads the mixin classes, so they alone are stamped 65.
+if (forge26) {
+    tasks.named('jar', Jar) {
+        doLast {
+            def file = archiveFile.get().asFile
+            def zip = new java.util.zip.ZipFile(file)
+            def entries = new LinkedHashMap<String, byte[]>()
+            zip.entries().each { entries[it.name] = zip.getInputStream(it).bytes }
+            zip.close()
+            def mixins = [] as Set
+            ["${mod_id}.mixins.json", "${mod_id}.forge.mixins.json"].each { name ->
+                def json = new groovy.json.JsonSlurper().parse(entries[name.toString()])
+                def pkg = json.package.replace('.', '/')
+                ['mixins', 'client', 'server'].collectMany { json[it] ?: [] }.each { mixins << "${pkg}/${it.replace('.', '/')}".toString() }
+            }
+            def tags = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20] as Set
+            def stamped = 0
+            entries.each { name, bytes ->
+                if (!name.endsWith('.class')) return
+                def base = name - '.class'
+                if (!mixins.any { base == it || base.startsWith(it + '$') }) return
+                def buf = java.nio.ByteBuffer.wrap(bytes)
+                int count = buf.getShort(8) & 0xFFFF
+                buf.position(10)
+                for (int i = 1; i < count; i++) {
+                    int tag = buf.get() & 0xFF
+                    if (!tags.contains(tag)) throw new GradleException("${name}: constant-pool tag ${tag} is newer than Java 21")
+                    if (tag == 1) buf.position(buf.position() + 2 + (buf.getShort(buf.position()) & 0xFFFF))
+                    else if (tag in [7, 8, 16, 19, 20]) buf.position(buf.position() + 2)
+                    else if (tag == 15) buf.position(buf.position() + 3)
+                    else if (tag in [5, 6]) { buf.position(buf.position() + 8); i++ }
+                    else buf.position(buf.position() + 4)
+                }
+                bytes[6] = 0
+                bytes[7] = 65
+                if (mixins.contains(base)) stamped++
+            }
+            if (stamped != mixins.size()) throw new GradleException("Stamped ${stamped} of ${mixins.size()} mixin classes")
+            def zos = new java.util.zip.ZipOutputStream(file.newOutputStream())
+            entries.each { name, bytes ->
+                zos.putNextEntry(new java.util.zip.ZipEntry(name))
+                zos.write(bytes)
+                zos.closeEntry()
+            }
+            zos.close()
+        }
+    }
+}
+
+jar {
+    manifest.attributes(['MixinConfigs': forge26 ? "${mod_id}.mixins.json,${mod_id}.forge.mixins.json" : "${mod_id}.mixins.json"])
+}
+
+base {
+    archivesName = "${mod_id}-forge-${minecraft_version}"
+}
+
+processResources {
+    // Maven ranges must carry no whitespace: FML parses them with Maven's VersionRange.
+    def props = [
+            "version"                   : project.version,
+            "mod_id"                    : project.mod_id,
+            "mod_name"                  : project.mod_name,
+            "mod_description"           : project.description,
+            "mod_authors"               : project.mod_author,
+            "mod_license"               : project.license,
+            "issues_url"                : project.issues_url,
+            "sources_url"               : project.sources_url,
+            "minecraft_version_range"   : project.minecraft_version_range.toString().replaceAll('\\s', ''),
+            "forge_version_range"       : project.forge_version_range.toString().replaceAll('\\s', ''),
+            "forge_loader_version_range": project.forge_loader_version_range.toString(),
+    ]
+    inputs.properties(props)
+    filesMatching("META-INF/mods.toml") { expand props }
+}

@@ -1,0 +1,61 @@
+# 26.x name -> 1.21.11 name, tab-separated, applied in this order to each line of the port_renamed_dirs (docs/MULTIVERSION.md).
+# Literal text, word boundary where a row starts or ends with a letter, digit or _. Names and mixin target strings only.
+"lambda$extractRenderState$1"	"lambda$render$1", "method_75802"
+"extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IFI)V"	"renderLogo(Lnet/minecraft/client/gui/GuiGraphics;IFI)V"
+IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V	IIZ)V
+GuiGraphicsExtractor;text(	GuiGraphics;drawString(
+"text(Lnet/minecraft/client/gui/Font;	"drawString(Lnet/minecraft/client/gui/Font;
+"tooltip(Lnet/minecraft/client/gui/Font;	"renderTooltip(Lnet/minecraft/client/gui/Font;
+super(menu, inventory, title, imageWidth, imageHeight);	super(menu, inventory, title); this.imageWidth = imageWidth; this.imageHeight = imageHeight;
+GuiGraphicsExtractor	GuiGraphics
+ContainerInput	ClickType
+net.minecraft.client.renderer.state.gui	net.minecraft.client.gui.render.state
+/client/renderer/state/gui/	/client/gui/render/state/
+net.minecraft.client.renderer.state.level.CameraRenderState	net.minecraft.client.renderer.state.CameraRenderState
+addBlitToCurrentLayer	submitBlitToCurrentLayer
+addGlyphToCurrentLayer	submitGlyphToCurrentLayer
+addGuiElement	submitGuiElement
+extractRenderState	render
+extractBackground	renderBackground
+extractTransparentBackground	renderTransparentBackground
+extractContents	renderContents
+extractSlot	renderSlot
+extractCarriedItem	renderCarriedItem
+extractPanorama	renderPanorama
+extractBlurredBackground	renderBlurredBackground
+extractTooltip	renderTooltip
+extractSlotHighlightBack	renderSlotHighlightBack
+extractSlotHighlightFront	renderSlotHighlightFront
+extractItemHotbar	renderItemHotbar
+extractPlayerHealth	renderPlayerHealth
+extractVehicleHealth	renderVehicleHealth
+extractSelectedItemName	renderSelectedItemName
+extractOverlayMessage	renderOverlayMessage
+extractHealthLevel	renderHealthLevel
+extractArmorLevel	renderArmorLevel
+extractFoodLevel	renderFoodLevel
+extractAirLevel	renderAirLevel
+extractExperienceLevel	renderExperienceLevel
+extractText	renderText
+extractTooltipBackground	renderTooltipBackground
+extractDeferredSubtitles	renderDeferredSubtitles
+extractImage	renderImage
+extractLabels	renderLabels
+this.g.item(	this.g.renderItem(
+g.item(	g.renderItem(
+this.g.itemDecorations(	this.g.renderItemDecorations(
+this.g.text(	this.g.drawString(
+g.text(	g.drawString(
+graphics.text(	graphics.drawString(
+g.entity(	g.submitEntityRenderState(
+# Fabric API
+keymapping.v1.KeyMappingHelper	keybinding.v1.KeyBindingHelper
+KeyMappingHelper::registerKeyMapping	KeyBindingHelper::registerKeyBinding
+ServerboundPlayChannelEvents	C2SPlayChannelEvents
+ClientTooltipComponentCallback	TooltipComponentCallback
+registerReloadListener(	registerReloader(
+rendering.v1.level.LevelRenderEvents	rendering.v1.world.WorldRenderEvents
+LevelRenderEvents.COLLECT_SUBMITS	WorldRenderEvents.BEFORE_ENTITIES
+context.poseStack()	context.matrices()
+context.submitNodeCollector()	context.commandQueue()
+context.levelState()	context.worldState()

@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Span;
+import dev.dryaides.minuit.widget.Span;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

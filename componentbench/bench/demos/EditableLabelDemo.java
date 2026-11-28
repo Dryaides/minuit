@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.EditableLabelComponent;
+import dev.dryaides.minuit.widget.EditableLabelComponent;
 import dev.dryaides.minuit.InputKey;
 
 /** A room name that turns into a field on a click: at rest, hovered, editing, a refused name. */

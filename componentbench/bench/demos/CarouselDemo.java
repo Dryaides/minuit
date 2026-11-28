@@ -4,11 +4,11 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CarouselComponent;
+import dev.dryaides.minuit.widget.CarouselComponent;
 import dev.dryaides.minuit.InputKey;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,7 +238,7 @@ public final class CarouselDemo implements Demo {
 
         stage.state("hidden", W, H, s -> {
             CarouselComponent<String> c = make(s);
-            c.visible = false;
+            c.visible(false);
             s.click(100, 30);
             s.scroll(100, 30, -1);
         });

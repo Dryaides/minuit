@@ -8,13 +8,18 @@ import net.minecraft.client.gui.ScaledResolution;
 
 /**
  * The game's screen manager for core. The key events become a {@code KeyStroke} in the screens themselves
- * ({@link GameInput#stroke}), so {@code stroke} keeps its default. Client only, not API.
+ * ({@link GameInput#stroke}), so {@code stroke} keeps its default.
  */
 final class GameScreenBridge implements ScreenBridge {
 
     @Override
     public void openThemePage(Object parent, String themeId) {
         Minecraft.getMinecraft().displayGuiScreen(new ThemeScreen((GuiScreen) parent, themeId));
+    }
+
+    @Override
+    public void openHudEditor(String modId) {
+        Minecraft.getMinecraft().displayGuiScreen(new dev.dryaides.minuit.client.HudEditScreen(modId).parent(GameScreens.current()));
     }
 
     @Override

@@ -6,12 +6,12 @@ import bench.api.Demo;
 import bench.api.Scene;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import java.awt.Color;
@@ -80,7 +80,7 @@ public final class Main {
         BenchFont font = new BenchFont(mcJar);
         Textures textures = new Textures(assets, mcJar);
         dev.dryaides.minuit.internal.ImageFamily.install(new BenchImages(textures));
-        TextMeasure.font = font::width;
+        TextMeasure.font(font::width);
         loadThemes(assets);
         Words words = loadWords(assets, lang);
         HostState.language(lang);
@@ -180,9 +180,8 @@ public final class Main {
                 }
             }
             Gallery.writePage(dir, page);
-            if (!add) {
-                Gallery.sheet(dir, page, out);
-            }
+            // build.py draws one look per pass with --add, so the sheet is rewritten after each pass to hold them all.
+            Gallery.sheet(dir, page, out);
         }
         Gallery.writeIndex(out, font.game, scale);
         if (report != null) {

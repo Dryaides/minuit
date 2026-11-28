@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.ToastComponent;
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.ToastComponent;
+import dev.dryaides.minuit.widget.ToastSpec;
 
 /** ToastSpec.keyHint (key caps along the card's bottom) and width (a card wider or narrower than 160). */
 public final class ToastKeyHintDemo implements Demo {
@@ -20,6 +20,9 @@ public final class ToastKeyHintDemo implements Demo {
                         .icon(ItemView.of("minecraft:emerald"))));
             s.waitMs(1700);
         });
+        stage.state("accent frame", 180, 48, s -> s.add(new ToastComponent(new Box("t", 8, 8, 160, 32),
+                ToastSpec.of("Team won", "Red takes the round").icon(ItemView.of("minecraft:red_banner"))
+                        .accent(0xFFC0443C))));
         stage.state("narrow card", 120, 48, s -> {
             s.add(new ToastComponent(new Box("t", 8, 8, 100, 32),
                 ToastSpec.of("Saved", "World backup done").width(100)));

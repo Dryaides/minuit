@@ -3,17 +3,17 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CyclerRowComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FullScreen;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.SettingsPanel;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.CyclerRowComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.FullScreen;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.widget.SettingsPanel;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
 
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.internal.formui;
 
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.form.CloseReason;
 import dev.dryaides.minuit.wire.ByteReader;
 import dev.dryaides.minuit.wire.InputMessage;
@@ -11,20 +11,10 @@ import dev.dryaides.minuit.wire.WireException;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/**
- * The client end of {@code minuit:screen} and {@code minuit:input}. The host gives it every screen
- * message and a way to show a panel; it answers a form it cannot draw (broken, or over a size cap)
- * with {@code closed(invalid)}.
- */
 public final class FormClient {
 
-    /** What the host does with screens: show a new panel, or take the shown one away. */
     public interface Host {
 
-        /**
-         * Builds and shows the panel for {@code open}, replacing any form panel shown; {@code out}
-         * is the panel's input channel, to pass to {@link FormPanel#of}.
-         */
         FormPanel show(ScreenMessage.Open open, Consumer<InputMessage> out);
 
         void hide(FormPanel panel);
@@ -34,16 +24,11 @@ public final class FormClient {
     private final Host host;
     private FormPanel shown;
 
-    /** @param send writes one {@code minuit:input} message */
     public FormClient(Consumer<byte[]> send, Host host) {
         this.send = send;
         this.host = host;
     }
 
-    /**
-     * The theme a form wears: the one registered by the mod that owns {@code screenId} (its
-     * namespace), else {@link Themes#defaultTheme()} under that mod's id, under the player's choice for that mod.
-     */
     public static Theme theme(String screenId) {
         int colon = screenId.indexOf(':');
         String mod = colon > 0 ? screenId.substring(0, colon) : "minecraft";
@@ -51,12 +36,10 @@ public final class FormClient {
         return Themes.resolve(own.id().equals(mod) ? own : own.as(mod), Themes.choices().forMod(mod));
     }
 
-    /** The form panel on screen, or null. */
     public FormPanel shown() {
         return this.shown;
     }
 
-    /** One {@code minuit:screen} message. Returns false when it was dropped. */
     public boolean receive(byte[] bytes) {
         ScreenMessage message;
         try {
@@ -70,7 +53,6 @@ public final class FormClient {
                 this.shown.silence();
             }
             this.shown = this.host.show(open, input -> {
-                // Escape or any other close by the panel: the form is no longer on screen.
                 if (input instanceof InputMessage.Closed && this.shown != null
                         && this.shown.session() == open.session()) {
                     this.shown = null;
@@ -96,7 +78,6 @@ public final class FormClient {
         return true;
     }
 
-    /** The player left the screen some other way (another screen opened over it). */
     public void replaced() {
         if (this.shown != null) {
             FormPanel gone = this.shown;
@@ -105,7 +86,6 @@ public final class FormClient {
         }
     }
 
-    /** An open the client cannot draw gets {@code closed(invalid)}; anything else broken is only dropped. */
     private void refuse(byte[] bytes) {
         try {
             ByteReader in = new ByteReader(bytes);
@@ -114,7 +94,6 @@ public final class FormClient {
                 this.send.accept(new InputMessage.Closed(session, 1, CloseReason.INVALID).encode());
             }
         } catch (RuntimeException e) {
-            // Not even a session id to answer.
         }
     }
 }

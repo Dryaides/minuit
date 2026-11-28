@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.MapSource;
-import dev.dryaides.minuit.MapViewComponent;
+import dev.dryaides.minuit.widget.MapSource;
+import dev.dryaides.minuit.widget.MapViewComponent;
 import java.util.List;
 
 /** A map of any size with the mod's own layer: a trail, the player, a home pin, a readout; zoom, follow, click. */

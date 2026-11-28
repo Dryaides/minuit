@@ -3,10 +3,10 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AlertComponent;
+import dev.dryaides.minuit.widget.AlertComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.TextStyle;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.widget.TextStyle;
 
 /** The shared text style: the last-line rule, alignment, justify, spacing, indents and the line limit, all at one width. */
 public final class TextStyleDemo implements Demo {

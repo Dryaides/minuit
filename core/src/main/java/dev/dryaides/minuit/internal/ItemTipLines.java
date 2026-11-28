@@ -1,22 +1,16 @@
 package dev.dryaides.minuit.internal;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.RichText;
-import dev.dryaides.minuit.Span;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.RichText;
+import dev.dryaides.minuit.widget.Span;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The game's item tooltip turned into {@link dev.dryaides.minuit.Draw#itemTip} lines. A renderer opens a {@link #line}
- * per game line and hands each styled run to {@link #run}; a run with no colour of its own takes the name's ink on the
- * first line and the soft ink below it, as the game greys the lines under the name.
- */
 @Internal
 public final class ItemTipLines {
 
-    /** The colour of a run the game leaves uncoloured. */
     public static final int NO_COLOR = -1;
 
     private final List<List<Span>> lines = new ArrayList<>();
@@ -28,7 +22,6 @@ public final class ItemTipLines {
         this.lines.add(this.line);
     }
 
-    /** @param rgb 0xRRGGBB, or {@link #NO_COLOR} */
     public void run(String text, int rgb, boolean bold, boolean italic, boolean underline, boolean strike,
             boolean obfuscated) {
         int style = (bold ? RichText.BOLD : 0) | (italic ? RichText.ITALIC : 0) | (underline ? RichText.UNDERLINE : 0)
@@ -49,12 +42,19 @@ public final class ItemTipLines {
         this.blank &= text.trim().isEmpty();
     }
 
-    /** The lines given; null when there were none or every one is blank. */
     public List<List<Span>> lines() {
         return this.blank ? null : this.lines;
     }
 
-    /** Lines that carry their colours and formats as section codes, as 1.12.2 gives them. */
+    public static <T> List<List<Span>> of(Iterable<T> game, java.util.function.BiConsumer<T, ItemTipLines> visit) {
+        ItemTipLines out = new ItemTipLines();
+        for (T line : game) {
+            out.line();
+            visit.accept(line, out);
+        }
+        return out.lines();
+    }
+
     public static List<List<Span>> coded(List<String> coded) {
         ItemTipLines out = new ItemTipLines();
         for (String text : coded) {

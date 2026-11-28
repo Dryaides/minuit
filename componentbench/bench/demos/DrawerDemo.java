@@ -4,21 +4,21 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DescriptionListComponent;
-import dev.dryaides.minuit.DrawerComponent;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.StackComponent;
-import dev.dryaides.minuit.GridComponent;
-import dev.dryaides.minuit.Picture;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DescriptionListComponent;
+import dev.dryaides.minuit.widget.DrawerComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.StackComponent;
+import dev.dryaides.minuit.widget.GridComponent;
+import dev.dryaides.minuit.draw.Picture;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.SurfaceSide;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.SurfaceSide;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 
 /** The drawer, driven by scripted input. */
 public final class DrawerDemo implements Demo {
@@ -67,8 +67,8 @@ public final class DrawerDemo implements Demo {
             StackComponent stack = new StackComponent(new Box("stack", 0, 0, 160, 0)).gap(6);
             stack.add(new DescriptionListComponent(new Box("facts", 0, 0, 0, 0)).row("Round", "2 / 5").row("Players", "3").row("Phase", "Voting"));
             ProgressComponent bar = stack.add(new ProgressComponent(new Box("bar", 0, 0, 0, 10)));
-            bar.fraction = 0.4F;
-            bar.color = 0xFF4CAF50;
+            bar.fraction(0.4F);
+            bar.color(0xFF4CAF50);
             bar.split(0xFF555555);
             d.content(stack);
             d.open(s.panel());
@@ -232,7 +232,7 @@ public final class DrawerDemo implements Demo {
             DrawerComponent d = s.add(new DrawerComponent(new Box("area", 0, 0, W, H), SurfaceSide.RIGHT, 140).title("Volume").message("Applies at once.").content(slider));
             d.open(s.panel());
             s.waitMs(OPENED);
-            s.click(slider.x + 100, slider.y + 6);
+            s.click(slider.x() + 100, slider.y() + 6);
         });
 
         stage.state("disabled blocks", W, H, s -> {
@@ -279,7 +279,7 @@ public final class DrawerDemo implements Demo {
                 shots.addAll(Shots.gallery());
             }
             ScrollComponent box = s.add(new ScrollComponent(new Box("maps", 8, 8, W - 16, H - 16)));
-            box.fit = false;
+            box.fit(false);
             GridComponent<Picture> grid = box.add(new GridComponent<>(new Box("grid", 8, 8, W - 16 - ScrollComponent.BAR - 4, 0),
                     3, 34, 4, 4, shots.subList(0, 12), Picture.cells(p -> p, Picture::caption), p -> { }).minCellWidth(60));
             box.setScroll(1000);

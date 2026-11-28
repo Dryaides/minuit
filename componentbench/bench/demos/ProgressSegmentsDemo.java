@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ProgressComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
 
 /** A bar cut into segments: a charge of five, a ritual of twelve steps, tall cells. */
 public final class ProgressSegmentsDemo implements Demo {

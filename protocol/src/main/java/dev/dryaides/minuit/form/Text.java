@@ -23,12 +23,19 @@ public sealed interface Text {
         }
     }
 
-    /** The theme picks the colour of each role; {@link #wire()} is its byte. */
+    /**
+     * The theme picks the colour of each role; {@link #wire()} is its byte. GOOD and BAD came with
+     * {@code playerlist/1}: on {@code minuit:screen} they go out as {@link #screenWire()}, the byte a 2.x client reads.
+     */
     enum Style {
-        PLAIN, MUTED, ACCENT, WARN;
+        PLAIN, MUTED, ACCENT, WARN, GOOD, BAD;
 
         public int wire() {
             return ordinal();
+        }
+
+        public int screenWire() {
+            return this == GOOD ? ACCENT.wire() : this == BAD ? WARN.wire() : wire();
         }
     }
 }

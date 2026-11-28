@@ -3,13 +3,13 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
-import dev.dryaides.minuit.BreadcrumbComponent;
-import dev.dryaides.minuit.BreadcrumbComponent.Crumb;
+import dev.dryaides.minuit.widget.BenchAccess;
+import dev.dryaides.minuit.widget.BreadcrumbComponent;
+import dev.dryaides.minuit.widget.BreadcrumbComponent.Crumb;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ContextMenuComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ContextMenuComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -114,9 +114,9 @@ public final class BreadcrumbDemo implements Demo {
         });
         stage.state("minecraft_items_fit_h_minus_2", W, H, s -> {
             Rig r = new Rig(s, 244);
-            r.c.crumbs(List.of(Crumb.of("Bundle").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:bundle")),
-                    Crumb.of("Diamonds").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:diamond")),
-                    Crumb.of("Off").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:bread")), Crumb.of("Page")));
+            r.c.crumbs(List.of(Crumb.of("Bundle").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:bundle")),
+                    Crumb.of("Diamonds").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")),
+                    Crumb.of("Off").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:bread")), Crumb.of("Page")));
             r.c.disabled(2, true);
         });
         stage.state("disabled_crumb", W, H, s -> {
@@ -127,7 +127,7 @@ public final class BreadcrumbDemo implements Demo {
         });
         stage.state("disabled_all", W, H, s -> {
             Rig r = new Rig(s, 244, "Worlds", "Survival", "Backups");
-            r.c.active = false;
+            r.c.active(false);
             r.clickSlot(0);
             s.move(20, 12);
         });

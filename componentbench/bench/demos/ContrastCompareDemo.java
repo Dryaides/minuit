@@ -3,14 +3,14 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.SettingRowComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.SettingRowComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.ToggleComponent;
 
 /**
- * Bench-only comparison for the owner: the same content three times (current TEXT_SOFT, candidate A at 4.5:1,
+ * Bench-only comparison: the same content three times (current TEXT_SOFT, candidate A at 4.5:1,
  * candidate B at 5.5:1 on the surface). Candidates keep hue and saturation and move HSL lightness only.
  */
 public final class ContrastCompareDemo implements Demo {

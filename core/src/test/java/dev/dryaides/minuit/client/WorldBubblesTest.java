@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.BubbleStyle;
+import dev.dryaides.minuit.theme.BubbleStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

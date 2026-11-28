@@ -38,6 +38,42 @@ public final class MakeImages {
         write(portrait(720, 1280), dir, "portrait.png");
         write(gem(), dir, "gem.png");
         write(face(), dir, "face.png");
+        BufferedImage detail64 = detail(64);
+        write(detail64, dir, "detail-64.png");
+        write(detail(48), dir, "detail-48.png");
+        write(shrink(detail64, 16, 16), dir, "detail-16.png");
+    }
+
+    /**
+     * A round badge that needs its texels: a gradient disc, thin diagonal lines, a small checker and a 1 px ring.
+     * Drawn on a 64 unit grid and scaled to {@code side}, so 64 and 48 show the same picture.
+     */
+    static BufferedImage detail(int side) {
+        BufferedImage img = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.scale(side / 64.0, side / 64.0);
+        g.setPaint(new java.awt.GradientPaint(0, 0, new Color(0x2E5FA8), 0, 64, new Color(0xE8B48A)));
+        g.fillOval(1, 1, 62, 62);
+        g.setClip(new java.awt.geom.Ellipse2D.Float(1, 1, 62, 62));
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1f));
+        for (int i = -64; i < 64; i += 6) {
+            g.drawLine(i, 0, i + 40, 40);
+        }
+        for (int y = 0; y < 16; y += 2) {
+            for (int x = 0; x < 16; x += 2) {
+                g.setColor(((x + y) / 2) % 2 == 0 ? new Color(0x1A1A1A) : Color.WHITE);
+                g.fillRect(40 + x, 40 + y, 2, 2);
+            }
+        }
+        g.setClip(null);
+        g.setColor(new Color(0x5A3A22));
+        g.setStroke(new BasicStroke(1f));
+        g.drawOval(1, 1, 62, 62);
+        g.drawLine(8, 56, 56, 8);
+        g.dispose();
+        return img;
     }
 
     /** Box-filter shrink, the way a picture is cut down before it becomes a texture. */

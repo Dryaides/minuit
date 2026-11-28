@@ -1,12 +1,12 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.FrameStyles;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.FrameStyles;
 import dev.dryaides.minuit.Insets;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.Themes;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -25,7 +25,8 @@ class WholeGameArtTest {
     /**
      * The game stretches the button sprite to any width by its nine-slice border, tiling the middle. A 300 px button
      * built that way from the 200 px sprite must be the button the family draws at 300 px, or wide buttons in the
-     * game's screens would differ from minuit's own.
+     * game's screens would differ from minuit's own. A smooth family's sprite is drawn at a higher scale with its
+     * middle cut short; the game tiles it in GUI pixels all the same.
      */
     @Test
     void buttonSpriteTiledByTheGameMatchesTheFamilyAtAnotherWidth() {
@@ -40,7 +41,7 @@ class WholeGameArtTest {
             }
             int wide = 300;
             Insets b = FrameStyle.bleedOf(f);
-            RasterDraw drawn = new RasterDraw(wide, 20);
+            RasterDraw drawn = WholeGameArt.canvas(wide, 20, button.scale());
             f.button(drawn, p, b.left(), b.top(), wide - b.left() - b.right(), 20 - b.top() - b.bottom(), null,
                     p.raised(), Shapes.Relief.RAISED);
             int[] tiled = tile(button, wide);
@@ -51,16 +52,21 @@ class WholeGameArtTest {
         assertEquals(List.of(), off, "families whose button the game's nine-slice cannot rebuild");
     }
 
-    /** The game's nine_slice: corners and edges kept, the middle columns repeated from the left border on. */
-    private static int[] tile(WholeGameArt.Sprite s, int wide) {
-        int left = s.border()[0];
-        int right = s.border()[2];
-        int middle = s.w() - left - right;
-        int[] out = new int[wide * s.h()];
-        for (int y = 0; y < s.h(); y++) {
-            for (int x = 0; x < wide; x++) {
-                int from = x < left ? x : x >= wide - right ? x - (wide - s.w()) : left + (x - left) % middle;
-                out[y * wide + x] = s.argb()[y * s.w() + from];
+    /**
+     * The game's nine_slice at the sprite's own scale: corners and edges kept, the middle GUI columns repeated from
+     * the left border on.
+     */
+    static int[] tile(WholeGameArt.Sprite s, int wide) {
+        int k = s.scale();
+        int left = s.border()[0] * k;
+        int right = s.border()[2] * k;
+        int middle = s.texW() - left - right;
+        int tw = wide * k;
+        int[] out = new int[tw * s.texH()];
+        for (int y = 0; y < s.texH(); y++) {
+            for (int x = 0; x < tw; x++) {
+                int from = x < left ? x : x >= tw - right ? x - (tw - s.texW()) : left + (x - left) % middle;
+                out[y * tw + x] = s.argb()[y * s.texW() + from];
             }
         }
         return out;

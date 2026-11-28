@@ -3,12 +3,12 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.NumberFieldComponent;
-import dev.dryaides.minuit.StepperComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.NumberFieldComponent;
+import dev.dryaides.minuit.widget.StepperComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.ArrayList;
 import java.util.List;
 

@@ -7,12 +7,6 @@ import dev.dryaides.minuit.wire.ScreenMessage;
 
 import java.util.function.Consumer;
 
-/**
- * The client end of the forms: shows each form sent on {@code minuit:screen} through the host's
- * screens in its mod's theme and sends the player's input on {@code minuit:input}. The loader entry
- * points connect the wire and the host, and hand it every screen message on the render thread and
- * every leave. Not API.
- */
 public final class ClientForms {
 
     private static volatile ClientWire wire = ClientWire.NONE;
@@ -31,7 +25,6 @@ public final class ClientForms {
     private ClientForms() {
     }
 
-    /** How this loader sends to the server, and the screens that show forms; set once at start. */
     public static void connect(ClientWire send, FormClient.Host screens) {
         wire = send;
         host = screens;
@@ -41,9 +34,22 @@ public final class ClientForms {
         client.receive(bytes);
     }
 
-    /** The player left the server: a form still shown belongs to no session any more. */
+    public static void receive(String channel, byte[] bytes) {
+        if (dev.dryaides.minuit.wire.Channels.HUD.equals(channel)) {
+            hud(bytes);
+        } else {
+            screen(bytes);
+        }
+    }
+
+    public static void hud(byte[] bytes) {
+        dev.dryaides.minuit.internal.ServerPlayerList.receive(bytes,
+                dev.dryaides.minuit.internal.port.Platform::note);
+    }
+
     public static void left() {
         client = fresh();
+        dev.dryaides.minuit.internal.ServerPlayerList.left();
     }
 
     public static FormClient client() {

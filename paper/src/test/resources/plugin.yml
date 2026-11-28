@@ -1,0 +1,11 @@
+name: MinuitExample
+version: 1.0.0
+main: dev.dryaides.minuit.paper.ExamplePlugin
+api-version: "1.21"
+commands:
+  volume:
+    description: A slider form
+  footprints:
+    description: The Savaru footprint grid form
+  shop:
+    description: A shop form with a cart

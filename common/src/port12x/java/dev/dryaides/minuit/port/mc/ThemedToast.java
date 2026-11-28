@@ -1,8 +1,8 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.ToastArt;
-import dev.dryaides.minuit.ToastSpec;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.ToastArt;
+import dev.dryaides.minuit.widget.ToastSpec;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.internal.GameToasts;
@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.toasts.ToastComponent;
  * A minuit toast in the game's toast stack, drawn by {@link ToastArt} in the mod's theme as it is each
  * frame, so a theme change applies to a toast on screen; on the game's own card and in its colours when the player
  * chose the vanilla look ({@link GameToasts#VANILLA}). The stack plays the in and out sounds and
- * scales the time by the player's Notification Time option. Client only, not API.
+ * scales the time by the player's Notification Time option.
  */
 public final class ThemedToast implements Toast {
 

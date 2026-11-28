@@ -4,14 +4,14 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TagInputComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TagInputComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -803,8 +803,8 @@ public final class TagInputDemo implements Demo {
         }));
 
         stage.state("paste with no clipboard", W, H, s -> {
-            TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard;
-            TextFieldComponent.clipboard = null;
+            TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard();
+            TextFieldComponent.clipboard(null);
             try {
                 Rig r = new Rig(s);
                 TagInputComponent c = r.with(tags("a"));
@@ -812,7 +812,7 @@ public final class TagInputDemo implements Demo {
                 s.key(InputKey.PASTE);
                 s.key(InputKey.COPY);
             } finally {
-                TextFieldComponent.clipboard = saved;
+                TextFieldComponent.clipboard(saved);
             }
         });
     }
@@ -822,13 +822,13 @@ public final class TagInputDemo implements Demo {
     }
 
     private static void withClip(WithClip script) {
-        TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard;
+        TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard();
         Fake clip = new Fake();
-        TextFieldComponent.clipboard = clip;
+        TextFieldComponent.clipboard(clip);
         try {
             script.run(clip);
         } finally {
-            TextFieldComponent.clipboard = saved;
+            TextFieldComponent.clipboard(saved);
         }
     }
 
@@ -880,7 +880,6 @@ public final class TagInputDemo implements Demo {
             Rig r = new Rig(s);
             int[] heard = new int[1];
             TagInputComponent c = r.field(new Box("t", FX, FY, FW, 16)).growTo(58).onResize(v -> heard[0] = v);
-            s.add(c.popup());
             s.focus(c);
             s.type("stone,cobblestone,sandstone,oak planks,");
             s.type("spruce planks,birch planks,glass,tinted glass,dirt,gravel,diamond ore,iron ore,gold ore,coal ore,");
@@ -905,7 +904,6 @@ public final class TagInputDemo implements Demo {
         stage.state("typing opens the list", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -915,7 +913,6 @@ public final class TagInputDemo implements Demo {
         stage.state("opening half way", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(32);
@@ -926,7 +923,6 @@ public final class TagInputDemo implements Demo {
             Rig r = new Rig(s);
             s.paint((d, t) -> HostState.reducedMotion(true));
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.paint((d, t) -> HostState.reducedMotion(false));
             s.focus(c);
             HostState.reducedMotion(true);
@@ -941,7 +937,6 @@ public final class TagInputDemo implements Demo {
         stage.state("down lights a row, enter takes it", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -954,7 +949,6 @@ public final class TagInputDemo implements Demo {
         stage.state("lit row", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -968,7 +962,6 @@ public final class TagInputDemo implements Demo {
         stage.state("enter with no lit row adds the text", W, H, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("sto");
             s.waitMs(OPENED);
@@ -979,7 +972,6 @@ public final class TagInputDemo implements Demo {
         stage.state("tab takes the lit row", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("oak");
             s.waitMs(OPENED);
@@ -991,7 +983,6 @@ public final class TagInputDemo implements Demo {
         stage.state("click takes a row", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("planks");
             s.waitMs(OPENED);
@@ -1002,7 +993,6 @@ public final class TagInputDemo implements Demo {
         stage.state("hover row is quieter", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -1015,7 +1005,6 @@ public final class TagInputDemo implements Demo {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
             c.setTags(tags("stone", "Dirt"));
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.settle(200);
@@ -1024,7 +1013,6 @@ public final class TagInputDemo implements Demo {
         stage.state("accents and case fold", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("EME");
             s.waitMs(OPENED);
@@ -1034,7 +1022,6 @@ public final class TagInputDemo implements Demo {
         stage.state("no match closes the list", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -1046,7 +1033,6 @@ public final class TagInputDemo implements Demo {
         stage.state("escape closes, keeps the text", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -1060,7 +1046,6 @@ public final class TagInputDemo implements Demo {
             TagInputComponent c = r.field(new Box("t", FX, FY, FW, 16)).suggestions(KNOWN);
             s.add(new ButtonComponent(new Box("b", FX, 30, 110, 20), "Behind", () -> pressed[0]++));
             s.add(new ButtonComponent(new Box("b2", FX, 54, 110, 20), "Behind too", () -> pressed[0]++));
-            s.add(c.popup());
             s.focus(c);
             s.type("s");
             s.waitMs(OPENED);
@@ -1074,7 +1059,6 @@ public final class TagInputDemo implements Demo {
             int[] pressed = new int[1];
             TagInputComponent c = r.field(new Box("t", FX, FY, 120, 16)).suggestions(KNOWN);
             s.add(new ButtonComponent(new Box("b", 134, 80, 60, 20), "Behind", () -> pressed[0]++));
-            s.add(c.popup());
             s.focus(c);
             s.type("xx");
             s.key(InputKey.BACKSPACE);
@@ -1089,7 +1073,6 @@ public final class TagInputDemo implements Demo {
         stage.state("list wheel and bar", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field(new Box("t", FX, FY, FW, 16)).suggestions(KNOWN).maxRows(4);
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1101,7 +1084,6 @@ public final class TagInputDemo implements Demo {
         stage.state("list flips above", W, 156, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field(new Box("t", FX, 110, FW, 16)).suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1111,7 +1093,6 @@ public final class TagInputDemo implements Demo {
 
         stage.state("list in a short area", W, 40, s -> {
             TagInputComponent c = s.add(new TagInputComponent(new Box("t", FX, 12, FW, 16), s.panel()).suggestions(KNOWN));
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1121,7 +1102,6 @@ public final class TagInputDemo implements Demo {
 
         stage.state("list stays inside on the right", 120, 120, s -> {
             TagInputComponent c = s.add(new TagInputComponent(new Box("t", 70, 8, 40, 16), s.panel()).suggestions(KNOWN));
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1131,7 +1111,6 @@ public final class TagInputDemo implements Demo {
 
         stage.state("long suggestion and its tooltip", W, 120, s -> {
             TagInputComponent c = s.add(new TagInputComponent(new Box("t", FX, 8, 100, 16), s.panel()).suggestions(List.of(LONG, "short")));
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1144,7 +1123,6 @@ public final class TagInputDemo implements Demo {
             Rig r = new Rig(s);
             List<String> many = numbered(10_000);
             TagInputComponent c = r.field(new Box("t", FX, FY, FW, 16)).suggestions(many);
-            s.add(c.popup());
             s.focus(c);
             s.key(InputKey.DOWN);
             s.waitMs(OPENED);
@@ -1157,7 +1135,6 @@ public final class TagInputDemo implements Demo {
         stage.state("disabling closes the list", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -1168,7 +1145,6 @@ public final class TagInputDemo implements Demo {
         stage.state("leaving with the list open commits", W, 126, s -> {
             Rig r = new Rig(s);
             TagInputComponent c = r.field().suggestions(KNOWN);
-            s.add(c.popup());
             s.focus(c);
             s.type("st");
             s.waitMs(OPENED);
@@ -1191,7 +1167,7 @@ public final class TagInputDemo implements Demo {
             Rig r = new Rig(s);
             TagInputComponent c = r.field(new Box("t", FX, FY, FW, 16));
             c.setTags(THREE);
-            c.visible = false;
+            c.visible(false);
             Box b = BenchAccess.closeBox(c, 0);
             s.click(b.x() + 5, b.y() + 6);
             s.focus(c);

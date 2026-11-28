@@ -1,23 +1,18 @@
 package dev.dryaides.minuit.internal.showcase;
 
-import dev.dryaides.minuit.AtlasIcon;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.AtlasIcon;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.draw.ItemView;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * What the game's demo screen shows: its categories, and for each scene of {@link SiteScenes} the component it
- * stands for, one plain sentence about it and its page on the site. Demo text is English, as the site's.
- */
 public final class Showcase {
 
     public static final String SITE = "https://minuit.dryaides.com/";
 
     public enum Category {
-        /** The minuit logo, a 16 px texture drawn as it is (not tinted by the tile). */
         HOME(AtlasIcon.whole("minuit:textures/gui/logo.png", 16)),
         INPUT(Icon.WRENCH),
         CHOICE(Icon.CHECK),
@@ -53,17 +48,8 @@ public final class Showcase {
         }
     }
 
-    /**
-     * One scene of the demo.
-     *
-     * @param id        the scene's id in {@link SiteScenes#stage}
-     * @param name      what the scene list calls it
-     * @param className the component's class, as a modder looks it up
-     * @param sentence  what it does, in one plain sentence
-     */
     public record Entry(String id, Category category, String name, String className, String sentence) {
 
-        /** The component's page on the site: the part of the id before the slash. */
         public String url() {
             return SITE + "components/" + this.id.substring(0, this.id.indexOf('/')) + ".html";
         }
@@ -124,6 +110,8 @@ public final class Showcase {
                     "A header and a hint bar."),
             new Entry("button/tooltip", Category.OVERLAYS, "Tooltip", "BaseComponent",
                     "A note under the pointer."),
+            new Entry("overlays/menus", Category.OVERLAYS, "Menus", "ContextMenuComponent",
+                    "A menubar, a breadcrumb and two context menus; right click the card too."),
             new Entry("toast/stack", Category.OVERLAYS, "Toast", "ToastComponent",
                     "A short message card."),
             new Entry("toast/real", Category.OVERLAYS, "Real toast", "Toasts",
@@ -164,6 +152,8 @@ public final class Showcase {
                     "A lit planet; a click picks a place."),
             new Entry("tipcard/perks", Category.OVERLAYS, "Tip card", "TipCardComponent",
                     "A tooltip drawn in place, as a card."),
+            new Entry("tipcard/recipe", Category.OVERLAYS, "Recipe tip", "RecipeComponent",
+                    "A crafting recipe inside an item's tooltip."),
             new Entry("notice/variants", Category.OVERLAYS, "Notice", "NoticeComponent",
                     "One line of feedback that fades."),
             new Entry("rewardstrip/daily", Category.MINECRAFT, "Reward strip", "RewardStripComponent",
@@ -174,12 +164,16 @@ public final class Showcase {
                     "One line, stacked, spanning and greyed rows, and a description that grows."),
             new Entry("pages/stack", Category.LAYOUT, "Page stack", "PageStackComponent",
                     "Pages with back and home, like a phone."),
+            new Entry("settingstemplate/small", Category.LAYOUT, "Settings template, small", "SettingsTemplate",
+                    "A mod's whole settings screen from six rows."),
+            new Entry("settingstemplate/big", Category.LAYOUT, "Settings template, big", "SettingsTemplate",
+                    "Forty settings in five sections, with a rail and a search."),
             new Entry("progress/segments", Category.DATA, "Segmented bar", "ProgressComponent",
                     "A bar cut into steps."),
             new Entry("button/cooldown", Category.INPUT, "Button cooldown", "ButtonComponent",
                     "A button that recharges."),
             new Entry("hud/panel", Category.MINECRAFT, "HUD panel", "HudPanel",
-                    "A titled box on the HUD, with a colour stripe."),
+                    "A titled box on the HUD, with a tinted frame."),
             new Entry("tooltip/kit", Category.OVERLAYS, "Tooltip kit", "Tip",
                     "Stats, prices, a picture, a long form under Shift."),
             new Entry("effects/lift", Category.INPUT, "Hover lift", "Effects",
@@ -193,9 +187,26 @@ public final class Showcase {
             new Entry("textstyle/paragraphs", Category.MEDIA, "Text style", "TextStyle",
                     "Justified, centred, cut after a few lines."),
             new Entry("particles/ambient", Category.MEDIA, "Ambient particles", "FloatingParticlesComponent",
-                    "Sparkles and hearts that keep coming."));
+                    "Sparkles and hearts that keep coming."),
+            new Entry("stepper/clamp", Category.INPUT, "Stepper bounds", "StepperComponent",
+                    "A stepper at its maximum of 5; the buttons set 99 and -7 and it keeps 5 and 0."),
+            new Entry("rangeslider/clamp", Category.INPUT, "Range bounds", "RangeSliderComponent",
+                    "Drag a thumb past the other or the end; the button sets -50 to 500 and it keeps 0 to 100."),
+            new Entry("effects/appear", Category.INPUT, "Appear effect", "Effects",
+                    "Hide and show a note; it fades back in once per showing."),
+            new Entry("hud/counter", Category.MINECRAFT, "HUD counter", "HudCounter",
+                    "An item and a count out of a maximum; a button adds one."),
+            new Entry("settings/file", Category.LAYOUT, "Settings file", "SettingsFile",
+                    "Saves three settings to config/minuit-showcase.json and reads them back."),
+            new Entry("questbook/tabs", Category.DATA, "Quest book", "QuestBookComponent",
+                    "Status tabs, a list and a long quest page that scrolls."),
+            new Entry("justreplay/list", Category.MEDIA, "Replay list", "ListComponent",
+                    "Just Replay's list of recordings, built from components."),
+            new Entry("justreplay/empty", Category.MEDIA, "Replay list, empty", "EmptyStateComponent",
+                    "The same list with no recording yet."),
+            new Entry("justreplay/buttons", Category.MEDIA, "Pause-menu buttons", "ButtonComponent",
+                    "Record and save buttons over the blurred world."));
 
-    /** The home mosaic's cards and the scene a click on a card's frame opens; null opens none. */
     static final List<String[]> HOME = List.of(
             new String[]{"home/settings", "toggle/states"}, new String[]{"home/notifications", "toggle/states"},
             new String[]{"home/confirm", "button/roles"}, new String[]{"home/create", "textfield/states"},
@@ -218,7 +229,6 @@ public final class Showcase {
         return out;
     }
 
-    /** The entry of scene {@code id}, or null. */
     public static Entry entry(String id) {
         for (Entry e : ENTRIES) {
             if (e.id().equals(id)) {

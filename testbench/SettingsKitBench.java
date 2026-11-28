@@ -1,14 +1,14 @@
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.SettingsPanel;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.widget.SettingsPanel;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
@@ -105,9 +105,9 @@ public final class SettingsKitBench {
         if (query != null) {
             for (BaseComponent wd : panel.widgets()) {
                 if (wd instanceof TextFieldComponent field) {
-                    field.focused = true;
+                    field.focused(true);
                     query.codePoints().forEach(field::charTyped);
-                    field.focused = false;
+                    field.focused(false);
                     break;
                 }
             }

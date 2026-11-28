@@ -1,26 +1,29 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.ItemView;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 
-/**
- * A {@link Draw} that paints one texel per pixel into an ARGB array, for a world tag lying on a block face: fills,
- * glyphs, textures and sprites read through the installed {@link ImageSource}, item icons as {@link ItemIcon} builds
- * them. Text, entities and the game's own GUI parts draw nothing (the kit then draws its pixel copy of a part).
- * Render thread only. Not API.
- */
+// Render thread only.
 public final class TileRaster extends Draw {
 
     private static final ImageSource.Pixels MISSING = new ImageSource.Pixels(0, 0, new int[0]);
     private static final Map<String, ImageSource.Pixels> TEXELS = new HashMap<>();
     private static int texelsGeneration = Integer.MIN_VALUE;
+    private static volatile ToIntFunction<String> measure;
+
+    public record Run(String text, float x, float y, float scale, int argb) {
+    }
+
+    private final List<Run> runs = new ArrayList<>();
 
     private int w;
     private int h;
@@ -31,7 +34,6 @@ public final class TileRaster extends Draw {
     private float dy;
     private float scale = 1F;
 
-    /** Clears to transparent at {@code w} by {@code h} and resets the pose; the array is reused when large enough. */
     public void begin(int w, int h) {
         this.w = Math.max(1, w);
         this.h = Math.max(1, h);
@@ -42,12 +44,12 @@ public final class TileRaster extends Draw {
         }
         this.poses.clear();
         this.clips.clear();
+        this.runs.clear();
         this.dx = 0F;
         this.dy = 0F;
         this.scale = 1F;
     }
 
-    /** True when the first {@code w * h} pixels equal {@code other}. */
     public boolean same(int[] other) {
         int n = this.w * this.h;
         if (other == null || other.length != n) {
@@ -61,7 +63,6 @@ public final class TileRaster extends Draw {
         return true;
     }
 
-    /** A copy of the pixels, row by row. */
     public int[] copy() {
         return Arrays.copyOf(this.argb, this.w * this.h);
     }
@@ -88,18 +89,58 @@ public final class TileRaster extends Draw {
         }
     }
 
+    /** The game font's width of a string in font pixels; installed by the port's world pass before it draws. */
+    public static void measure(ToIntFunction<String> width) {
+        measure = width;
+    }
+
+    public List<Run> runs() {
+        return this.runs;
+    }
+
     @Override
     protected void string(String text, int x, int y, int color) {
+        if (text == null || text.isEmpty() || (color >>> 24) == 0) {
+            return;
+        }
+        float left = this.dx + x * this.scale;
+        float top = this.dy + y * this.scale;
+        float right = left + width(text) * this.scale;
+        float bottom = top + 8 * this.scale;
+        int[] clip = this.clips.peek();
+        int x0 = clip == null ? 0 : Math.max(0, clip[0]);
+        int y0 = clip == null ? 0 : Math.max(0, clip[1]);
+        int x1 = clip == null ? this.w : Math.min(this.w, clip[2]);
+        int y1 = clip == null ? this.h : Math.min(this.h, clip[3]);
+        // a line half out of a scroll box goes rather than spill over its edge: the font cannot be clipped
+        if (top < y0 - 1 || bottom > y1 + 1 || left >= x1 || right <= x0 || left < x0 - 1) {
+            return;
+        }
+        String shown = right > x1 + 1 ? cut(text, (int) Math.floor((x1 - left) / this.scale)) : text;
+        if (!shown.isEmpty()) {
+            this.runs.add(new Run(shown, left, top, this.scale, color));
+        }
     }
 
     @Override
     public int width(String text) {
-        return text == null ? 0 : text.length() * 6;
+        if (text == null) {
+            return 0;
+        }
+        ToIntFunction<String> m = measure;
+        return m != null ? m.applyAsInt(text) : text.length() * 6;
     }
 
     @Override
     public String cut(String text, int maxWidth) {
-        return text;
+        if (text == null || width(text) <= maxWidth) {
+            return text;
+        }
+        int end = text.length();
+        while (end > 0 && width(text.substring(0, end)) > maxWidth) {
+            end = text.offsetByCodePoints(end, -1);
+        }
+        return text.substring(0, end);
     }
 
     @Override
@@ -156,10 +197,6 @@ public final class TileRaster extends Draw {
         return px == MISSING ? null : px;
     }
 
-    /**
-     * Stretches the {@code regionW} by {@code regionH} part at ({@code u}, {@code v}) of a {@code texW} by
-     * {@code texH} texture into the box, nearest texel; a pack's larger file keeps the same part.
-     */
     private void paint(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
                        int texW, int texH, int rgb, float alpha) {
         ImageSource.Pixels px = texels(texture);

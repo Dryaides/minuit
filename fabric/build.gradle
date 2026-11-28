@@ -1,8 +1,5 @@
-// Fabric build. 26.x ships unobfuscated, so it uses the Architectury Loom "-no-remap" variant: NO
-// mappings config, plain `implementation` instead of `modImplementation`. An obfuscated version
-// (fabric_obfuscated=true in gradle/versions/<mc>.properties, 1.21.1) takes the remapping variant of
-// the same Loom jar, with Mojang names and a mixin refmap.
-// Output is the one minuit mod jar for Fabric; the mods that use it declare it in `depends`.
+// 26.x is unobfuscated: the -no-remap Loom, no mappings.
+// Older versions (fabric_obfuscated=true) use the remapping Loom with a mixin refmap.
 
 plugins {
     id 'multiloader-loader'
@@ -29,7 +26,6 @@ dependencies {
     }
 }
 
-// The viewer entrypoints, only on the versions whose jar holds the plugin classes (fabric.mod.json is shared).
 def viewerEntrypoints = ''
 if (project.findProperty('jei_api')) {
     viewerEntrypoints += ',\n    "jei_mod_plugin": ["dev.dryaides.minuit.client.MinuitJeiPlugin"]'
@@ -38,7 +34,6 @@ if (project.findProperty('rei_fabric')) {
     viewerEntrypoints += ',\n    "rei_client": ["dev.dryaides.minuit.client.MinuitReiPlugin"]'
 }
 
-// Extra mixin configs of one version (fabric_extra_mixins in gradle/versions/<mc>.properties).
 def extraMixins = (project.findProperty('fabric_extra_mixins') ?: '').toString().split(',')
         .collect { it.trim() }.findAll { it }.collect { ", \"${it}\"" }.join('')
 
@@ -50,14 +45,12 @@ if (obfuscated) {
             defaultRefmapName = 'minuit.refmap.json'
         }
     }
-    // The published jar is the remapped one, as the game loads it.
     publishing.publications.named('mod', MavenPublication) {
         artifacts = [tasks.named('remapJar'), tasks.named('remapSourcesJar')]
     }
 }
 
-// Mod Menu's two API interfaces as compile stand-ins, so MinuitModMenu builds with no Mod Menu
-// dependency. No jar carries them: with Mod Menu installed the game links its real ones.
+// Compile stand-ins for Mod Menu; no jar carries them.
 sourceSets.main.java.srcDir 'src/modmenu-api/java'
 tasks.withType(Jar).configureEach {
     exclude 'com/terraformersmc/**'
@@ -97,7 +90,6 @@ processResources {
     filesMatching("fabric.mod.json") { expand props }
 }
 
-// With -PminuitDev the dev entrypoints join fabric.mod.json (dev runs only, see multiloader-loader).
 if (providers.gradleProperty('minuitDev').isPresent()) {
     processResources {
         filesMatching("fabric.mod.json") {

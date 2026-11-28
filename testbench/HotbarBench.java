@@ -1,16 +1,16 @@
 import dev.dryaides.minuit.internal.HostState;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.ExpandableHotbarComponent;
-import dev.dryaides.minuit.ItemDropTarget;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.ExpandableHotbarComponent;
+import dev.dryaides.minuit.widget.ItemDropTarget;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
 import java.io.File;

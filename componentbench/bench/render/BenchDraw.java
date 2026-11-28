@@ -1,7 +1,7 @@
 package bench.render;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Shapes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.Shapes;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Composite;
@@ -71,6 +71,39 @@ final class BenchDraw extends Draw {
         g.setTransform(new AffineTransform());
         g.fillRect(Math.min(dx0, dx1), Math.min(dy0, dy1), Math.abs(dx1 - dx0), Math.abs(dy1 - dy0));
         g.setTransform(t);
+    }
+
+    @Override public boolean drawsSegments() {
+        return true;
+    }
+
+    /** A hard-edged rotated rectangle at the picture's own pixels, as a port draws it with a rotated pose. */
+    @Override protected boolean rotatedRect(float x0, float y0, float x1, float y1, float width, int color) {
+        double len = Math.hypot(x1 - x0, y1 - y0);
+        if (len < 1e-3) {
+            return false;
+        }
+        double nx = -(y1 - y0) / len * width / 2;
+        double ny = (x1 - x0) / len * width / 2;
+        double[] pts = {x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny};
+        AffineTransform t = g.getTransform();
+        t.transform(pts, 0, pts, 0, 4);
+        java.awt.geom.Path2D.Double quad = new java.awt.geom.Path2D.Double();
+        quad.moveTo(pts[0], pts[1]);
+        for (int i = 2; i < 8; i += 2) {
+            quad.lineTo(pts[i], pts[i + 1]);
+        }
+        quad.closePath();
+        g.setColor(new Color(color, true));
+        g.setTransform(new AffineTransform());
+        Object aa = g.getRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_OFF);
+        g.fill(quad);
+        if (aa != null) {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, aa);
+        }
+        g.setTransform(t);
+        return true;
     }
 
     private static int snap(double device) {
@@ -163,13 +196,16 @@ final class BenchDraw extends Draw {
      * The game's own flat item picture from the cached game jar; a block item (no item picture) is drawn as the
      * game's GUI block icon, three shaded faces from its block textures. Anything not found stays an empty slot.
      */
-    @Override public void item(dev.dryaides.minuit.ItemView item, int x, int y) {
+    @Override public void item(dev.dryaides.minuit.draw.ItemView item, int x, int y) {
         String id = item.id();
         BufferedImage img = itemPicture(id);
         if (img != null) {
             int side = img.getWidth();
             // Animated pictures are frames stacked downwards: the first one is enough.
             paint(img, x, y, 16, 16, 0, 0, side, Math.min(side, img.getHeight()), 1F);
+            return;
+        }
+        if (entityIcon(id, x, y)) {
             return;
         }
         BufferedImage top = blockFace(id, "_top", "_end", "");
@@ -182,7 +218,34 @@ final class BenchDraw extends Draw {
     }
 
     @Override public void item(String id, int x, int y) {
-        item(dev.dryaides.minuit.ItemView.of(id), x, y);
+        item(dev.dryaides.minuit.draw.ItemView.of(id), x, y);
+    }
+
+    /**
+     * Items the game draws with an entity renderer have no flat picture: the shield's front face and a bed's
+     * head from their entity textures stand in, cut where the entity model maps them.
+     */
+    private boolean entityIcon(String id, int x, int y) {
+        int colon = id.indexOf(':');
+        String ns = colon < 0 ? "minecraft" : id.substring(0, colon);
+        String path = id.substring(colon + 1);
+        if (!ns.equals("minecraft")) {
+            return false;
+        }
+        if (path.equals("shield")) {
+            BufferedImage img = textures.peek("minecraft:textures/entity/shield/shield_base_nopattern.png");
+            if (img != null) {
+                paint(img, x + 4, y, 9, 16, 1, 1, 12, 22, 1F);
+                return true;
+            }
+        } else if (path.endsWith("_bed")) {
+            BufferedImage img = textures.peek("minecraft:textures/entity/bed/" + path.substring(0, path.length() - 4) + ".png");
+            if (img != null) {
+                paint(img, x, y, 16, 16, 6, 6, 16, 16, 1F);
+                return true;
+            }
+        }
+        return false;
     }
 
     private BufferedImage itemPicture(String id) {

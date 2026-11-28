@@ -2,13 +2,8 @@ package dev.dryaides.minuit.internal;
 
 import java.util.Arrays;
 
-/**
- * The vertices a port recorded while the game drew an entity once, in the entity's own space: origin at
- * the feet, y up, every yaw at 0, no preview scale or tilt. Not API.
- */
 public final class ModelBounds {
 
-    /** Below or above this height in blocks the recording is taken as broken and the hitbox fit is used. */
     private static final float MIN_HEIGHT = 0.05F, MAX_HEIGHT = 64F;
 
     private float[] xz = new float[256];
@@ -37,7 +32,6 @@ public final class ModelBounds {
         return this.count == 0;
     }
 
-    /** False when nothing came or the result is absurd (NaN, flatter than a carpet, taller than 64 blocks). */
     public boolean usable() {
         float height = this.maxY - this.minY;
         return this.count > 0 && Float.isFinite(radius()) && height >= MIN_HEIGHT && height <= MAX_HEIGHT;
@@ -59,7 +53,6 @@ public final class ModelBounds {
         return (this.maxY - this.minY) / 2F;
     }
 
-    /** The radius of the vertical cylinder through the centre that holds every vertex. */
     public float radius() {
         if (this.radius < 0F) {
             float cx = centreX(), cz = centreZ();
@@ -73,10 +66,6 @@ public final class ModelBounds {
         return this.radius;
     }
 
-    /**
-     * Half the model's width across the screen and half its depth once turned by {@code yaw} radians about
-     * the vertical axis through the centre.
-     */
     public float[] halfExtentsAt(float yaw) {
         float cos = (float) Math.cos(yaw), sin = (float) Math.sin(yaw);
         float cx = centreX(), cz = centreZ();

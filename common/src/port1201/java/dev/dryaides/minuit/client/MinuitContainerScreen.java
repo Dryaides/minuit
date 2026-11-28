@@ -19,8 +19,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * highlights at the slot's vanilla place, not at {@code slotOffsetX/Y} (not tested). Its plugin reads
  * {@code itemUnderMouse} for its R and U keys, {@code extraAreas} for its exclusion zones and
  * {@code dropTargets} for items dragged from its list; minuit ships no such plugin.
- *
- * <p>Client only.
  */
 public abstract class MinuitContainerScreen<M extends AbstractContainerMenu> extends MinuitContainerScreenBody<M> {
 

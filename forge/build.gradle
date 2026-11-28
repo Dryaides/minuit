@@ -1,7 +1,5 @@
-// MinecraftForge build for MC 1.18.2 to 1.20.1, included instead of :neoforge when gradle/versions/<mc>.properties
-// names forge_version. Same mod as the Fabric jar: the code comes from :core and :common, this module
-// only carries the entry points (src/port<dir>, as port_dirs) and the metadata. ModDevGradle's legacy mode reobfuscates the jar to SRG
-// names, so the mixins need their refmap.
+// Forge 1.18.2 to 1.20.1: ModDevGradle reobfuscates the jar to SRG names,
+// so the mixins need their refmap.
 
 plugins {
     id 'multiloader-loader'
@@ -42,7 +40,6 @@ jar {
     manifest.attributes(['MixinConfigs': "${mod_id}.mixins.json"])
 }
 
-// The published jar is the reobfuscated one in build/libs, as the game loads it; build/devlibs is Mojang names.
 publishing.publications.named('mod', MavenPublication) {
     artifacts = [tasks.named('reobfJar'), tasks.named('sourcesJar')]
 }
@@ -70,7 +67,6 @@ processResources {
     filesMatching("META-INF/mods.toml") { expand props }
 }
 
-// REI's loader jar, compile only: REI finds MinuitReiPlugin by its @REIPluginClient annotation.
 if (project.findProperty('rei_forge')) {
     dependencies {
         modCompileOnly(project.rei_forge.toString()) { transitive = false }

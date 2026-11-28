@@ -1,12 +1,12 @@
 package dev.dryaides.minuit.dev;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PlayerInventoryComponent;
-import dev.dryaides.minuit.SlotGridComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PlayerInventoryComponent;
+import dev.dryaides.minuit.widget.SlotGridComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.client.MinuitContainerScreen;
 import dev.dryaides.minuit.client.MinuitMenuScreens;
 import net.minecraft.client.Minecraft;
@@ -20,10 +20,6 @@ import net.minecraft.world.inventory.Slot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Dev only: a kit screen over the vanilla merchant menu, world in view, closed by walking away, for
- * the in-game check of {@link MinuitMenuScreens}. Every check reads a {@code [devtrade]} log line.
- */
 public class DevTradeScreen extends MinuitContainerScreen<MerchantMenu> {
 
     private static final Logger LOG = LoggerFactory.getLogger("minuit-dev");

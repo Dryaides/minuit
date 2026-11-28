@@ -3,8 +3,8 @@ package dev.dryaides.minuit.port.mc;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.EntityView;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.EntityView;
 import dev.dryaides.minuit.internal.EntityPose;
 import dev.dryaides.minuit.internal.ModelBounds;
 import net.minecraft.client.Minecraft;
@@ -31,7 +31,7 @@ import java.util.WeakHashMap;
 /**
  * Draws an {@link EntityView} in a box, from the calls {@code InventoryScreen.renderEntityInInventory}
  * makes, written out because that helper takes a {@code LivingEntity} only. The entity's angles are set
- * for the draw and put back after, as the inventory does. Client only, not API.
+ * for the draw and put back after, as the inventory does.
  */
 public final class EntityDraw {
 
@@ -181,7 +181,7 @@ public final class EntityDraw {
 
     /**
      * The block's item model, scaled to the box and turned by the same angles as an entity (210 is the
-     * model's own GUI view): the block display path is not spiked yet.
+     * model's own GUI view).
      */
     private static boolean block(GuiGraphics g, String id, int x0, int y0, int x1, int y1, float yaw, float pitch) {
         ResourceLocation parsed = GameIds.id(id);

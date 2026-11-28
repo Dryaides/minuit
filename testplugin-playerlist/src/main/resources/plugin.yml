@@ -1,0 +1,8 @@
+name: MinuitPlayerListTest
+version: 1.0
+main: dev.dryaides.minuit.testplugin.PlayerListTestPlugin
+api-version: "26.1"
+commands:
+  mpl:
+    description: Test the minuit player list card (on, off, header, format)
+    usage: /mpl <on|off|header <text>|format <integer|fixed|blank|styled>>

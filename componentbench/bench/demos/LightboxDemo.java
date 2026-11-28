@@ -4,13 +4,13 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.GridComponent;
+import dev.dryaides.minuit.widget.GridComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.LightboxComponent;
-import dev.dryaides.minuit.Picture;
+import dev.dryaides.minuit.widget.LightboxComponent;
+import dev.dryaides.minuit.draw.Picture;
 import java.util.List;
 
 /** The full-screen viewer over a gallery of screenshots in a GridComponent. */

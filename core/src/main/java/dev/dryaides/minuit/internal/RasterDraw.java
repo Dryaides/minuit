@@ -1,76 +1,114 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
-/**
- * A {@link Draw} that paints fills into an ARGB pixel array, one pixel per GUI pixel, blending source over what is
- * there and keeping alpha, so a frame drawn on a clear image comes out as a texture. Text draws nothing. Textures it
- * cannot read (a {@link #blit}, an image family's parts) and the game's own parts ({@link #guiPart}) mark the image
- * {@link #borrowed()}: the caller keeps the game's art for it. Not API.
- */
 public final class RasterDraw extends Draw {
 
     private final int w;
     private final int h;
+    private final int scale;
+    private final float ramp;
     private final int[] argb;
-    private final Deque<int[]> poses = new ArrayDeque<>();
+    private final Deque<float[]> poses = new ArrayDeque<>();
     private final Deque<int[]> clips = new ArrayDeque<>();
-    private int dx;
-    private int dy;
+    private final Map<String, ImageSource.Pixels> baked = new HashMap<>();
+    private float tx;
+    private float ty;
+    private float k;
     private boolean borrowed;
 
     public RasterDraw(int w, int h) {
         this(w, h, new int[w * h]);
     }
 
-    /** Paints over {@code argb}, {@code w} by {@code h}, in place. */
     public RasterDraw(int w, int h, int[] argb) {
-        this.w = w;
-        this.h = h;
-        this.argb = argb;
+        this(w, h, 1, 1F, argb);
     }
 
-    /** The pixels, row by row; the array itself, not a copy. */
+    public RasterDraw(int w, int h, int scale, float ramp) {
+        this(w, h, scale, ramp, new int[w * scale * h * scale]);
+    }
+
+    private RasterDraw(int w, int h, int scale, float ramp, int[] argb) {
+        this.w = w * scale;
+        this.h = h * scale;
+        this.scale = scale;
+        this.ramp = ramp;
+        this.argb = argb;
+        this.k = scale;
+    }
+
     public int[] pixels() {
         return this.argb;
     }
 
-    /** True when something drawn here came from art this Draw cannot paint. */
+    public int scale() {
+        return this.scale;
+    }
+
+    public float ramp() {
+        return this.ramp;
+    }
+
     public boolean borrowed() {
         return this.borrowed;
     }
 
+    public String bake(String key, Supplier<ImageSource.Pixels> image) {
+        String id = "raster/" + key;
+        this.baked.computeIfAbsent(id, unused -> image.get());
+        return id;
+    }
+
+    @Override
+    public int guiScale() {
+        return this.scale > 1 ? this.scale : 0;
+    }
+
+    @Override
+    public boolean tints() {
+        return this.scale > 1;
+    }
+
+    private int texelX(float x) {
+        return Math.round(this.tx + x * this.k);
+    }
+
+    private int texelY(float y) {
+        return Math.round(this.ty + y * this.k);
+    }
+
     @Override
     protected void rect(int x0, int y0, int x1, int y1, int color) {
-        int ax = x0 + this.dx;
-        int ay = y0 + this.dy;
-        int bx = x1 + this.dx;
-        int by = y1 + this.dy;
-        int[] clip = this.clips.peek();
-        int cx0 = clip == null ? 0 : clip[0];
-        int cy0 = clip == null ? 0 : clip[1];
-        int cx1 = clip == null ? this.w : clip[2];
-        int cy1 = clip == null ? this.h : clip[3];
-        ax = Math.max(ax, Math.max(0, cx0));
-        ay = Math.max(ay, Math.max(0, cy0));
-        bx = Math.min(bx, Math.min(this.w, cx1));
-        by = Math.min(by, Math.min(this.h, cy1));
         if ((color >>> 24) == 0) {
             return;
         }
-        for (int y = ay; y < by; y++) {
+        int[] box = clipped(texelX(x0), texelY(y0), texelX(x1), texelY(y1));
+        for (int y = box[1]; y < box[3]; y++) {
             int row = y * this.w;
-            for (int x = ax; x < bx; x++) {
+            for (int x = box[0]; x < box[2]; x++) {
                 this.argb[row + x] = over(color, this.argb[row + x]);
             }
         }
     }
 
-    /** Porter-Duff source over, alpha kept: a translucent fill on a clear pixel stays translucent. */
+    private int[] clipped(int ax, int ay, int bx, int by) {
+        int[] clip = this.clips.peek();
+        int cx0 = clip == null ? 0 : clip[0];
+        int cy0 = clip == null ? 0 : clip[1];
+        int cx1 = clip == null ? this.w : clip[2];
+        int cy1 = clip == null ? this.h : clip[3];
+        return new int[] {Math.max(ax, Math.max(0, cx0)), Math.max(ay, Math.max(0, cy0)),
+                Math.min(bx, Math.min(this.w, cx1)), Math.min(by, Math.min(this.h, cy1))};
+    }
+
     static int over(int src, int dst) {
         int sa = src >>> 24;
         if (sa == 255) {
@@ -107,7 +145,58 @@ public final class RasterDraw extends Draw {
 
     @Override
     public void blit(String texture, int x, int y, int u, int v, int w, int h, int texW, int texH, float alpha) {
-        this.borrowed = true;
+        blitTinted(texture, x, y, w, h, u, v, w, h, texW, texH, white(alpha));
+    }
+
+    @Override
+    public void blitRegion(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, float alpha) {
+        blitTinted(texture, x, y, w, h, u, v, regionW, regionH, texW, texH, white(alpha));
+    }
+
+    private static int white(float alpha) {
+        return Math.round(Math.max(0F, Math.min(1F, alpha)) * 255F) << 24 | 0xFFFFFF;
+    }
+
+    @Override
+    public void blitTinted(String texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH,
+                           int texW, int texH, int argb) {
+        ImageSource.Pixels image = this.baked.get(texture);
+        if (image == null) {
+            image = ImageFamily.pixels(texture);
+        }
+        if (image == null) {
+            this.borrowed = true;
+            return;
+        }
+        int sx = Math.max(1, image.w() / Math.max(1, texW));
+        int sy = Math.max(1, image.h() / Math.max(1, texH));
+        int ax = texelX(x);
+        int ay = texelY(y);
+        int bw = texelX(x + w) - ax;
+        int bh = texelY(y + h) - ay;
+        if (bw <= 0 || bh <= 0 || (argb >>> 24) == 0) {
+            return;
+        }
+        int[] box = clipped(ax, ay, ax + bw, ay + bh);
+        int ta = argb >>> 24;
+        for (int py = box[1]; py < box[3]; py++) {
+            int sv = (v + (int) ((py - ay + 0.5F) * regionH / bh)) * sy;
+            int row = py * this.w;
+            for (int px = box[0]; px < box[2]; px++) {
+                int su = (u + (int) ((px - ax + 0.5F) * regionW / bw)) * sx;
+                int c = image.argb()[sv * image.w() + su];
+                int a = (c >>> 24) * ta / 255;
+                if (a == 0) {
+                    continue;
+                }
+                int out = a << 24;
+                for (int s = 0; s <= 16; s += 8) {
+                    out |= (c >> s & 0xFF) * (argb >> s & 0xFF) / 255 << s;
+                }
+                this.argb[row + px] = over(out, this.argb[row + px]);
+            }
+        }
     }
 
     @Override
@@ -118,26 +207,33 @@ public final class RasterDraw extends Draw {
 
     @Override
     protected void pushPose(float x, float y, float scale) {
-        this.poses.push(new int[] {this.dx, this.dy});
-        if (scale != 1F) {
-            this.borrowed = true;
+        this.poses.push(new float[] {this.tx, this.ty, this.k});
+        if (this.scale == 1) {
+            if (scale != 1F) {
+                this.borrowed = true;
+            }
+            this.tx += Math.round(x);
+            this.ty += Math.round(y);
+            return;
         }
-        this.dx += Math.round(x);
-        this.dy += Math.round(y);
+        this.tx += x * this.k;
+        this.ty += y * this.k;
+        this.k *= scale;
     }
 
     @Override
     protected void popPose() {
-        int[] at = this.poses.poll();
+        float[] at = this.poses.poll();
         if (at != null) {
-            this.dx = at[0];
-            this.dy = at[1];
+            this.tx = at[0];
+            this.ty = at[1];
+            this.k = at[2];
         }
     }
 
     @Override
     public void scissor(int x0, int y0, int x1, int y1) {
-        int[] box = {x0 + this.dx, y0 + this.dy, x1 + this.dx, y1 + this.dy};
+        int[] box = {texelX(x0), texelY(y0), texelX(x1), texelY(y1)};
         int[] under = this.clips.peek();
         if (under != null) {
             box[0] = Math.max(box[0], under[0]);

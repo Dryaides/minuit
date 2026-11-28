@@ -1,16 +1,10 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
 
-/**
- * A family wearing the game's own art on the HUD hotbar and the inventory slot, under any palette: the bar, the held
- * cell's frame drawn 3 px out from the 18 px well, and the slot. Where the renderer has no game art
- * ({@link Draw#guiPart} false) the wrapped family draws its own. Not API; reach it through
- * {@code Theme#withGameHotbar}.
- */
 public final class GameHotbarStyle extends DelegatingFrameStyle {
     public GameHotbarStyle(FrameStyle base) {
         super(base);

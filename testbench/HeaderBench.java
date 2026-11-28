@@ -1,10 +1,10 @@
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.SettingsPanel;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.widget.SettingsPanel;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import java.io.File;
 import java.util.ArrayList;

@@ -2,13 +2,17 @@ package dev.dryaides.minuit.port.mc;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.Util;
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.player.ChatVisiblity;
 
 /** The game calls that moved between Minecraft versions: one copy per port variant. */
 public final class GameScreens {
@@ -51,5 +55,34 @@ public final class GameScreens {
     /** The player's field of view setting, in degrees. */
     public static double fov() {
         return Minecraft.getInstance().options.fov;
+    }
+
+    /** The HUD options the game reads when it lays out the hotbar, chat and subtitles. */
+    public static boolean attackOnHotbar(Options o) {
+        return o.attackIndicator == AttackIndicatorStatus.HOTBAR;
+    }
+
+    public static boolean chatShown(Options o) {
+        return o.chatVisibility != ChatVisiblity.HIDDEN;
+    }
+
+    public static double chatScale(Options o) {
+        return o.chatScale;
+    }
+
+    public static double chatWidth(Options o) {
+        return o.chatWidth;
+    }
+
+    public static double chatHeight(Options o) {
+        return o.chatHeightUnfocused;
+    }
+
+    public static boolean subtitles(Options o) {
+        return o.showSubtitles;
+    }
+
+    /** 1.16.5 leaves the game's held item name drawn: this port has no accessor on its timer. */
+    public static void hideHeldName(Gui gui) {
     }
 }

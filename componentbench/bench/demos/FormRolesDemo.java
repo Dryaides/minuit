@@ -2,7 +2,7 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.draw.TextMeasure;
 import dev.dryaides.minuit.form.Form;
 import dev.dryaides.minuit.form.Role;
 import dev.dryaides.minuit.form.Text;

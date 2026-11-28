@@ -1,36 +1,37 @@
 package dev.dryaides.minuit.internal.formui;
 
-import dev.dryaides.minuit.BalanceComponent;
+import dev.dryaides.minuit.widget.BalanceComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Cart;
-import dev.dryaides.minuit.CheckoutComponent;
-import dev.dryaides.minuit.ShopToast;
-import dev.dryaides.minuit.CartComponent;
-import dev.dryaides.minuit.Currency;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.Product;
-import dev.dryaides.minuit.ProductCardComponent;
-import dev.dryaides.minuit.ShopFilter;
-import dev.dryaides.minuit.ShopFilterBar;
-import dev.dryaides.minuit.SpriteIcon;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.TextLayout;
-import dev.dryaides.minuit.TextStyle;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.Cart;
+import dev.dryaides.minuit.widget.CheckoutComponent;
+import dev.dryaides.minuit.widget.ShopToast;
+import dev.dryaides.minuit.widget.CartComponent;
+import dev.dryaides.minuit.widget.DialogComponent;
+import dev.dryaides.minuit.widget.Currency;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.Product;
+import dev.dryaides.minuit.widget.ProductCardComponent;
+import dev.dryaides.minuit.widget.ShopFilter;
+import dev.dryaides.minuit.widget.ShopFilterBar;
+import dev.dryaides.minuit.draw.SpriteIcon;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.TextLayout;
+import dev.dryaides.minuit.widget.TextStyle;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.form.CloseReason;
 import dev.dryaides.minuit.form.Form;
@@ -40,6 +41,11 @@ import dev.dryaides.minuit.form.Size;
 import dev.dryaides.minuit.form.Text;
 import dev.dryaides.minuit.internal.Maths;
 import dev.dryaides.minuit.wire.Fields;
+import dev.dryaides.minuit.wire.FootprintWire;
+import dev.dryaides.minuit.widget.FootprintGridComponent;
+import dev.dryaides.minuit.widget.Rarity;
+import dev.dryaides.minuit.footprint.Outcome;
+import java.util.IdentityHashMap;
 import dev.dryaides.minuit.wire.InputMessage;
 import dev.dryaides.minuit.wire.Limits;
 import dev.dryaides.minuit.wire.ScreenMessage;
@@ -55,20 +61,12 @@ import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.function.ToIntFunction;
 
-/**
- * A screen a server sent, built from the kit's widgets in the player's theme: a title, a body that
- * scrolls when it is taller than the window, and the form's footer kept in place under it. The
- * player's changes go out through {@code out} as they happen; {@link #apply} takes the server's
- * patches. Hosted like any panel; {@link FormClient} creates it from the bytes.
- */
 public final class FormPanel extends PanelComponent {
 
-    /** Below this panel width rows stack, short dropdowns become radio toggles and crowded tabs a dropdown. */
     public static final int NARROW = 260;
-    /** A slider sends at most one change per this many milliseconds while dragged. */
     public static final long SLIDER_MS = 100;
-    /** A text field sends at most one change per this many milliseconds while the player types. */
     public static final long FIELD_MS = 200;
+    public static final long MOVE_MS = 5_000;
 
     private static final int PAD = 8;
     private static final int TITLE = 22;
@@ -95,6 +93,7 @@ public final class FormPanel extends PanelComponent {
     private final Map<String, BaseComponent> byId = new HashMap<>();
     private final Map<String, Integer> pending = new HashMap<>();
     private final Map<String, Long> sentAt = new HashMap<>();
+    private final Map<String, byte[]> confirmed = new HashMap<>();
     private final Map<String, Dirty> dirty = new LinkedHashMap<>();
 
     private record Dirty(Live node, byte[] value, long every) {
@@ -112,13 +111,6 @@ public final class FormPanel extends PanelComponent {
         this.footer = last != null && last.kind.equals("row") && last.id.equals(Form.FOOTER) ? last : null;
     }
 
-    /**
-     * The panel for {@code open}, laid out by {@link #fit} on a screen of {@code screenW} by
-     * {@code screenH} GUI pixels.
-     *
-     * @param font the width of a string in GUI pixels, for wrapping
-     * @param out  where the player's input goes, already numbered for the session
-     */
     public static FormPanel of(Theme theme, Words words, ToIntFunction<String> font, int screenW, int screenH,
                                ScreenMessage.Open open, Consumer<InputMessage> out) {
         FormPanel panel = new FormPanel(theme, words, font, open, out);
@@ -126,11 +118,6 @@ public final class FormPanel extends PanelComponent {
         return panel;
     }
 
-    /**
-     * Lays the panel out again in {@code theme}, centred on a screen of {@code screenW} by
-     * {@code screenH} GUI pixels: 200, 300 or 400 px wide by the form's size, never wider than the
-     * screen less 16. Values, pending input, focus and scroll stay; for a resize or a theme change.
-     */
     public void fit(Theme theme, int screenW, int screenH) {
         int wanted = this.open.size() == Size.NARROW ? 200 : this.open.size() == Size.WIDE ? 400 : 300;
         this.theme = theme;
@@ -152,7 +139,6 @@ public final class FormPanel extends PanelComponent {
         return this.open.screenId();
     }
 
-    /** The widget drawn for a node, or null while the node is not shown. */
     public BaseComponent widget(String nodeId) {
         return this.byId.get(nodeId);
     }
@@ -167,10 +153,6 @@ public final class FormPanel extends PanelComponent {
         return this.height;
     }
 
-    /**
-     * A patch from the server. A value the player changed after the patch's {@code ack} stays as the
-     * player left it; any other field takes the server's value, and the screen is laid out again.
-     */
     public void apply(ScreenMessage.Patch patch) {
         if (patch.session() != session()) {
             return;
@@ -184,8 +166,10 @@ public final class FormPanel extends PanelComponent {
             if (set.tag() == Fields.valueTag(node.kind)) {
                 Integer mine = this.pending.get(set.nodeId());
                 if (mine != null && mine > patch.ack()) {
+                    this.confirmed.computeIfPresent(set.nodeId(), (k, old) -> set.value());
                     continue;
                 }
+                this.confirmed.remove(set.nodeId());
                 this.pending.remove(set.nodeId());
                 this.dirty.remove(set.nodeId());
             }
@@ -207,32 +191,39 @@ public final class FormPanel extends PanelComponent {
                 relayout |= !inPlace(node, set.tag());
             }
         }
+        this.confirmed.keySet().removeIf(id -> {
+            Integer mine = this.pending.get(id);
+            if (mine != null && mine > patch.ack()) {
+                return false;
+            }
+            this.pending.remove(id);
+            return true;
+        });
         if (relayout) {
             rebuild();
         }
     }
 
-    /**
-     * Shows a new field value on the widget already drawn, so a patch does not interrupt a drag or
-     * the typing in another field. False when the screen has to be laid out again.
-     */
     private boolean inPlace(Live node, int tag) {
         BaseComponent w = this.byId.get(node.id);
         if (w == null) {
-            // Not drawn: a leaf under a folded section or another tab keeps its new field for later.
+            Live parent = this.root.parentOf(node.id);
+            if (parent != null && this.byId.containsKey(parent.id) && parent.kind.equals("cart")) {
+                return false;
+            }
             return node.children.isEmpty() && tag != Fields.VISIBLE && !node.kind.equals("row")
                     && !node.kind.equals("column") && !node.kind.equals("text");
         }
         if (tag == Fields.FRACTION && w instanceof ProgressComponent bar) {
             int pm = node.svarint(Fields.FRACTION, -1);
-            bar.fraction = pm < 0 ? -1 : Math.min(1000, pm) / 1000F;
+            bar.fraction(pm < 0 ? -1 : Math.min(1000, pm) / 1000F);
             return true;
         }
         if (tag == Fields.VALUE) {
             if (w instanceof ToggleComponent t && node.kind.equals("toggle")) {
-                t.value = node.bool(Fields.VALUE, false);
+                t.value(node.bool(Fields.VALUE, false));
             } else if (w instanceof SliderComponent sl) {
-                sl.value = node.svarint(Fields.VALUE, 0);
+                sl.value(node.svarint(Fields.VALUE, 0));
             } else if (w instanceof TextFieldComponent f) {
                 f.setText(node.str(Fields.VALUE));
             } else {
@@ -242,9 +233,9 @@ public final class FormPanel extends PanelComponent {
         }
         if (tag == Fields.LABEL) {
             if (w instanceof ToggleComponent t && node.kind.equals("toggle")) {
-                t.label = say(node.text(Fields.LABEL));
+                t.label(say(node.text(Fields.LABEL)));
             } else if (w instanceof ButtonComponent b) {
-                b.label = say(node.text(Fields.LABEL));
+                b.label(say(node.text(Fields.LABEL)));
             } else {
                 return false;
             }
@@ -252,23 +243,38 @@ public final class FormPanel extends PanelComponent {
         }
         if (tag == Fields.TOOLTIP) {
             Text tip = node.text(Fields.TOOLTIP);
-            w.tooltip = tip == null ? null : List.of(say(tip));
+            w.tooltip(tip == null ? null : List.of(say(tip)));
             return true;
         }
         return false;
     }
 
-    /** Sends the throttled changes that are due, and a field's at once when it lost the keyboard. */
     @Override
     public void tick() {
         long now = BaseComponent.clock().getAsLong();
         for (Dirty d : List.copyOf(this.dirty.values())) {
             BaseComponent w = this.byId.get(d.node.id);
-            boolean left = d.every == FIELD_MS && (w == null || !w.focused);
+            boolean left = d.every == FIELD_MS && (w == null || !w.focused());
             if (left || now - this.sentAt.getOrDefault(d.node.id, Long.MIN_VALUE / 2) >= d.every) {
                 this.dirty.remove(d.node.id);
                 emit(d.node, d.value);
             }
+        }
+        boolean snapped = false;
+        for (Map.Entry<String, byte[]> held : List.copyOf(this.confirmed.entrySet())) {
+            if (now - this.sentAt.getOrDefault(held.getKey(), now) < MOVE_MS) {
+                continue;
+            }
+            Live node = this.root.find(held.getKey());
+            this.confirmed.remove(held.getKey());
+            this.pending.remove(held.getKey());
+            if (node != null) {
+                node.fields.put(FootprintWire.PIECES, held.getValue());
+                snapped = true;
+            }
+        }
+        if (snapped) {
+            rebuild();
         }
     }
 
@@ -277,7 +283,6 @@ public final class FormPanel extends PanelComponent {
         leave(CloseReason.PLAYER);
     }
 
-    /** Sends what is still throttled, then {@code closed(why)}, once. */
     void leave(CloseReason why) {
         if (this.quiet) {
             return;
@@ -290,7 +295,6 @@ public final class FormPanel extends PanelComponent {
         this.out.accept(new InputMessage.Closed(session(), ++this.seq, why));
     }
 
-    /** The server closed or replaced the screen: closing sends nothing back. */
     void silence() {
         this.quiet = true;
     }
@@ -309,8 +313,6 @@ public final class FormPanel extends PanelComponent {
         d.textFit(say(this.open.title()), this.left + PAD, this.top + 8, this.width - 2 * PAD, p.text());
         d.fill(this.left + PAD, this.top + TITLE - 3, this.left + this.width - PAD, this.top + TITLE - 2, p.surfaceEdge());
     }
-
-    // Input
 
     private void change(Live node, byte[] value, long every) {
         node.fields.put(Fields.valueTag(node.kind), value);
@@ -348,8 +350,6 @@ public final class FormPanel extends PanelComponent {
         this.out.accept(new InputMessage.Press(session(), ++this.seq, nodeId, confirmed));
     }
 
-    // Layout
-
     private void rebuild() {
         String focusId = null;
         for (Map.Entry<String, BaseComponent> e : this.byId.entrySet()) {
@@ -376,9 +376,8 @@ public final class FormPanel extends PanelComponent {
         this.scroll = null;
         if (content > room) {
             this.scroll = new ScrollComponent(new Box("body", this.left + PAD, bodyTop, innerW, room));
-            this.scroll.fit = false;
             content = body(this.left + PAD, bodyTop, innerW - ScrollComponent.BAR - 2, narrow, null);
-            this.scroll.bottomRoom = 2;
+            this.scroll.bottomRoom(2);
             ScrollComponent target = this.scroll;
             place = target::add;
         }
@@ -398,7 +397,6 @@ public final class FormPanel extends PanelComponent {
         if (keptDialog != null) {
             Live cartNode = this.root.find(this.confirmingCart);
             if (cartNode != null && cartNode.kind.equals("cart")) {
-                // The dialog stays open on a patch; its sums follow the server's lines and balance.
                 this.confirmingLines.clear();
                 for (Cart.Line line : cartOf(cartNode).lines()) {
                     this.confirmingLines.set(line.product(), line.quantity());
@@ -411,11 +409,10 @@ public final class FormPanel extends PanelComponent {
         BaseComponent again = focusId == null ? null : this.byId.get(focusId);
         if (again != null && again instanceof TextFieldComponent) {
             focus(this.scroll != null ? this.scroll : again);
-            again.focused = true;
+            again.focused(true);
         }
     }
 
-    /** The root's children but the footer, stacked. */
     private int body(int x, int y, int w, boolean narrow, Consumer<BaseComponent> place) {
         List<Live> nodes = new ArrayList<>(this.root.children);
         nodes.remove(this.footer);
@@ -438,10 +435,6 @@ public final class FormPanel extends PanelComponent {
         return Math.max(0, at - gap);
     }
 
-    /**
-     * Lays out {@code node} at ({@code x}, {@code y}) in {@code w} and returns its height. With a
-     * null {@code place} it only measures.
-     */
     private int build(Live node, int x, int y, int w, boolean narrow, boolean enabled, Consumer<BaseComponent> place) {
         if (!node.bool(Fields.VISIBLE, true)) {
             return 0;
@@ -464,7 +457,7 @@ public final class FormPanel extends PanelComponent {
                 int top = label == null ? 0 : lines("", label, x, y, w, 1, place) + 2;
                 ProgressComponent bar = new ProgressComponent(new Box("", x, y + top, w, 8));
                 int pm = node.svarint(Fields.FRACTION, -1);
-                bar.fraction = pm < 0 ? -1 : Math.min(1000, pm) / 1000F;
+                bar.fraction(pm < 0 ? -1 : Math.min(1000, pm) / 1000F);
                 yield top + put(place, node, bar, on, 8);
             }
             case "grid" -> grid(node, x, y, w, on, place);
@@ -479,8 +472,8 @@ public final class FormPanel extends PanelComponent {
                 yield put(place, node, wallet, on, SMALL);
             }
             case "cart" -> cart(node, x, y, w, on, place);
+            case "footprints" -> footprints(node, x, y, w, on, place);
             default -> {
-                // An unknown kind, or an image this client cannot draw yet: its fallback, then its children.
                 Text fallback = node.text(Fields.FALLBACK);
                 int top = fallback == null ? 0 : lines(node.id, fallback, x, y, w, 0, place);
                 int below = stack(node.children, x, y + top + (top > 0 ? GAP : 0), w, narrow, on, place, GAP);
@@ -491,7 +484,7 @@ public final class FormPanel extends PanelComponent {
 
     private int put(Consumer<BaseComponent> place, Live node, BaseComponent widget, boolean on, int h) {
         if (place != null) {
-            widget.active = on;
+            widget.active(on);
             Text tip = node.text(Fields.TOOLTIP);
             if (tip != null) {
                 widget.tooltip(say(tip));
@@ -574,7 +567,7 @@ public final class FormPanel extends PanelComponent {
         SliderComponent[] made = new SliderComponent[1];
         made[0] = new SliderComponent(new Box("", x, y + top, w, SMALL), min, max, node.svarint(Fields.VALUE, min), v -> {
             int snapped = Math.min(max, min + Math.round((v - min) / (float) step) * step);
-            made[0].value = snapped;
+            made[0].value(snapped);
             if (node.svarint(Fields.VALUE, min) != snapped) {
                 change(node, Fields.svarint(snapped), SLIDER_MS);
             }
@@ -620,7 +613,6 @@ public final class FormPanel extends PanelComponent {
         return top + put(place, node, choice(node, options, selected, x, y + top, w, () -> rebuild()), on, CONTROL - 2);
     }
 
-    /** A dropdown over {@code options} that sends the picked index as the node's value. */
     private DropdownComponent choice(Live node, List<String> options, int selected, int x, int y, int w, Runnable after) {
         String shown = selected >= 0 && selected < options.size() ? options.get(selected) : "";
         DropdownComponent drop = new DropdownComponent(new Box("", x, y, w, CONTROL - 2), shown, x, w, o -> this.overlay = o);
@@ -633,7 +625,7 @@ public final class FormPanel extends PanelComponent {
                 after.run();
             }));
         }
-        drop.lines = lines;
+        drop.lines(lines);
         return drop;
     }
 
@@ -672,12 +664,86 @@ public final class FormPanel extends PanelComponent {
         return rows == 0 ? 0 : rows * (CONTROL + GAP) - GAP;
     }
 
-    // Shop
+    private int footprints(Live node, int x, int y, int w, boolean on, Consumer<BaseComponent> place) {
+        int cols = node.varint(FootprintWire.COLS, 0);
+        int rows = node.varint(FootprintWire.ROWS, 0);
+        List<FootprintWire.Piece> pieces;
+        try {
+            pieces = FootprintWire.readPieces(node.fields.get(FootprintWire.PIECES));
+        } catch (WireException | NullPointerException e) {
+            pieces = null;
+        }
+        if (pieces == null || cols < 1 || rows < 1 || cols * rows > FootprintWire.MAX_CELLS) {
+            return lines(node.id, node.text(Fields.FALLBACK), x, y, w, 0, place);
+        }
+        Map<ItemView, FootprintWire.Piece> byItem = new IdentityHashMap<>();
+        FootprintGridComponent grid = new FootprintGridComponent(new Box("", x, y, cols * 18, rows * 18), cols, rows)
+                .rules(new dev.dryaides.minuit.footprint.FootprintRules<>() {
+                    @Override
+                    public dev.dryaides.minuit.footprint.Size size(ItemView item) {
+                        FootprintWire.Piece p = byItem.get(item);
+                        return p.turned() ? new dev.dryaides.minuit.footprint.Size(p.h(), p.w())
+                                : new dev.dryaides.minuit.footprint.Size(p.w(), p.h());
+                    }
+                })
+                .turning(node.bool(FootprintWire.TURNING, true))
+                .exchanges(true);
+        grid.rarity(item -> Rarity.values()[byItem.get(item).rarity()])
+                .art(item -> byItem.get(item).image() instanceof Image.Item ? null : art(byItem.get(item).image()))
+                .tips(item -> {
+                    FootprintWire.Piece p = byItem.get(item);
+                    List<String> tip = new ArrayList<>();
+                    tip.add(say(p.name()));
+                    p.lore().forEach(t -> tip.add(say(t)));
+                    return tip;
+                });
+        byte[] blocked = node.fields.get(FootprintWire.BLOCKED);
+        java.util.BitSet bad = java.util.BitSet.valueOf(blocked == null ? new byte[0] : blocked);
+        for (int cell = bad.nextSetBit(0); cell >= 0 && cell < cols * rows; cell = bad.nextSetBit(cell + 1)) {
+            grid.model().block(cell % cols, cell / cols, true);
+        }
+        for (FootprintWire.Piece p : pieces) {
+            String id = p.image() instanceof Image.Item item ? item.id() : "minecraft:air";
+            ItemView view = new ItemView(id, (int) Math.min(Integer.MAX_VALUE, p.count()), null);
+            byItem.put(view, p);
+            try {
+                grid.place(view, p.col(), p.row(), p.turned());
+            } catch (IllegalArgumentException | IllegalStateException e) {
+            }
+        }
+        grid.onMove(m -> {
+            if (m.from() == null) {
+                return false;
+            }
+            FootprintWire.Piece moved = byItem.get(m.item());
+            Outcome o = m.outcome();
+            List<FootprintWire.Piece> after = new ArrayList<>();
+            for (FootprintWire.Piece p : FootprintWire.readPieces(node.fields.get(FootprintWire.PIECES))) {
+                if (p.id().equals(moved.id())) {
+                    after.add(placed(p, o.col(), o.row(), m.turned()));
+                } else if (o.kind() == Outcome.Kind.SWAP && p.col() + p.row() * cols == o.other()) {
+                    after.add(placed(p, m.from().col(), m.from().row(), p.turned()));
+                } else {
+                    after.add(p);
+                }
+            }
+            this.confirmed.putIfAbsent(node.id, node.fields.get(FootprintWire.PIECES));
+            node.fields.put(FootprintWire.PIECES, FootprintWire.pieces(after));
+            emit(node, FootprintWire.move(new FootprintWire.Move(moved.id(), "", o.col(), o.row(), m.turned(),
+                    FootprintWire.Mode.MOVE)));
+            return true;
+        });
+        return put(place, node, grid, on, rows * 18);
+    }
 
-    /** The height of a product card. */
+    private static FootprintWire.Piece placed(FootprintWire.Piece p, int col, int row, boolean turned) {
+        boolean flip = turned != p.turned();
+        return new FootprintWire.Piece(p.id(), col, row, flip ? p.h() : p.w(), flip ? p.w() : p.h(), turned,
+                p.image(), p.count(), p.rarity(), p.argb(), p.name(), p.lore());
+    }
+
     private static final int CARD = 92;
 
-    /** A product card; its button asks the server to add one to the cart. */
     private int product(Live node, int x, int y, int w, boolean on, Consumer<BaseComponent> place) {
         ProductCardComponent card = new ProductCardComponent(new Box("", x, y, w, CARD), productOf(node), currency())
                 .balance(balance());
@@ -685,7 +751,6 @@ public final class FormPanel extends PanelComponent {
         return put(place, node, card, on, CARD);
     }
 
-    /** The cart: the player sets quantities on its lines, and its checkout sends a press on the cart. */
     private int cart(Live node, int x, int y, int w, boolean on, Consumer<BaseComponent> place) {
         Cart cart = cartOf(node);
         Currency currency = currency();
@@ -709,11 +774,9 @@ public final class FormPanel extends PanelComponent {
         return put(place, node, view, on, h);
     }
 
-    /** The cart and seq of the checkout the player confirmed last, for its toast. */
     private Cart paying;
     private int payingSeq;
 
-    /** The open checkout dialog, the cart node it confirms and its lines, kept across rebuilds. */
     private BaseComponent confirming;
     private String confirmingCart;
     private Cart confirmingLines;
@@ -736,9 +799,9 @@ public final class FormPanel extends PanelComponent {
                     this.overlay = null;
                     this.confirming = null;
                 });
+        ((DialogComponent) this.confirming).open(this);
     }
 
-    /** The server counted one more checkout: the toast for the cart this player confirmed. */
     private void bought(Live cart, byte[] value, int ack) {
         int before = cart.varint(Fields.PURCHASES, 0);
         int now;
@@ -754,7 +817,6 @@ public final class FormPanel extends PanelComponent {
         }
     }
 
-    /** The server refused the checkout this player confirmed: the toast says why, the cart already shows what changed. */
     private void refused(Live cart, byte[] value, int ack) {
         int before = cart.varint(Fields.REFUSALS, 0);
         int now;
@@ -765,20 +827,17 @@ public final class FormPanel extends PanelComponent {
         }
         if (now > before && this.paying != null && ack >= this.payingSeq) {
             Text reason = cart.text(Fields.REASON);
-            dev.dryaides.minuit.internal.port.Platform.toasts().show("minuit", dev.dryaides.minuit.ToastSpec.of(
+            dev.dryaides.minuit.internal.port.Platform.toasts().show("minuit", dev.dryaides.minuit.widget.ToastSpec.of(
                     say(Text.tr("minuit.shop.refused.title", "Purchase refused")),
                     reason == null ? "" : say(reason)).key(ShopToast.KEY));
             this.paying = null;
         }
     }
 
-    /** Category picked per product grid, kept across rebuilds; 0 is every category. */
     private final Map<String, Integer> shelf = new HashMap<>();
 
-    /** The search, sort and switches picked per product grid, kept across rebuilds. */
     private final Map<String, ShopFilter> filters = new HashMap<>();
 
-    /** Product cards in rows of {@code columns}, under category tabs when any card has a category. */
     private int cards(Live node, List<Live> cells, int x, int y, int w, boolean on, Consumer<BaseComponent> place) {
         List<String> categories = new ArrayList<>();
         for (Live c : cells) {
@@ -792,7 +851,7 @@ public final class FormPanel extends PanelComponent {
         int top = 0;
         if (place != null) {
             Consumer<BaseComponent> bar = part -> {
-                part.active = on;
+                part.active(on);
                 if (part instanceof TextFieldComponent) {
                     this.byId.put(key + "#search", part);
                 }
@@ -812,7 +871,7 @@ public final class FormPanel extends PanelComponent {
                     this.shelf.put(key, i);
                     rebuild();
                 });
-                tabs.active = on;
+                tabs.active(on);
                 place.accept(tabs);
             }
             top += TAB + 3 + GAP + 2;
@@ -848,10 +907,9 @@ public final class FormPanel extends PanelComponent {
     }
 
     private int priceH(Currency currency) {
-        return dev.dryaides.minuit.PriceTag.height(this.theme, currency);
+        return dev.dryaides.minuit.widget.PriceTag.height(this.theme, currency);
     }
 
-    /** The client's copy of the cart: the lines the server sent, at the quantities the player left. */
     private Cart cartOf(Live node) {
         Cart cart = new Cart();
         for (Live line : node.children) {
@@ -879,7 +937,6 @@ public final class FormPanel extends PanelComponent {
                 node.svarint(Fields.STOCK, Product.UNLIMITED), cat);
     }
 
-    /** The currency of the form's first balance node; the theme's coin when there is none. */
     private Currency currency() {
         Live wallet = this.root.first("balance");
         if (wallet == null) {
@@ -889,7 +946,6 @@ public final class FormPanel extends PanelComponent {
         return Currency.of(say(wallet.text(Fields.LABEL)), icon == null ? null : art(icon));
     }
 
-    /** What the form's first balance node says the player has; unknown, so never short, without one. */
     private long balance() {
         Live wallet = this.root.first("balance");
         return wallet == null ? Long.MAX_VALUE : wallet.varlong(Fields.AMOUNT, Long.MAX_VALUE);
@@ -928,7 +984,6 @@ public final class FormPanel extends PanelComponent {
         return out;
     }
 
-    /** The form's font function as a Draw that only measures, so its text goes through {@link TextLayout}. */
     private static final class Measure extends Draw {
         private final ToIntFunction<String> font;
 
@@ -987,7 +1042,6 @@ public final class FormPanel extends PanelComponent {
         }
     }
 
-    /** A text in the player's language: the key through {@link Words}, its fallback when the key is missing. */
     String say(Text text) {
         if (text == null) {
             return "";
@@ -1015,10 +1069,11 @@ public final class FormPanel extends PanelComponent {
             case MUTED -> p.textSoft();
             case ACCENT -> p.accent();
             case WARN -> p.warn();
+            case GOOD -> p.get(Palette.Role.GOOD);
+            case BAD -> p.get(Palette.Role.BAD);
         };
     }
 
-    /** Wrapped text in its style's palette role. */
     private final class Lines extends BaseComponent {
         final List<String> lines;
         final Text text;
@@ -1031,14 +1086,13 @@ public final class FormPanel extends PanelComponent {
 
         @Override
         protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
-            int c = this.active ? color(this.text, theme.palette()) : theme.palette().disabledText();
+            int c = this.active() ? color(this.text, theme.palette()) : theme.palette().disabledText();
             for (int i = 0; i < this.lines.size(); i++) {
                 d.text(this.lines.get(i), this.x, this.y + 1 + i * LINE, c);
             }
         }
     }
 
-    /** A section's title line with its fold arrow; a click or Enter folds and unfolds it. */
     private static final class Fold extends BaseComponent {
         final String title;
         final boolean open;
@@ -1054,8 +1108,8 @@ public final class FormPanel extends PanelComponent {
         @Override
         protected void render(Draw d, Theme theme, int mx, int my, boolean hovered) {
             Palette p = theme.palette();
-            int c = !this.active ? p.disabledText() : hovered ? p.accent() : p.text();
-            IconArt arrow = theme.icon(this.open ? Icon.CARET : Icon.NEXT);
+            int c = !this.active() ? p.disabledText() : hovered ? p.accent() : p.text();
+            IconArt arrow = theme.mark(this.open ? Icon.CARET : Icon.NEXT);
             arrow.draw(d, this.x, Draw.iconTop(this.y + (this.h - 8) / 2, arrow.height()), c, 1F);
             int tx = this.x + arrow.width() + 4;
             d.textFit(this.title, tx, this.y + (this.h - 8) / 2, this.x + this.w - tx, c);
@@ -1064,7 +1118,7 @@ public final class FormPanel extends PanelComponent {
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            return button == 0 && this.active && isOver(mx, my) && activate();
+            return button == 0 && this.active() && isOver(mx, my) && activate();
         }
 
         @Override
@@ -1074,7 +1128,7 @@ public final class FormPanel extends PanelComponent {
 
         @Override
         protected boolean activate() {
-            if (!this.active) {
+            if (!this.active()) {
                 return false;
             }
             click();

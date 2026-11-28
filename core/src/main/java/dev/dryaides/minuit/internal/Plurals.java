@@ -11,7 +11,6 @@ public final class Plurals {
     private Plurals() {
     }
 
-    /** {@code language} is a game code such as {@code en_us} or {@code pl_pl}, or a bare {@code pl}. */
     public static String category(String language, long count) {
         long n = Math.abs(count);
         long mod10 = n % 10;

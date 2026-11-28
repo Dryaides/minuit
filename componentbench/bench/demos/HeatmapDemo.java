@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.HeatmapComponent;
+import dev.dryaides.minuit.widget.HeatmapComponent;
 import dev.dryaides.minuit.InputKey;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,7 +47,7 @@ public final class HeatmapDemo implements Demo {
 
     /** A point at a share of the box across and down: on the cells, past the labels, above the footer. */
     private static Box at(HeatmapComponent c, double across, double down) {
-        return new Box("at", c.x + (int) (c.w * across), c.y + (int) (c.h * down), 1, 1);
+        return new Box("at", c.x() + (int) (c.w() * across), c.y() + (int) (c.h() * down), 1, 1);
     }
 
     private static Box full() {
@@ -177,7 +177,7 @@ public final class HeatmapDemo implements Demo {
 
         stage.state("hidden and empty", W, H, s -> {
             HeatmapComponent gone = s.add(grid(new Box("a", 6, 6, 120, H - 12)));
-            gone.visible = false;
+            gone.visible(false);
             HeatmapComponent none = s.add(new HeatmapComponent(new Box("b", 140, 6, 120, H - 12)).emptyText("No data yet").grid(0, 0));
             s.focus(none);
             s.key(InputKey.DOWN);

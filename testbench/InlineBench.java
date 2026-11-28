@@ -1,23 +1,23 @@
-import dev.dryaides.minuit.AlertComponent;
+import dev.dryaides.minuit.widget.AlertComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DialogComponent;
-import dev.dryaides.minuit.EditableLabelComponent;
-import dev.dryaides.minuit.HudAnchor;
-import dev.dryaides.minuit.HudCountdown;
-import dev.dryaides.minuit.HudLayer;
-import dev.dryaides.minuit.IconArt;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DialogComponent;
+import dev.dryaides.minuit.widget.EditableLabelComponent;
+import dev.dryaides.minuit.widget.HudAnchor;
+import dev.dryaides.minuit.widget.HudCountdown;
+import dev.dryaides.minuit.widget.HudLayer;
+import dev.dryaides.minuit.draw.IconArt;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.NoticeComponent;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.ToastArt;
-import dev.dryaides.minuit.ToastSpec;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.VanillaHud;
-import dev.dryaides.minuit.WindowComponent;
+import dev.dryaides.minuit.widget.NoticeComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.ToastArt;
+import dev.dryaides.minuit.widget.ToastSpec;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.VanillaHud;
+import dev.dryaides.minuit.widget.WindowComponent;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
@@ -120,7 +120,7 @@ public final class InlineBench {
         EditableLabelComponent edit = new EditableLabelComponent(new Box("edit", 8, 32, 160, 16), "Alpha room",
                 name -> name.isBlank() ? "A room needs a name" : null);
         edit.mouseClicked(20, 38, 0);
-        edit.focused = true;
+        edit.focused(true);
         edit.keyPressed(InputKey.DELETE, false);
         edit.keyPressed(InputKey.ENTER, false);
         edit.draw(d, theme, -1, -1, 0F);
@@ -128,7 +128,7 @@ public final class InlineBench {
     }
 
     private static void window(BenchDraw.McFont font, Theme theme, File out) {
-        WindowComponent.layouts = dev.dryaides.minuit.LayoutStore.memory();
+        WindowComponent.layouts(dev.dryaides.minuit.widget.LayoutStore.memory());
         PanelComponent page = new WindowBench.Panel(theme, 0, 0, 220, 60, null);
         WindowComponent win = new WindowComponent("bench:inline", page, new Box("w", 10, 10, 0, 0)).title("Rooms");
         win.tabs(List.of("Rooms", "Room", "Maps"), 1, i -> page);
@@ -170,8 +170,8 @@ public final class InlineBench {
 
     private static void countdown(BenchDraw.McFont font, Theme theme, File out) {
         VanillaHud hud = new VanillaHud();
-        hud.guiWidth = 240;
-        hud.guiHeight = 80;
+        hud.guiWidth(240);
+        hud.guiHeight(80);
         HudLayer.main().themes(id -> theme);
         HudCountdown wait = HudLayer.main().add(new HudCountdown("bench", "wait", HudAnchor.CENTER).label("Starts in"));
         wait.remaining(-1);

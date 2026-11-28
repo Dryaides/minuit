@@ -1,21 +1,21 @@
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ColorPickerComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.GlassFrame;
-import dev.dryaides.minuit.GlassPalette;
-import dev.dryaides.minuit.RadialComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.WindowComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.ColorPickerComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.internal.GlassFrame;
+import dev.dryaides.minuit.internal.GlassPalette;
+import dev.dryaides.minuit.widget.RadialComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.WindowComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.UiSound;
 
 import java.io.File;
@@ -151,7 +151,7 @@ public class WindowBench {
     }
 
     static void window(BenchMock.McFont font, Theme theme, File out, String tag) {
-        WindowComponent.layouts = dev.dryaides.minuit.LayoutStore.memory();
+        WindowComponent.layouts(dev.dryaides.minuit.widget.LayoutStore.memory());
         PanelComponent content = new Panel(theme, 0, 0, 150, 70, null) {
             {
                 add(new SliderComponent(new Box("s", 6, 8, 130, 14), 0, 100, 40, v -> {
@@ -184,7 +184,7 @@ public class WindowBench {
         }
         win.draw(d, theme, 0, 0, 1F);
         d.save(new File(out, "window-" + tag + ".png"));
-        dev.dryaides.minuit.LayoutStore.Layout saved = WindowComponent.layouts.get("bench:" + tag);
+        dev.dryaides.minuit.widget.LayoutStore.Layout saved = WindowComponent.layouts().get("bench:" + tag);
         check(saved != null && saved.dx() >= 195 && saved.dy() == 80 && Math.abs(saved.scale() - 1.2F) < 1e-3, tag + " layout saved " + saved);
         check(win.box().right() <= W && win.box().bottom() <= H, tag + " window kept on screen " + win.box());
         WindowComponent again = new WindowComponent("bench:" + tag, content, new Box("w", 40, 40, 0, 0));
@@ -198,7 +198,7 @@ public class WindowBench {
 
     /** Paint mode: three tool windows on one screen, compact, foldable, closable; a click raises one. */
     static void tools(BenchMock.McFont font, Theme theme, File out, String tag) {
-        WindowComponent.layouts = dev.dryaides.minuit.LayoutStore.memory();
+        WindowComponent.layouts(dev.dryaides.minuit.widget.LayoutStore.memory());
         Box screen = new Box("screen", 0, 0, W, H);
         WindowComponent brush = new WindowComponent("tools:brush", toolPanel(theme, "Size"), new Box("w", 20, 20, 0, 0))
                 .title("Brush").compact(true).collapsible(true).within(screen);
@@ -217,12 +217,12 @@ public class WindowBench {
         check(layers.box().h() == 18, tag + " folded window is its title bar " + layers.box());
         host.mouseClicked(brush.box().x() + 4, brush.box().bottom() - 3, 0);
         check(host.widgets().get(2) == brush, tag + " clicked window comes to the front");
-        check(brush.focused, tag + " clicked window takes the keyboard");
+        check(brush.focused(), tag + " clicked window takes the keyboard");
         host.mouseClicked(brush.box().x() + 20, brush.box().y() + 4, 0);
         host.mouseDragged(brush.box().x() + 400, brush.box().y() + 4, 0, 380, 0);
         host.mouseReleased(brush.box().x() + 400, brush.box().y() + 4, 0);
         check(brush.box().right() <= W, tag + " dragged window stays on screen " + brush.box());
-        check(WindowComponent.layouts.get("tools:brush") != null && WindowComponent.layouts.get("tools:colours") == null,
+        check(WindowComponent.layouts().get("tools:brush") != null && WindowComponent.layouts().get("tools:colours") == null,
                 tag + " each window saves under its own id");
         BenchMock.MockDraw d = draw(font);
         host.draw(d, colours.box().x() + 10, colours.box().y() + 30, 1F);
@@ -234,7 +234,7 @@ public class WindowBench {
             {
                 add(new SliderComponent(new Box("s", 4, 4, 102, 12), 0, 100, 40, v -> { }).step(10)
                         .label(v -> what + " " + v));
-                add(new dev.dryaides.minuit.ButtonComponent(new Box("b", 4, 24, 50, 14), "Reset", () -> { }));
+                add(new dev.dryaides.minuit.widget.ButtonComponent(new Box("b", 4, 24, 50, 14), "Reset", () -> { }));
             }
         };
     }

@@ -14,17 +14,22 @@ Fails if a file goes over its row or a file with no row has any Minecraft name.
 src/main stays Java 17 source, because common compiles at Java 25 in this build: no Math.clamp,
 getFirst/getLast/removeFirst/removeLast, guarded or record patterns in case, unnamed _.
 
-Variant dirs (common/src/port<dir>/java): fails when a variant file names no Minecraft type (except a
-main_overrides stand-in), when two version dirs of
-one generation (port_dirs in gradle/versions/*.properties) hold a file with the same code, or when
-a class sits in both the generation dir and a version dir of one port_dirs list. The loaders' version
-dirs (fabric/, forge/, neoforge/ src/port<dir>/java) take the same checks; there a loader API import
-also counts as a version-bound name.
+Port dirs (<root>/src/port<dir>, port_dirs in gradle/versions/*.properties): a version compiles the dirs
+its port_dirs lists, and a class or resource path exists once among them and its src/main (common less
+main_overrides). A token with '-' is a span, port<first>-<last>: exactly the versions from the first one
+listing <first> to the last one listing <last>, in Minecraft order (1.12.2 stays out), must list it.
+Fails when a port file names no Minecraft type (except a main_overrides stand-in, or a file of a port_renamed_dirs dir holding a gradle/renames token), and when two dirs
+hold the same code while a listed dir covers exactly their versions (it names that dir). The loaders'
+port dirs (fabric/, forge/, neoforge/) take the same checks; there a loader API import also counts as a
+version-bound name.
 
 Copy ratchet: same-named classes in two variant dirs (common and loaders, all families) are compared
 on code lines (comments, imports and spacing left out). Per class, the lines held by copies beyond
-the first at 85% and 95% similarity may not rise and no new pair of copies may appear. The counts
+the first at 85% and 95% similarity may not rise and no new pair of copies may appear; a pair that
+only moved to dirs whose versions meet those of a baseline pair (a move into a span) is not new. The counts
 live in tools/fence-copies.tsv, which only --write-copies rewrites (--write leaves it alone).
+
+The Java 17 rules also hold in the port dirs listed by a Java 17 version and a later one (12x, spans).
 
 Java 8 floor: the sources compiled at language level 8 (1.16.5 and 1.12.2: toolchain 8, no syntax
 backport in the build) may not use var, records, sealed types, switch arrows or switch expressions,
@@ -51,7 +56,7 @@ JAVA17 = [
 JAVA17_LATER = ()
 # Loader files already copied between two version dirs of one generation when loaders joined the
 # port checks. Only goes down.
-SAME_LATER = ('fabric/dev/dryaides/minuit/client/MinuitReiPlugin.java',)
+SAME_LATER = ()
 
 
 def counts(tree):
@@ -93,20 +98,81 @@ def java17(tree):
             for rx, why in JAVA17:
                 for m in rx.finditer(code):
                     bad.append(f'common/src/main/java/.../{rel}:{code.count(chr(10), 0, m.start()) + 1}: {why}')
+    # Port dirs shared by a Java 17 version and a later one: a local build at 21 or 25 would accept them.
+    vs = port_lists(tree)
+    for tok in sorted({t for v in vs for t in v[3]}):
+        levels = {v[1] for v in vs if tok in v[3]}
+        if 17 not in levels or max(levels) <= 17:
+            continue
+        for root in ROOTS:
+            top = os.path.join(tree, root, 'src', 'port' + tok, 'java')
+            for dp, _, fs in os.walk(top):
+                for f in fs:
+                    if not f.endswith('.java'):
+                        continue
+                    rel = os.path.relpath(os.path.join(dp, f), top).replace(os.sep, '/')
+                    with open(os.path.join(dp, f), encoding='utf-8') as h:
+                        code = NOT_CODE.sub(blank, h.read())
+                    for rx, why in JAVA17:
+                        for m in rx.finditer(code):
+                            # Mojang's Pair.getFirst()/getSecond() are no SequencedCollection calls.
+                            recv = re.search(r'(\w+)\s*$', code[:m.start()])
+                            if recv and re.search(r'\b' + recv.group(1) + r'\s*\.\s*getSecond\s*\(', code):
+                                continue
+                            bad.append(f'{root}/src/port{tok}/java/{rel}:{code.count(chr(10), 0, m.start()) + 1}: {why}')
     return bad
 
 
 def port_lists(tree):
-    lists = []
-    for p in sorted(glob.glob(os.path.join(tree, 'gradle', 'versions', '*.properties'))):
+    """[(mc_version, java_version, legacy, port_dirs tokens, main_overrides)] in Minecraft version order."""
+    out = []
+    for p in glob.glob(os.path.join(tree, 'gradle', 'versions', '*.properties')):
         with open(p, encoding='utf-8') as h:
-            for line in h:
-                if line.startswith('port_dirs='):
-                    lists.append([d.strip() for d in line.split('=', 1)[1].split(',')])
-    return lists
+            pr = dict((k.strip(), v.strip()) for k, v in
+                      (line.rstrip('\n').split('=', 1) for line in h if '=' in line and not line.startswith('#')))
+        out.append((pr['minecraft_version'], int(pr.get('java_version') or 21), pr.get('legacy_forge') == 'true',
+                    [d.strip() for d in pr.get('port_dirs', '').split(',') if d.strip()],
+                    {x.strip() for x in pr.get('main_overrides', '').split(',') if x.strip()}))
+    return sorted(out, key=lambda v: tuple(int(x) for x in v[0].split('.')))
+
+
+def token_versions(tree):
+    """{port_dirs token: set of the Minecraft versions listing it}."""
+    out = {}
+    for v in port_lists(tree):
+        for t in v[3]:
+            out.setdefault(t, set()).add(v[0])
+    return out
+
+
+def span_check(tree):
+    """Each span token, listed or with a dir under any root, is listed by exactly the versions its name covers."""
+    order = [v for v in port_lists(tree) if not v[2]]
+    tokens = {t for v in order for t in v[3] if '-' in t}
+    for root in ROOTS:
+        tokens |= {os.path.basename(d)[4:] for d in glob.glob(os.path.join(tree, root, 'src', 'port*-*'))}
+    bad = []
+    for tok in sorted(tokens):
+        ends = tok.split('-', 1)
+        at = [[i for i, v in enumerate(order) if e in v[3]] for e in ends]
+        if any('-' in e or not a for e, a in zip(ends, at)):
+            bad.append(f'port{tok}: an endpoint is not the port token of a version')
+            continue
+        want = {v[0] for v in order[min(at[0]):max(at[1]) + 1]}
+        has = {v[0] for v in order if tok in v[3]}
+        if not want:
+            bad.append(f'port{tok}: {ends[0]} comes after {ends[1]}')
+        for mc in sorted(want - has):
+            bad.append(f'port{tok}: {mc} is in the range but its port_dirs does not list {tok}')
+        for mc in sorted(has - want):
+            bad.append(f'port{tok}: {mc} lists {tok} but is outside its range')
+    return bad
 
 
 LOADERS = ('fabric', 'forge', 'neoforge')
+ROOTS = ('common',) + LOADERS + ('studio/common', 'studio/fabric', 'studio/neoforge')
+# LWJGL ships with the game, its version (GLFW up to 26.2, SDL3 on 26.3) is per Minecraft version
+GAME_LIB = re.compile(r'^import\s+(?:static\s+)?org\.lwjgl\.', re.M)
 LOADER_API = re.compile(r'^import\s+(?:static\s+)?(?:net\.fabricmc|net\.minecraftforge|net\.neoforged|cpw\.mods'
                         r'|org\.spongepowered|me\.shedaniel|mezz\.jei|dev\.emi|com\.terraformersmc)\.', re.M)
 
@@ -143,24 +209,55 @@ def port_check(tree, root='common'):
             for line in h:
                 if line.startswith('main_overrides='):
                     overrides.update(x.strip() for x in line.split('=', 1)[1].split(',') if x.strip())
+    renamed, tokens = set(), []
+    for f in os.listdir(vdir):
+        with open(os.path.join(vdir, f), encoding='utf-8') as h:
+            for line in h:
+                if line.startswith('port_renamed_dirs='):
+                    renamed.update(x.strip() for x in line.split('=', 1)[1].split(',') if x.strip())
+    rdir = os.path.join(tree, 'gradle', 'renames')
+    if os.path.isdir(rdir):
+        for f in os.listdir(rdir):
+            with open(os.path.join(rdir, f), encoding='utf-8') as h:
+                tokens += [l.split('	', 1)[0] for l in h if l.strip() and not l.startswith('#')]
     for d, files in dirs.items():
         for rel, text in sorted(files.items()):
+            if d in renamed and any(t in text for t in tokens):
+                continue
             if rel not in overrides and not IMPORT.search(text) and not FQN.search(NOT_CODE.sub(' ', text)) \
-                    and not (pre and LOADER_API.search(text)):
+                    and not (pre and LOADER_API.search(text)) and not GAME_LIB.search(text):
                 bad.append(f'{pre}port{d}/{rel}: names no Minecraft type, belongs in core or src/main')
-    gens = {}
-    for lst in port_lists(tree):
-        gens.setdefault(lst[0], set()).update(lst[1:])
-        for v in lst[1:]:
-            for rel in sorted(set(dirs.get(lst[0], {})) & set(dirs.get(v, {}))):
-                bad.append(f'{pre}{rel}: in both port{lst[0]} and port{v} (port_dirs={",".join(lst)})')
-    for g, vs in sorted(gens.items()):
-        vs = sorted(vs)
-        for i, a in enumerate(vs):
-            for b in vs[i + 1:]:
-                for rel in sorted(set(dirs.get(a, {})) & set(dirs.get(b, {}))):
-                    if code_lines(dirs[a][rel]) == code_lines(dirs[b][rel]) and pre + rel not in SAME_LATER:
-                        bad.append(f'{pre}{rel}: same code in port{a} and port{b}, belongs in port{g}')
+    # A class or resource path once per version, over its listed dirs and src/main.
+    seen = set()
+    for mc, _, legacy, lst, mo in port_lists(tree):
+        if legacy:
+            continue
+        for kind in ('java', 'resources'):
+            where = {}
+            for d in ['main'] + ['port' + t for t in lst]:
+                top = os.path.join(tree, root, 'src', d, kind)
+                for dp, _, fs in os.walk(top):
+                    for f in fs:
+                        rel = os.path.relpath(os.path.join(dp, f), top).replace(os.sep, '/')
+                        if not (d == 'main' and root == 'common' and rel in mo):
+                            where.setdefault(rel, []).append(d)
+            for rel, ds in sorted(where.items()):
+                msg = f'{pre}{kind}/{rel}: in {" and ".join(ds)}, both compiled by {mc}'
+                if len(ds) > 1 and msg not in seen:
+                    seen.add(msg)
+                    bad.append(msg)
+    # Same code in two dirs while one listed dir covers exactly their versions.
+    tv = token_versions(tree)
+    names = sorted(dirs)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            union = tv.get(a, set()) | tv.get(b, set())
+            cover = [t for t, vs in sorted(tv.items()) if union and vs == union]
+            # A span named in port_dirs before its dir exists: the copy ratchet holds the pair until a lot moves it.
+            cover = [c for c in cover if '-' not in c or c in dirs]
+            for rel in sorted(set(dirs[a]) & set(dirs[b])) if cover else ():
+                if code_lines(dirs[a][rel]) == code_lines(dirs[b][rel]) and pre + rel not in SAME_LATER:
+                    bad.append(f'{pre}{rel}: same code in port{a} and port{b}, belongs in port{cover[0]}')
     lines = {pre + d: sum(len(code_lines(t)) for t in fs.values()) for d, fs in dirs.items()}
     return bad, lines
 
@@ -171,6 +268,7 @@ def port_fence(tree):
         b, n = port_check(tree, root)
         bad += b
         now.update(n)
+    bad = span_check(tree) + bad
     for b in bad:
         print(f'port-fence: {b}')
     print(f'port-fence: {len(now)} dirs, {sum(now.values())} code lines, ' + ('FAIL' if bad else 'ok'))
@@ -226,6 +324,15 @@ def family(path):
     return f'{root}:{port[4:]}'
 
 
+def moved(pair, base, tv):
+    """A pair whose dirs meet, in versions and root, the dirs of a baseline pair: a move, not a new copy."""
+    def meets(x, y):
+        (rx, tx), (ry, ty) = x.split(':', 1), y.split(':', 1)
+        return rx == ry and (tx == ty or bool(tv.get(tx, set()) & tv.get(ty, set())))
+    x, y = pair
+    return any((meets(x, a) and meets(y, b)) or (meets(x, b) and meets(y, a)) for a, b in base)
+
+
 def pairs(groups):
     out = set()
     for g in filter(None, groups.split('|')):
@@ -256,15 +363,16 @@ def copy_fence(tree, write):
                     k, a, b, g = line.rstrip('\n').split('\t')
                     base[k] = (int(a), int(b), g)
     bad = 0
+    tv = token_versions(tree)
     for k, (a, b, g) in sorted(rows.items()):
         ba, bb, bg = base.get(k, (0, 0, ''))
-        new = sorted(pairs(g) - pairs(bg))
+        new = sorted(p for p in pairs(g) - pairs(bg) if not moved(p, pairs(bg), tv))
         if a > ba or b > bb or new:
             bad += 1
             why = f'{a} lines in copies at 85% (allowed {ba}), {b} at 95% (allowed {bb})'
             if new:
                 why += ', new pairs ' + ' '.join(f'{x}={y}' for x, y in new)
-            print(f'copies: {k}: {why}; move the shared part to core or to common/src/main')
+            print(f'copies: {k}: {why}; move the shared part to core, to common/src/main or to a span dir')
             for grp in c85[k][1]:
                 print('    ' + ' = '.join(grp))
     drops = 0
@@ -345,7 +453,7 @@ def main():
     j17 = java17(tree)
     for b in j17:
         print(f'java17: {b}')
-    print(f'java17: {len(j17)} problems in common/src/main' + (' FAIL' if j17 else ' ok'))
+    print(f'java17: {len(j17)} problems in common/src/main and shared port dirs' + (' FAIL' if j17 else ' ok'))
     j8 = java8(tree)
     for b in j8:
         print(f'java8: {b}')

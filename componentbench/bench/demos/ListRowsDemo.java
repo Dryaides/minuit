@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.ListComponent;
-import dev.dryaides.minuit.RowItemStrip;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.widget.RowItemStrip;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,7 +32,7 @@ public final class ListRowsDemo implements Demo {
             ListComponent<RowItemStrip> list = new ListComponent<>(new Box("rows", 8, 8, 284, 204), 20,
                     RowItemStrip.renderer(row -> row), row -> { });
             list.setItems(rows);
-            list.selected = rows.get(0);
+            list.selected(rows.get(0));
             s.add(list);
         });
     }

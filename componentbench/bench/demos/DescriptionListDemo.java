@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DescriptionListComponent;
+import dev.dryaides.minuit.widget.DescriptionListComponent;
 
 /** Terms and values. */
 public final class DescriptionListDemo implements Demo {

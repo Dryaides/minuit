@@ -1,19 +1,16 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CheckboxComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Effect;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.Heading;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CheckboxComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.Effect;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.Heading;
 import dev.dryaides.minuit.Insets;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.TitleFont;
 
-/**
- * A frame style that hands every call to another, for a wrapper that changes a few parts and leaves the rest as the
- * family drew them, defaults and metrics included. Not API.
- */
 public abstract class DelegatingFrameStyle implements FrameStyle {
     protected final FrameStyle base;
 
@@ -399,5 +396,10 @@ public abstract class DelegatingFrameStyle implements FrameStyle {
     @Override
     public int headingInk(Palette p, Heading level) {
         return this.base.headingInk(p, level);
+    }
+
+    @Override
+    public TitleFont titleFont() {
+        return this.base.titleFont();
     }
 }

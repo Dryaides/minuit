@@ -1,11 +1,11 @@
 package bench.render;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyles;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.FrameStyles;
 import dev.dryaides.minuit.internal.ImageSource;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.ThemeChoice;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.theme.ThemeChoice;
 import dev.dryaides.minuit.internal.ImageFamily;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import java.lang.management.ManagementFactory;
@@ -31,7 +31,7 @@ public final class ImageFamilyAlloc {
                 return "baked:" + key;
             }
         });
-        ImageFamily.Sheet sheet = ImageFamily.parse(com.google.gson.JsonParser.parseString(
+        ImageFamily.Sheet sheet = ImageFamily.parse(dev.dryaides.minuit.internal.Json.parse(
                 "{\"parts\": {\"panel\": {\"inset\": 2}, \"well\": {\"inset\": 2, \"fill\": \"stretch\"},"
                         + " \"button\": {\"inset\": 2, \"tint\": {\"multiply\": \"face\"}},"
                         + " \"track\": {\"inset\": 1, \"tint\": {\"map\": [\"well\", \"face\", \"text\"]}}}}"));

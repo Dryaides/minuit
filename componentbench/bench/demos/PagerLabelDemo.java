@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.PagerComponent;
+import dev.dryaides.minuit.widget.PagerComponent;
 import java.util.List;
 
 /** PagerComponent.label: the page's name in place of "n/m", cut with dots when long. */

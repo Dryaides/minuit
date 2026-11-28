@@ -3,12 +3,12 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DividerComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette.Role;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.Tip;
-import dev.dryaides.minuit.TipCardComponent;
+import dev.dryaides.minuit.widget.DividerComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette.Role;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.Tip;
+import dev.dryaides.minuit.widget.TipCardComponent;
 
 /** A tip drawn in place as a card, for an item detail or a perk; and the ornament rule of DividerComponent. */
 public final class TipCardDemo implements Demo {

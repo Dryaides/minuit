@@ -1,13 +1,16 @@
 package bench.render;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.Insets;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.internal.FamilySeed;
+import dev.dryaides.minuit.internal.FamilySeed.Part;
 import dev.dryaides.minuit.internal.ImageFamily;
+import dev.dryaides.minuit.internal.ImageSource;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -28,18 +31,15 @@ import javax.imageio.ImageIO;
  */
 public final class ImageFamilyProof {
     private static final String NS = "imgproof";
-    private static final int M = 6;
-    /** The width of the repeating middle written to a sprite. */
-    private static final int MIDDLE = 16;
 
-    /** Draws one part of a style into a box. */
-    private interface Painter {
-        void paint(FrameStyle s, Draw d, Palette p, int x, int y, int w, int h);
-    }
-
-    /** A sprite to export: drawn at {@code w} by {@code h}, or resizable when {@code fixed} is false. */
-    private record Part(String name, Painter painter, boolean fixed, int w, int h) {
-    }
+    /** Paints with the bench's own Draw, which has the game's textures, so a family that borrows them cuts too. */
+    static final FamilySeed.Canvas BENCH = (w, h, painter) -> {
+        BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        BenchDraw d = new BenchDraw(canvas, 1, null, null);
+        painter.accept(d);
+        d.finish();
+        return canvas.getRGB(0, 0, w, h, null, 0, w);
+    };
 
     public static void main(String[] args) throws Exception {
         String family = args[0];
@@ -54,7 +54,7 @@ public final class ImageFamilyProof {
         Textures textures = new Textures(out.resolve("pack/assets"), mcJar);
         ImageFamily.install(new BenchImages(textures));
 
-        List<Part> parts = parts(p);
+        List<Part> parts = FamilySeed.parts(p);
         String imgFamily = family + "_img";
         Path dir = out.resolve("pack/assets/" + NS + "/minuit/themes/" + imgFamily);
         Files.createDirectories(dir.resolve("sprites"));
@@ -63,8 +63,8 @@ public final class ImageFamilyProof {
                 .append("\"],\n \"sprites\": {\"folder\": \"sprites\", \"parts\": {");
         boolean first = true;
         for (Part part : parts) {
-            String entry = export(code, p, part, dir.resolve("sprites/" + part.name + ".png"));
-            json.append(first ? "\n" : ",\n").append("   \"").append(part.name).append("\": ").append(entry);
+            String entry = export(code, p, part, dir.resolve("sprites/" + part.name() + ".png"));
+            json.append(first ? "\n" : ",\n").append("   \"").append(part.name()).append("\": ").append(entry);
             first = false;
         }
         json.append("}}}\n");
@@ -81,14 +81,14 @@ public final class ImageFamilyProof {
         }
 
         // every part at sizes other than the exported one, then the button calls with their bleed
-        List<Painter> cases = new ArrayList<>();
+        List<FamilySeed.Painter> cases = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         int[][] sizes = {{40, 40}, {23, 17}, {61, 30}, {12, 9}, {97, 22}};
         for (Part part : parts) {
-            int[][] these = part.fixed ? new int[][]{{part.w, part.h}} : sizes;
+            int[][] these = part.fixed() ? new int[][]{{part.w(), part.h()}} : sizes;
             for (int[] s : these) {
-                cases.add((st, d, pp, x, y, w, h) -> part.painter.paint(st, d, pp, x, y, s[0], s[1]));
-                labels.add(part.name + " " + s[0] + "x" + s[1]);
+                cases.add((st, d, pp, x, y, w, h) -> part.painter().paint(st, d, pp, x, y, s[0], s[1]));
+                labels.add(part.name() + " " + s[0] + "x" + s[1]);
             }
         }
         for (int[] s : new int[][]{{50, 20}, {80, 16}, {31, 14}}) {
@@ -149,14 +149,10 @@ public final class ImageFamilyProof {
         Files.createDirectories(dir.resolve("sprites"));
         for (String[] pair : new String[][]{{"button.raised", "button"}, {"panel", "panel"}}) {
             BufferedImage src = ImageIO.read(exported.resolve("sprites/" + pair[0] + ".png").toFile());
-            for (int y = 0; y < src.getHeight(); y++) {
-                for (int x = 0; x < src.getWidth(); x++) {
-                    int c = src.getRGB(x, y);
-                    int g = Math.round(0.299F * (c >> 16 & 0xFF) + 0.587F * (c >> 8 & 0xFF) + 0.114F * (c & 0xFF));
-                    src.setRGB(x, y, (c & 0xFF000000) | g << 16 | g << 8 | g);
-                }
-            }
-            ImageIO.write(src, "png", dir.resolve("sprites/" + pair[1] + ".png").toFile());
+            int w = src.getWidth();
+            int h = src.getHeight();
+            ImageSource.Pixels grey = FamilySeed.grey(new ImageSource.Pixels(w, h, src.getRGB(0, 0, w, h, null, 0, w)));
+            ImageIO.write(image(grey), "png", dir.resolve("sprites/" + pair[1] + ".png").toFile());
         }
         String exportedJson = Files.readString(exported.resolve("family.json"), StandardCharsets.UTF_8);
         String buttonInset = entry(exportedJson, "button.raised");
@@ -210,176 +206,25 @@ public final class ImageFamilyProof {
         throw new IllegalStateException(name + " not in " + json);
     }
 
-    private static List<Part> parts(Palette p) {
-        List<Part> out = new ArrayList<>();
-        out.add(new Part("panel", FrameStyle::panel, false, 0, 0));
-        out.add(new Part("header", FrameStyle::header, false, 0, 0));
-        out.add(new Part("section", FrameStyle::section, false, 0, 0));
-        out.add(new Part("well", (s, d, pp, x, y, w, h) -> s.well(d, pp, x, y, w, h, false), false, 0, 0));
-        out.add(new Part("well_focused", (s, d, pp, x, y, w, h) -> s.well(d, pp, x, y, w, h, true), false, 0, 0));
-        out.add(new Part("field", (s, d, pp, x, y, w, h) -> s.field(d, pp, x, y, w, h, false), false, 0, 0));
-        out.add(new Part("field_focused", (s, d, pp, x, y, w, h) -> s.field(d, pp, x, y, w, h, true), false, 0, 0));
-        out.add(new Part("popup", FrameStyle::popup, false, 0, 0));
-        Map<String, Integer> faces = new LinkedHashMap<>();
-        faces.put("raised", p.raised());
-        faces.put("raised_hover", p.raisedHover());
-        faces.put("primary", p.primary());
-        faces.put("primary_hover", p.primaryHover());
-        faces.put("destructive", p.destructive());
-        faces.put("destructive_hover", p.destructiveHover());
-        faces.put("disabled", p.disabled());
-        faces.forEach((role, c) -> out.add(new Part("button." + role,
-                (s, d, pp, x, y, w, h) -> s.raised(d, pp, x, y, w, h, c, Shapes.Relief.RAISED), false, 0, 0)));
-        for (String role : new String[]{"raised", "raised_hover", "primary", "primary_hover"}) {
-            int c = faces.get(role);
-            out.add(new Part("button_pressed." + role,
-                    (s, d, pp, x, y, w, h) -> s.raised(d, pp, x, y, w, h, c, Shapes.Relief.PRESSED), false, 0, 0));
-        }
-        Map<String, Integer> tracks = new LinkedHashMap<>();
-        tracks.put("track", p.track());
-        tracks.put("accent", p.accent());
-        tracks.put("disabled", p.disabled());
-        tracks.forEach((role, c) -> out.add(new Part("track." + role,
-                (s, d, pp, x, y, w, h) -> s.track(d, pp, x, y, w, h, c), false, 0, 0)));
-        out.add(new Part("knob", (s, d, pp, x, y, w, h) -> s.knob(d, pp, x, y, false), true, 7, 8));
-        out.add(new Part("knob_lit", (s, d, pp, x, y, w, h) -> s.knob(d, pp, x, y, true), true, 7, 8));
-        out.add(new Part("slot", (s, d, pp, x, y, w, h) -> s.slot(d, pp, x, y, false, false), true, 18, 18));
-        return out;
-    }
-
     private static String export(FrameStyle code, Palette p, Part part, Path png) throws Exception {
-        int bw = part.fixed ? part.w : 40;
-        int bh = part.fixed ? part.h : 40;
-        Cut c = cut(part.name, (d, x, y) -> part.painter.paint(code, d, p, x, y, bw, bh), bw, bh, part.fixed);
-        ImageIO.write(c.sprite, "png", png.toFile());
-        return "{\"inset\": " + sides(c.top, c.left, c.right, c.bottom)
-                + (c.ot + c.ol + c.or + c.ob > 0 ? ", \"outset\": " + sides(c.ot, c.ol, c.or, c.ob) : "") + "}";
+        FamilySeed.Cut c = FamilySeed.cut(code, p, part, BENCH);
+        ImageIO.write(image(c.sprite()), "png", png.toFile());
+        Insets o = c.outset();
+        return "{\"inset\": " + sides(c.inset())
+                + (o.top() + o.left() + o.right() + o.bottom() > 0 ? ", \"outset\": " + sides(o) : "") + "}";
     }
 
-    /** Draws something into a box at (x, y) of a {@link BenchDraw} at GUI scale 1. */
-    interface BoxPainter {
-        void paint(Draw d, int x, int y);
+    static BufferedImage image(ImageSource.Pixels px) {
+        BufferedImage img = new BufferedImage(px.w(), px.h(), BufferedImage.TYPE_INT_ARGB);
+        img.setRGB(0, 0, px.w(), px.h(), px.argb(), 0, px.w());
+        return img;
     }
 
-    /**
-     * A part cut to a nine-slice sprite: the insets around the repeating middle, and the outset, what the part
-     * draws outside its box (a shadow, a lip).
-     */
-    record Cut(BufferedImage sprite, int top, int left, int right, int bottom, int ot, int ol, int or, int ob) {
+    private static String sides(Insets in) {
+        return "{\"top\": " + in.top() + ", \"left\": " + in.left() + ", \"right\": " + in.right() + ", \"bottom\": " + in.bottom() + "}";
     }
 
-    /**
-     * Draws the part on a clear canvas, keeps the box and whatever it draws outside it (the outset), then cuts the
-     * repeating middle down to one row and one column: the insets are what stays around it. A fixed part is kept whole.
-     */
-    static Cut cut(String name, BoxPainter painter, int bw, int bh, boolean fixed) {
-        BufferedImage canvas = new BufferedImage(bw + 2 * M, bh + 2 * M, BufferedImage.TYPE_INT_ARGB);
-        BenchDraw d = new BenchDraw(canvas, 1, null, null);
-        painter.paint(d, M, M);
-        d.finish();
-        int x0 = M;
-        int y0 = M;
-        int x1 = M + bw;
-        int y1 = M + bh;
-        for (int y = 0; y < canvas.getHeight(); y++) {
-            for (int x = 0; x < canvas.getWidth(); x++) {
-                if (canvas.getRGB(x, y) >>> 24 != 0) {
-                    x0 = Math.min(x0, x);
-                    y0 = Math.min(y0, y);
-                    x1 = Math.max(x1, x + 1);
-                    y1 = Math.max(y1, y + 1);
-                }
-            }
-        }
-        if (x0 == 0 || y0 == 0 || x1 == canvas.getWidth() || y1 == canvas.getHeight()) {
-            throw new IllegalStateException(name + " draws past the export margin");
-        }
-        BufferedImage region = canvas.getSubimage(x0, y0, x1 - x0, y1 - y0);
-        int ot = M - y0;
-        int ol = M - x0;
-        int or = x1 - (M + bw);
-        int ob = y1 - (M + bh);
-        if (fixed) {
-            return new Cut(region, 0, 0, 0, 0, ot, ol, or, ob);
-        }
-        int rw = region.getWidth();
-        int rh = region.getHeight();
-        int midRow = ot + bh / 2;
-        int midCol = ol + bw / 2;
-        int t = midRow;
-        while (t > 0 && sameRow(region, t - 1, midRow)) {
-            t--;
-        }
-        int b = midRow;
-        while (b < rh - 1 && sameRow(region, b + 1, midRow)) {
-            b++;
-        }
-        int l = midCol;
-        while (l > 0 && sameCol(region, l - 1, midCol)) {
-            l--;
-        }
-        int r = midCol;
-        while (r < rw - 1 && sameCol(region, r + 1, midCol)) {
-            r++;
-        }
-        int top = t;
-        int bottom = rh - 1 - b;
-        int left = l;
-        int right = rw - 1 - r;
-        int midW = Math.min(MIDDLE, r - l + 1);
-        int midH = Math.min(MIDDLE, b - t + 1);
-        BufferedImage sprite = new BufferedImage(left + midW + right, top + midH + bottom, BufferedImage.TYPE_INT_ARGB);
-        int[] xs = cut(rw, left, midW, right);
-        int[] ys = cut(rh, top, midH, bottom);
-        for (int y = 0; y < ys.length; y++) {
-            for (int x = 0; x < xs.length; x++) {
-                sprite.setRGB(x, y, region.getRGB(xs[x], ys[y]));
-            }
-        }
-        return new Cut(sprite, top, left, right, bottom, ot, ol, or, ob);
-    }
-
-    /**
-     * The source columns kept: the first {@code a}, {@code mid} copies of the repeating one (all alike, so a wider
-     * middle only means fewer pieces when the game tiles it), the last {@code b}.
-     */
-    private static int[] cut(int n, int a, int mid, int b) {
-        int[] out = new int[a + mid + b];
-        for (int i = 0; i < a; i++) {
-            out[i] = i;
-        }
-        for (int i = 0; i < mid; i++) {
-            out[a + i] = a;
-        }
-        for (int i = 0; i < b; i++) {
-            out[a + mid + i] = n - b + i;
-        }
-        return out;
-    }
-
-    private static String sides(int top, int left, int right, int bottom) {
-        return "{\"top\": " + top + ", \"left\": " + left + ", \"right\": " + right + ", \"bottom\": " + bottom + "}";
-    }
-
-    private static boolean sameRow(BufferedImage img, int a, int b) {
-        for (int x = 0; x < img.getWidth(); x++) {
-            if (img.getRGB(x, a) != img.getRGB(x, b)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean sameCol(BufferedImage img, int a, int b) {
-        for (int y = 0; y < img.getHeight(); y++) {
-            if (img.getRGB(a, y) != img.getRGB(b, y)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static BufferedImage sheet(int w, int h, List<Painter> cases, FrameStyle style, Palette p, BenchFont font,
+    private static BufferedImage sheet(int w, int h, List<FamilySeed.Painter> cases, FrameStyle style, Palette p, BenchFont font,
                                        Textures textures, int cell, int cols) {
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();

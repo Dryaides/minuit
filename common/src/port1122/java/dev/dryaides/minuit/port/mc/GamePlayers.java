@@ -1,28 +1,37 @@
 package dev.dryaides.minuit.port.mc;
 
 import com.mojang.authlib.GameProfile;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PlayerEntry;
-import dev.dryaides.minuit.Span;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PlayerEntry;
+import dev.dryaides.minuit.widget.Span;
 import dev.dryaides.minuit.client.PlayerSkins;
 import dev.dryaides.minuit.internal.port.PlayerBridge;
+import dev.dryaides.minuit.internal.port.StyledLines;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiPlayerTabOverlay;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.scoreboard.IScoreCriteria;
+import net.minecraft.scoreboard.ScoreObjective;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.GameType;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/** The client's player list for {@link dev.dryaides.minuit.client.ClientPlayers}, read from the game on each call. Client only. */
+/** The client's player list for {@link dev.dryaides.minuit.client.ClientPlayers}, read from the game on each call. */
 public final class GamePlayers implements PlayerBridge {
+
+    private static boolean tabLookedUp;
+    private static Field tabHeader;
+    private static Field tabFooter;
 
     @Override
     public List<PlayerEntry> listed() {
@@ -36,6 +45,26 @@ public final class GamePlayers implements PlayerBridge {
             out.add(entry(info));
         }
         return out;
+    }
+
+    @Override
+    public int listObjective() {
+        ScoreObjective o = listObjectiveOf(Minecraft.getMinecraft());
+        if (o == null) {
+            return LIST_NONE;
+        }
+        return o.getRenderType() == IScoreCriteria.EnumRenderType.HEARTS ? LIST_HEARTS : LIST_INTEGER;
+    }
+
+    /** The profile name holds the score, as the game's list reads it. */
+    @Override
+    public int listValue(PlayerEntry p) {
+        ScoreObjective o = listObjectiveOf(Minecraft.getMinecraft());
+        return o == null ? 0 : o.getScoreboard().getOrCreateScore(p.name(), o).getScorePoints();
+    }
+
+    private static ScoreObjective listObjectiveOf(Minecraft client) {
+        return client.world == null ? null : client.world.getScoreboard().getObjectiveInDisplaySlot(0);
     }
 
     @Override
@@ -93,6 +122,45 @@ public final class GamePlayers implements PlayerBridge {
             }
         }
         return colored(TextFormatting.getTextWithoutFormattingCodes(formatted), color);
+    }
+
+    /**
+     * The game's player list header ({@code top}) or footer as its lines of styled runs, read from its formatting codes; none when the
+     * server sent none or the field is not found. Read by name: the overlay has no getter and two fields of one type.
+     */
+    public static List<List<Span>> tabLines(GuiPlayerTabOverlay overlay, boolean top) {
+        if (!tabLookedUp) {
+            tabLookedUp = true;
+            tabHeader = field("header", "field_175256_i");
+            tabFooter = field("footer", "field_175255_h");
+        }
+        Field f = top ? tabHeader : tabFooter;
+        if (f == null) {
+            return Collections.emptyList();
+        }
+        ITextComponent text;
+        try {
+            text = (ITextComponent) f.get(overlay);
+        } catch (IllegalAccessException e) {
+            return Collections.emptyList();
+        }
+        if (text == null) {
+            return Collections.emptyList();
+        }
+        return StyledLines.ofCodes(text.getFormattedText());
+    }
+
+    private static Field field(String... names) {
+        for (String name : names) {
+            try {
+                Field f = GuiPlayerTabOverlay.class.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException | RuntimeException ignored) {
+                // the next name: deobfuscated in development, SRG in a released game
+            }
+        }
+        return null;
     }
 
     private static TextFormatting byCode(char code) {

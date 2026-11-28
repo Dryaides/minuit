@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Icon;
 
 /** ButtonComponent.confirm (a second click within the time runs it) and shortcut (a key cap on the face). */
 public final class ButtonConfirmDemo implements Demo {

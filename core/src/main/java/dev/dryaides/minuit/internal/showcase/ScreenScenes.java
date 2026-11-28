@@ -1,18 +1,22 @@
 package dev.dryaides.minuit.internal.showcase;
 
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FullScreen;
-import dev.dryaides.minuit.FullScreenPanel;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.SettingsPanel;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.FullScreen;
+import dev.dryaides.minuit.widget.FullScreenPanel;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.widget.SettingsPanel;
+import dev.dryaides.minuit.widget.StackComponent;
+import dev.dryaides.minuit.widget.TextComponent;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.client.WorldAnchor;
 import dev.dryaides.minuit.client.WorldTag;
@@ -22,11 +26,6 @@ import dev.dryaides.minuit.internal.showcase.SiteScenes.Stage;
 
 import java.util.List;
 
-/**
- * The demo scenes that need the game rather than a card: full-screen pages, buttons that change over time and
- * tags in the world. Each logs a {@code minuit demo:} line when something happens, so a scripted test can read
- * the result from the log.
- */
 public final class ScreenScenes {
 
     public static final String FRAMED = "fullscreen/framed";
@@ -45,7 +44,7 @@ public final class ScreenScenes {
 
     private static final String MOD = "minuit";
     private static final List<String> TAG_IDS = List.of("demo/price", "demo/label", "demo/behind",
-            "demo/plate0", "demo/plate1", "demo/plate2");
+            "demo/plate0", "demo/plate1", "demo/plate2", "demo/panel");
     private static SettingsModel model;
     private static boolean tagsPlaced;
 
@@ -56,7 +55,6 @@ public final class ScreenScenes {
         dev.dryaides.minuit.internal.GameLog.info("minuit demo: " + line);
     }
 
-    /** The full-screen page of {@code place}, or null when the place is a card scene. */
     public static PanelComponent fullScreen(String place, Words words, Theme theme, int w, int h, Runnable back,
                                             Runnable close) {
         PanelComponent panel = switch (place) {
@@ -78,7 +76,6 @@ public final class ScreenScenes {
         return m.add(s);
     }
 
-    /** One model for every page built, so the tab, the scroll, the query and the changes survive a resize. */
     private static SettingsModel model() {
         if (model == null) {
             SettingsModel m = new SettingsModel();
@@ -137,7 +134,6 @@ public final class ScreenScenes {
                 .choice(get(m, "scale"), "Icon size", "In the lists", "Small", "Medium", "Large")
                 .toggle(get(m, "hints"), "Key hints", "At the bottom of full screens");
         if (mode == FullScreen.Mode.EDGE_TO_EDGE) {
-            // the page lays two columns once the window is wider than two 280 px rows; the framed page keeps one
             p.group("Two columns")
                     .toggle(get(m, "mist"), "Mist", "Left column")
                     .toggle(get(m, "haze"), "Haze", "Right column")
@@ -151,7 +147,6 @@ public final class ScreenScenes {
                 .hint("{Tab}", "Next setting");
     }
 
-    /** A page whose face covers the header and the hint bar only, the world sharp in the body between them. */
     static final class BarsOnly extends FullScreenPanel {
         BarsOnly(Theme theme, Words words, int w, int h, Runnable back) {
             super(FullScreen.Mode.EDGE_TO_EDGE, theme, words, w, h);
@@ -162,7 +157,6 @@ public final class ScreenScenes {
         }
     }
 
-    /** A download that fills over five seconds from the scene's start and ends on its done state. */
     static final class Download extends ButtonComponent {
         private int ticks;
 
@@ -201,12 +195,11 @@ public final class ScreenScenes {
     }
 
     static Stage tagsCard(String id, Theme t) {
-        Card c = new SiteScenes.Titled(t, 82, "Tags in the world", "Three tags and three plates south of spawn.",
+        Card c = new SiteScenes.Titled(t, 82, "Tags in the world", "Three tags, three plates and a panel south of spawn.",
                 "Close to see them.", "Any other scene clears them.");
         return new Stage(id, t, c.cw + 2 * SiteScenes.PAD, c.ch + 2 * SiteScenes.PAD, 0, 0, -100, -100, 6).panel(c);
     }
 
-    /** Places the scene's tags when {@code on}, removes them otherwise; a level change removes them too. */
     public static void tags(boolean on) {
         if (!on) {
             if (tagsPlaced) {
@@ -230,7 +223,6 @@ public final class ScreenScenes {
         WorldTags.add(new WorldTag(MOD, "demo/behind", WorldAnchor.point(TX + 2.5, TY + 0.5, TZ + 3.5), 84, 16,
                 (d, theme, box, aimed) -> plate(d, theme, box, "Seen through", aimed)))
                 .seeThrough(true);
-        // three plates flat on the north faces of the blocks east of the price tag, one per column
         for (int i = 0; i < 3; i++) {
             int column = i;
             WorldTags.add(new WorldTag(MOD, "demo/plate" + i,
@@ -245,12 +237,41 @@ public final class ScreenScenes {
                         return true;
                     });
         }
+        WorldTags.add(new WorldTag(MOD, "demo/panel",
+                WorldAnchor.face(TX - 3, TY, TZ, WorldAnchor.Face.NORTH).at(0.5, 0.85).lift(0.01), surfacePanel(0, 0)))
+                .mode(WorldTag.Mode.SURFACE)
+                .worldWidth(2)
+                .range(10);
         tagsPlaced = true;
-        log("world tags placed 6");
+        log("world tags placed 7");
+    }
+
+    public static BaseComponent surfacePanel(int x, int y) {
+        int[] stock = {5};
+        StackComponent panel = new StackComponent(new Box("panel", x, y, 120, 100)).padding(6).gap(4);
+        TextComponent title = panel.add(new TextComponent(new Box("title", 0, 0, 108, 10), "Stock: 5"));
+        ListComponent<String> list = panel.add(new ListComponent<String>(new Box("list", 0, 0, 108, 46), 12,
+                (d, theme, item, row, hovered, selected) -> d.text(item, row.x() + 4, row.y() + 2,
+                        hovered ? theme.palette().primary() : theme.palette().text()),
+                item -> log("panel row clicked " + item)));
+        list.setItems(List.of("Oak planks", "Stone bricks", "Glass", "Torches", "Lanterns", "Bookshelves",
+                "Chests", "Ladders"));
+        StackComponent row = panel.add(new StackComponent(new Box("row", 0, 0, 108, 20)).vertical(false).gap(4));
+        row.add(new ButtonComponent(new Box("buy", 0, 0, 52, 20), "Buy", () -> {
+            stock[0]++;
+            title.text("Stock: " + stock[0]);
+            log("panel buy " + stock[0]);
+        }));
+        row.add(new ButtonComponent(new Box("sell", 0, 0, 52, 20), "Sell", () -> {
+            stock[0] = Math.max(0, stock[0] - 1);
+            title.text("Stock: " + stock[0]);
+            log("panel sell " + stock[0]);
+        }));
+        return panel;
     }
 
     private static void lock(Draw d, Theme theme, Box box, boolean aimed) {
-        IconArt art = theme.icon(Icon.LOCK);
+        IconArt art = theme.mark(Icon.LOCK);
         Palette p = theme.palette();
         art.draw(d, box.x() + (box.w() - art.width()) / 2, box.y() + (box.h() - art.height()) / 2,
                 aimed ? p.primary() : p.raisedText(), 1F);

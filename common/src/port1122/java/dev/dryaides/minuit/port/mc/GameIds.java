@@ -13,7 +13,7 @@ import java.util.Map;
  * {@code namespace:path} for meta 0 and {@code namespace:path@meta} otherwise ({@code @} is illegal in
  * 1.13+ ids, so the two never collide). A flattened id that 1.13 gave a block or item variant
  * ({@code minecraft:oak_log}) reads as its 1.12.2 name and metadata ({@code minecraft:log@0}) when the
- * table below lists it. Not API.
+ * table below lists it.
  */
 public final class GameIds {
 

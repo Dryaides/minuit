@@ -9,7 +9,6 @@ public final class Fmt {
     private Fmt() {
     }
 
-    /** Same as {@code String.format(Locale.ROOT, "%.<decimals>e", value)}. */
     public static String sci(double value, int decimals) {
         if (Double.isNaN(value)) {
             return "NaN";
@@ -65,7 +64,6 @@ public final class Fmt {
         return out.append(abs).toString();
     }
 
-    /** Same as {@code String.format(Locale.ROOT, "%.<decimals>f", value)} for finite values below 1e15. */
     public static String fixed(double value, int decimals) {
         if (Double.isNaN(value)) {
             return "NaN";
@@ -81,7 +79,6 @@ public final class Fmt {
             digits = digits(Math.abs(value), e);
             exp = e[0];
         }
-        // digit k (0-based) of the decimal expansion sits at power exp - k; keep powers >= -decimals
         int keep = exp + 1 + decimals;
         StringBuilder all = new StringBuilder();
         int lead = 0;
@@ -106,7 +103,6 @@ public final class Fmt {
                 }
             }
         }
-        // build integer part then fraction from digits at powers exp, exp-1, ...
         int power = Math.max(exp, 0);
         for (int p = power; p >= -decimals; p--) {
             int k = exp - p;
@@ -122,7 +118,6 @@ public final class Fmt {
         return (negative ? "-" : "") + all;
     }
 
-    /** Upper-case hex of {@code value}, left-padded with zeros to {@code width} ({@code %0<width>X}). */
     public static String hex(int value, int width) {
         StringBuilder out = new StringBuilder(Integer.toHexString(value).toUpperCase(java.util.Locale.ROOT));
         while (out.length() < width) {
@@ -131,10 +126,6 @@ public final class Fmt {
         return out.toString();
     }
 
-    /**
-     * {@code String.format(pattern, args)} for String arguments: {@code %s}, {@code %S}, {@code %n$s} and {@code %%}.
-     * Any other conversion throws, as {@code String.format} does for a String argument ({@code %d} and the like).
-     */
     public static String apply(String pattern, Object[] args) {
         StringBuilder out = new StringBuilder();
         int next = 0;
@@ -177,7 +168,6 @@ public final class Fmt {
         return out.toString();
     }
 
-    /** Significant digits of a positive finite double as printed by {@code Double.toString}; {@code exp[0]} is the power of the first digit. */
     private static String digits(double abs, int[] exp) {
         String s = Double.toString(abs);
         int e = 0;

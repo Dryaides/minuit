@@ -1,26 +1,25 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Bubble;
-import dev.dryaides.minuit.BubbleStyle;
+import dev.dryaides.minuit.widget.Bubble;
+import dev.dryaides.minuit.theme.BubbleStyle;
 import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.client.WorldBubbles;
 
-/**
- * A player's chat line as a speech bubble over that player, when the player switched
- * {@link MinuitClient#chatBubbles()} on. Each family's hook finds the sender's entity after the game's
- * own hide filter and calls {@link #heard}; the rule itself is {@link #request}. A new line stacks under the
- * sender's earlier ones ({@link WorldBubbles#stack}), up to {@link MinuitClient#chatBubbleMax()}. The player's own line shows too, and the bubble layer
- * already hides it in first person. Not API.
- */
 public final class ChatBubbles {
 
-    /** What the bubble says and for how long. */
+    public static final ClientKey<Boolean> KEY = ClientKey.flag("chatBubbles", false, true)
+            .askedAs(dev.dryaides.minuit.Feature.CHAT_BUBBLES, true);
+
+    public static final int STACK_DEFAULT = 3;
+    public static final int STACK_MIN = 1;
+    public static final int STACK_MAX = 5;
+    public static final ClientKey<Integer> STACK_KEY = ClientKey.number("chatBubbleMax", STACK_DEFAULT, STACK_MIN,
+            STACK_MAX);
+
     public record Request(String text, int lifeTicks) {
     }
 
-    /** Characters kept, ellipsis included: three lines of the bubble's 150-pixel wrap. */
     public static final int MAX_CHARS = 90;
-    /** Blocks between the camera and the sender beyond which a line gets no bubble. */
     public static final double MAX_DISTANCE = 32.0;
     public static final int LIFE_MIN_TICKS = 60;
     public static final int LIFE_MAX_TICKS = 200;
@@ -34,7 +33,6 @@ public final class ChatBubbles {
     private ChatBubbles() {
     }
 
-    /** Says the line over the sender's entity when the switch is on and {@link #request} gives a bubble. */
     public static void heard(int entityId, String senderName, String line, double distance) {
         if (!MinuitClient.chatBubbles()) {
             return;
@@ -57,12 +55,6 @@ public final class ChatBubbles {
         }
     }
 
-    /**
-     * The bubble for a chat line as the chat box shows it ({@code <Steve> hi}, or a server's own
-     * {@code Steve: hi}), or null: no sender, an empty line, a command echoed as text, or a sender
-     * farther than {@link #MAX_DISTANCE}. Formatting codes are stripped; the text is cut at
-     * {@link #MAX_CHARS} with an ellipsis; the life grows with the whole line's length between the floor and the ceiling.
-     */
     public static Request request(String senderName, String line, double distance) {
         if (senderName == null || senderName.isEmpty() || line == null || distance > MAX_DISTANCE) {
             return null;
@@ -85,7 +77,6 @@ public final class ChatBubbles {
         return flat.startsWith("<") && close > 1 ? flat.substring(1, close) : null;
     }
 
-    /** The line without the sender's name in front, whichever separator the server's format puts after it. */
     static String body(String name, String line) {
         int at = line.indexOf(name);
         if (at < 0 || at > 24) {

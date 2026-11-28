@@ -15,7 +15,6 @@ import org.joml.Matrix4f;
  * The tiles of one repeated texture in one buffer and one draw, 1.21.1. {@code GuiGraphics.blit} uploads and draws
  * each quad on its own; these are the same quads (corners, z 0, texture coordinates worked out as it does) with the
  * same shader and texture, so the pixels match. The caller sets the colour and blending, as for a blit.
- * Client only, not API.
  */
 public final class TileQuads {
 

@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.form;
 
 import dev.dryaides.minuit.wire.Fields;
+import dev.dryaides.minuit.wire.FootprintWire;
 import dev.dryaides.minuit.wire.Limits;
 import dev.dryaides.minuit.wire.ScreenMessage;
 import dev.dryaides.minuit.wire.WireNode;
@@ -285,6 +286,34 @@ public final class Form {
             Tabs tabs = new Tabs();
             pages.accept(tabs);
             return add("tabs", id, fields(Fields.VALUE, Fields.varint(0)), tabs.pages);
+        }
+
+        /**
+         * A grid of items that take several cells; the player drags them and the server checks every move
+         * ({@link Footprints}). Turning is allowed until {@link #turning} says otherwise. A client without
+         * {@code form.footprint} shows the pieces as a text list.
+         */
+        public B footprints(String id, int cols, int rows, List<FootprintWire.Piece> pieces) {
+            if (cols < 1 || rows < 1 || cols * rows > FootprintWire.MAX_CELLS) {
+                throw new IllegalArgumentException("footprints " + id + ": " + cols + "x" + rows + ", at most "
+                        + FootprintWire.MAX_CELLS + " cells");
+            }
+            return add("footprints", id, fields(FootprintWire.COLS, Fields.varint(cols), FootprintWire.ROWS,
+                    Fields.varint(rows), FootprintWire.TURNING, Fields.bool(true), FootprintWire.PIECES,
+                    FootprintWire.pieces(pieces), Fields.FALLBACK, Fields.text(FootprintWire.listed(pieces))),
+                    List.of());
+        }
+
+        /** Cells of the last footprints grid no piece may cover, {@code row * cols + col}. */
+        public B blocked(java.util.BitSet cells) {
+            last("footprints");
+            return modify(FootprintWire.BLOCKED, cells.toByteArray());
+        }
+
+        /** Whether the player may turn pieces on the last footprints grid. */
+        public B turning(boolean allowed) {
+            last("footprints");
+            return modify(FootprintWire.TURNING, Fields.bool(allowed));
         }
 
         /** The last node's share of its row, 1 by default. */

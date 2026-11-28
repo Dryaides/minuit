@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.widget.BaseComponent;
+
 /**
  * How the kit's widgets move. A mod sets it for its screens ({@link BaseComponent#screenMotion}) or for one
  * widget ({@link BaseComponent#motionStyle}); the player's choice in {@code config/minuit-client.json}

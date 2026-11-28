@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SlotGridComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.SlotGridComponent;
 
 public final class SlotGridDemo implements Demo {
     private static final String[] IDS = {"minecraft:diamond", "minecraft:iron_ingot", "minecraft:apple",

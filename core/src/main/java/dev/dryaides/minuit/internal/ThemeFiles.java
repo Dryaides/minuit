@@ -1,29 +1,21 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Themes;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.GlassPalette;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.ScreenBackground;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.internal.GlassPalette;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.ScreenBackground;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -34,16 +26,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-/**
- * The theme files under {@code assets/<namespace>/minuit/}: the shared chromas,
- * {@code chromas/<chroma>.json}, and one folder per family, {@code themes/<family>/family.json}.
- * A family folder may still hold chroma files of its own, the layout before shared chromas. See
- * THEMES.md for the format. A file that does not parse is skipped with one log line naming it and
- * the field; it never stops the others.
- */
 public final class ThemeFiles {
 
-    /** The folder under a namespace's assets, as the game's resource manager lists it. */
     public static final String ROOT = "minuit";
 
     private static final String THEMES = "themes";
@@ -56,96 +40,102 @@ public final class ThemeFiles {
     private static volatile Map<String, int[]> seriesPalettes = Map.of();
     private static final String FAMILY_FILE = "family.json";
     private static final int DEFAULT_ORDER = 100;
-    /** Palette's roles, read on first use, so that series() runs where records have no reflection (the site's TeaVM build). */
-    private static final class Roles {
-        static final RecordComponent[] ALL = Palette.class.getRecordComponents();
+    private static final Palette.Role[] ROLES = Palette.Role.values();
+    private static final String[] ROLE_NAMES = new String[ROLES.length];
+
+    static {
+        for (int i = 0; i < ROLES.length; i++) {
+            StringBuilder name = new StringBuilder();
+            for (String word : ROLES[i].name().toLowerCase(Locale.ROOT).split("_")) {
+                name.append(name.length() == 0 ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1));
+            }
+            ROLE_NAMES[i] = name.toString();
+        }
     }
 
     private ThemeFiles() {
     }
 
-    /**
-     * One file found under {@link #ROOT}.
-     *
-     * @param source    where it came from, for log lines, e.g. {@code minuit:minuit/chromas/teal.json}
-     * @param namespace the namespace it sits in: the owner of a private family
-     * @param path      its path under {@link #ROOT}: {@code chromas/teal.json}, {@code themes/slate/family.json}
-     */
     public record Entry(String source, String namespace, String path, String text) {
     }
 
-    /** A file that is skipped, with the field at fault. */
     public static final class BadFile extends Exception {
         public BadFile(String field, String message) {
             super(field.isEmpty() ? message : field + ": " + message);
         }
     }
 
-    /**
-     * What {@code family.json} says.
-     *
-     * @param style       the drawing style
-     * @param order       where the family sits on the theme page
-     * @param privateOnly true when only the theme page of the namespace's mod offers it
-     * @param chromas     the shared chromas it recommends, in order
-     * @param override    the roles it draws its own way in every chroma, by variant
-     * @param sprites     the parts it draws from PNGs, or null
-     */
     public record FamilyFile(FrameStyle style, int order, boolean privateOnly, List<String> chromas,
-                             Map<ThemeChoice.Variant, List<Override>> override, ImageFamily.Sheet sprites) {
+                             Map<ThemeChoice.Variant, List<Override>> override, ImageFamily.Sheet sprites, dev.dryaides.minuit.widget.TitleFont titleFont) {
     }
 
-    /** One role of {@link Palette}, by index, that a family replaces, or whose alpha alone it sets. */
     public record Override(int role, boolean alphaOnly, int value) {
     }
 
-    /** One chroma file: its place among the chromas and its halves, one of them maybe null. */
     public record ChromaFile(int order, Palette light, Palette dark) {
     }
 
     public static FamilyFile family(String text) throws BadFile {
-        JsonObject root = object(text);
+        Map<String, Object> root = object(text);
         String name = string(root, "style");
         FrameStyle style = FrameStyles.byName(name);
         if (style == null) {
             throw new BadFile("style", "no drawing style named \"" + name + "\", known: " + FrameStyles.names());
         }
         boolean privateOnly = false;
-        JsonElement flag = root.get("private");
+        Object flag = root.get("private");
         if (flag != null) {
-            if (!flag.isJsonPrimitive() || !flag.getAsJsonPrimitive().isBoolean()) {
+            if (!(flag instanceof Boolean b)) {
                 throw new BadFile("private", "not true or false");
             }
-            privateOnly = flag.getAsBoolean();
+            privateOnly = b;
         }
         List<String> chromas = new ArrayList<>();
-        JsonElement list = root.get("chromas");
+        Object list = root.get("chromas");
         if (list != null) {
-            if (!list.isJsonArray()) {
+            if (!(list instanceof List<?> ids)) {
                 throw new BadFile("chromas", "not a list of chroma ids");
             }
-            for (JsonElement id : list.getAsJsonArray()) {
-                if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) {
-                    throw new BadFile("chromas", id + " is not a chroma id");
+            for (Object id : ids) {
+                if (!(id instanceof String chroma)) {
+                    throw new BadFile("chromas", Json.write(id) + " is not a chroma id");
                 }
-                chromas.add(id.getAsString().trim().toLowerCase(Locale.ROOT));
+                chromas.add(chroma.trim().toLowerCase(Locale.ROOT));
             }
         }
-        ImageFamily.Sheet sprites = root.has("sprites") ? ImageFamily.parse(root.get("sprites")) : null;
-        return new FamilyFile(style, order(root), privateOnly, chromas, override(root.get("override")), sprites);
+        ImageFamily.Sheet sprites = root.containsKey("sprites") ? ImageFamily.parse(root.get("sprites")) : null;
+        return new FamilyFile(style, order(root), privateOnly, chromas, override(root.get("override")), sprites,
+                titleFont(root.get("titleFont")));
     }
 
-    /** {@code "override": {"light": {"surface": "#9E", "trim": "#FFD9B26A"}}}: an alpha alone, or a colour; light, dark or glass. */
-    private static Map<ThemeChoice.Variant, List<Override>> override(JsonElement element) throws BadFile {
+    private static dev.dryaides.minuit.widget.TitleFont titleFont(Object e) throws BadFile {
+        if (e == null) {
+            return null;
+        }
+        if (e instanceof Boolean b) {
+            return b ? dev.dryaides.minuit.widget.TitleFont.builtIn() : null;
+        }
+        if (e instanceof String id) {
+            try {
+                return dev.dryaides.minuit.widget.TitleFont.load(id);
+            } catch (IllegalArgumentException bad) {
+                throw new BadFile("titleFont", bad.getMessage());
+            }
+        }
+        throw new BadFile("titleFont", "not true or a font id");
+    }
+
+    private static Map<ThemeChoice.Variant, List<Override>> override(Object element) throws BadFile {
         Map<ThemeChoice.Variant, List<Override>> out = new EnumMap<>(ThemeChoice.Variant.class);
         if (element == null) {
             return out;
         }
-        if (!element.isJsonObject()) {
+        Map<String, Object> halves = asObject(element);
+        if (halves == null) {
             throw new BadFile("override", "not an object");
         }
         Map<String, Integer> index = roleIndex();
-        for (Map.Entry<String, JsonElement> half : element.getAsJsonObject().entrySet()) {
+        for (Map.Entry<String, Object> half : halves.entrySet()) {
             String where = "override." + half.getKey();
             ThemeChoice.Variant variant = switch (half.getKey()) {
                 case "light" -> ThemeChoice.Variant.LIGHT;
@@ -153,18 +143,19 @@ public final class ThemeFiles {
                 case "glass" -> ThemeChoice.Variant.GLASS;
                 default -> throw new BadFile(where, "unknown variant, use light, dark or glass");
             };
-            if (!half.getValue().isJsonObject()) {
+            Map<String, Object> values = asObject(half.getValue());
+            if (values == null) {
                 throw new BadFile(where, "not an object");
             }
             List<Override> roles = new ArrayList<>();
-            for (Map.Entry<String, JsonElement> role : half.getValue().getAsJsonObject().entrySet()) {
+            for (Map.Entry<String, Object> role : values.entrySet()) {
                 String field = where + "." + role.getKey();
                 Integer at = index.get(role.getKey());
                 if (at == null) {
                     throw new BadFile(field, "unknown role");
                 }
-                JsonElement value = role.getValue();
-                String text = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : "";
+                Object value = role.getValue();
+                String text = value instanceof String t ? t : "";
                 if (text.length() == 3 && hex(text)) {
                     roles.add(new Override(at, true, Integer.parseInt(text.substring(1), 16)));
                 } else {
@@ -177,46 +168,43 @@ public final class ThemeFiles {
     }
 
     public static ChromaFile chroma(String text) throws BadFile {
-        JsonObject root = object(text);
-        JsonElement variants = root.get("variants");
-        if (variants == null || !variants.isJsonObject()) {
+        Map<String, Object> root = object(text);
+        Map<String, Object> halves = asObject(root.get("variants"));
+        if (halves == null) {
             throw new BadFile("variants", "missing, or not an object");
         }
-        JsonObject halves = variants.getAsJsonObject();
         for (String key : halves.keySet()) {
             if (!key.equals("light") && !key.equals("dark")) {
                 throw new BadFile("variants." + key, "unknown variant, use light or dark");
             }
         }
-        Palette light = halves.has("light") ? palette(halves.get("light"), "variants.light") : null;
-        Palette dark = halves.has("dark") ? palette(halves.get("dark"), "variants.dark") : null;
+        Palette light = halves.containsKey("light") ? palette(halves.get("light"), "variants.light") : null;
+        Palette dark = halves.containsKey("dark") ? palette(halves.get("dark"), "variants.dark") : null;
         if (light == null && dark == null) {
             throw new BadFile("variants", "needs light, dark or both");
         }
         return new ChromaFile(order(root), light, dark);
     }
 
-    /** Roles a chroma may leave out; they stay 0, which {@link Palette} reads as its fallback. */
     private static final Set<String> OPTIONAL = Set.of("link", "backdrop", "line", "mark", "slot", "value");
 
-    /** The roles of {@link Palette} by their record names, every one required but {@link #OPTIONAL}. */
-    public static Palette palette(JsonElement element, String where) throws BadFile {
-        if (!element.isJsonObject()) {
+    public static Palette palette(Object element, String where) throws BadFile {
+        Map<String, Object> o = asObject(element);
+        if (o == null) {
             throw new BadFile(where, "not an object");
         }
-        JsonObject o = element.getAsJsonObject();
         Map<String, Integer> index = roleIndex();
         for (String key : o.keySet()) {
             if (!index.containsKey(key) && !SERIES.equals(key)) {
                 throw new BadFile(where + "." + key, "unknown role");
             }
         }
-        int[] colours = new int[Roles.ALL.length];
-        for (int i = 0; i < Roles.ALL.length; i++) {
-            String field = where + "." + Roles.ALL[i].getName();
-            JsonElement value = o.get(Roles.ALL[i].getName());
+        int[] colours = new int[ROLES.length];
+        for (int i = 0; i < ROLES.length; i++) {
+            String field = where + "." + ROLE_NAMES[i];
+            Object value = o.get(ROLE_NAMES[i]);
             if (value == null) {
-                if (OPTIONAL.contains(Roles.ALL[i].getName())) {
+                if (OPTIONAL.contains(ROLE_NAMES[i])) {
                     continue;
                 }
                 throw new BadFile(field, "missing");
@@ -224,29 +212,28 @@ public final class ThemeFiles {
             colours[i] = colour(value, field);
         }
         Palette palette = build(colours);
-        JsonElement series = o.get(SERIES);
+        Object series = o.get(SERIES);
         if (series != null) {
-            if (!series.isJsonArray() || series.getAsJsonArray().isEmpty()) {
+            if (!(series instanceof List<?> stops) || stops.isEmpty()) {
                 throw new BadFile(where + "." + SERIES, "not a list of colours");
             }
-            int[] list = new int[series.getAsJsonArray().size()];
+            int[] list = new int[stops.size()];
             for (int i = 0; i < list.length; i++) {
-                list[i] = colour(series.getAsJsonArray().get(i), where + "." + SERIES + "[" + i + "]");
+                list[i] = colour(stops.get(i), where + "." + SERIES + "[" + i + "]");
             }
             SERIES_OF.put(palette, list);
         }
         return palette;
     }
 
-    /** One accent file, {@code {"order": 10, "light": "#FF2563EB", "dark": "#FF3B82F6"}}; order is optional. */
-    private static Accent accent(String id, JsonObject root) throws BadFile {
+    private static Accent accent(String id, Map<String, Object> root) throws BadFile {
         for (String key : root.keySet()) {
             if (!key.equals("order") && !key.equals("light") && !key.equals("dark")) {
                 throw new BadFile(key, "unknown field, use order, light and dark");
             }
         }
         for (String key : new String[] {"light", "dark"}) {
-            if (!root.has(key)) {
+            if (!root.containsKey(key)) {
                 throw new BadFile(key, "missing");
             }
         }
@@ -254,7 +241,6 @@ public final class ThemeFiles {
                 colour(root.get("dark"), "dark") | 0xFF000000);
     }
 
-    /** The kit's own accents, read from its jar, in {@link Accent#BUILT_IN} order. */
     public static List<Accent> builtInAccents() {
         List<Accent> out = new ArrayList<>();
         for (String id : Accent.BUILT_IN) {
@@ -271,47 +257,41 @@ public final class ThemeFiles {
         return out;
     }
 
-    /** A series palette file's colours by its {@code <namespace>:<id>}; null when none was loaded. */
     public static int[] seriesPalette(String id) {
         return seriesPalettes.get(id);
     }
 
-    /** One series palette file, {@code {"colors": ["#RRGGBB", ...]}}. */
     public static int[] seriesPaletteFile(String text) throws BadFile {
-        JsonObject root;
+        Map<String, Object> root;
         try {
-            root = JsonParser.parseString(text).getAsJsonObject();
-        } catch (JsonParseException | IllegalStateException e) {
+            root = asObject(Json.parse(text));
+        } catch (IllegalArgumentException e) {
+            root = null;
+        }
+        if (root == null) {
             throw new BadFile("file", "not a JSON object");
         }
-        JsonElement colors = root.get("colors");
-        if (colors == null || !colors.isJsonArray() || colors.getAsJsonArray().isEmpty()) {
+        if (!(root.get("colors") instanceof List<?> colors) || colors.isEmpty()) {
             throw new BadFile("colors", "missing, or not a list of colours");
         }
-        int[] out = new int[colors.getAsJsonArray().size()];
+        int[] out = new int[colors.size()];
         for (int i = 0; i < out.length; i++) {
-            out[i] = colour(colors.getAsJsonArray().get(i), "colors[" + i + "]") | 0xFF000000;
+            out[i] = colour(colors.get(i), "colors[" + i + "]") | 0xFF000000;
         }
         return out;
     }
 
-    /** The chart series colours a chroma file lists for this palette, in order; null when it lists none. */
     public static int[] series(Palette palette) {
         return SERIES_OF.get(palette);
     }
 
-    /** {@code palette} with one variant's overrides of a family applied; null stays null. */
     public static Palette apply(Palette palette, List<Override> overrides) {
         if (palette == null || overrides == null || overrides.isEmpty()) {
             return palette;
         }
-        int[] colours = new int[Roles.ALL.length];
-        try {
-            for (int i = 0; i < Roles.ALL.length; i++) {
-                colours[i] = (int) Roles.ALL[i].getAccessor().invoke(palette);
-            }
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            throw new IllegalStateException(e);
+        int[] colours = new int[ROLES.length];
+        for (int i = 0; i < ROLES.length; i++) {
+            colours[i] = palette.get(ROLES[i]);
         }
         for (Override o : overrides) {
             colours[o.role()] = o.alphaOnly() ? o.value() << 24 | colours[o.role()] & 0xFFFFFF : o.value();
@@ -324,11 +304,10 @@ public final class ThemeFiles {
         return applied;
     }
 
-    /** {@code #RRGGBB} (opaque) or {@code #AARRGGBB}. */
-    static int colour(JsonElement value, String field) throws BadFile {
-        String text = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : "";
+    static int colour(Object value, String field) throws BadFile {
+        String text = value instanceof String t ? t : "";
         if (!(text.length() == 7 || text.length() == 9) || !hex(text)) {
-            throw new BadFile(field, "\"" + value + "\" is not a colour, use #RRGGBB or #AARRGGBB");
+            throw new BadFile(field, Json.write(value) + " is not a colour, use #RRGGBB or #AARRGGBB");
         }
         long rgb = Long.parseLong(text.substring(1), 16);
         return (int) (text.length() == 7 ? 0xFF000000L | rgb : rgb);
@@ -340,24 +319,18 @@ public final class ThemeFiles {
 
     private static Map<String, Integer> roleIndex() {
         Map<String, Integer> index = new LinkedHashMap<>();
-        for (int i = 0; i < Roles.ALL.length; i++) {
-            index.put(Roles.ALL[i].getName(), i);
+        for (int i = 0; i < ROLES.length; i++) {
+            index.put(ROLE_NAMES[i], i);
         }
         return index;
     }
 
-    private static Palette build(int[] colours) {
-        Object[] args = Arrays.stream(colours).boxed().toArray();
-        try {
-            Class<?>[] types = new Class<?>[Roles.ALL.length];
-            Arrays.fill(types, int.class);
-            return Palette.class.getDeclaredConstructor(types).newInstance(args);
-        } catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException e) {
-            throw new IllegalStateException(e);
-        }
+    private static Palette build(int[] v) {
+        return new Palette(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13],
+                v[14], v[15], v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], v[25], v[26], v[27], v[28],
+                v[29], v[30], v[31], v[32], v[33], v[34], v[35]);
     }
 
-    /** A chroma file as read, before a family draws it. */
     private record Found(String id, String nameKey, ChromaFile file, boolean official) {
     }
 
@@ -384,7 +357,7 @@ public final class ThemeFiles {
                             entry.namespace().equals("minuit")));
                 } else if (parts.length == 2 && parts[0].equals(ACCENTS) && parts[1].endsWith(".json")) {
                     String id = stem(parts[1]);
-                    JsonObject root = object(entry.text());
+                    Map<String, Object> root = object(entry.text());
                     accents.put(id, accent(id, root));
                     accentOrder.put(id, order(root));
                 } else if (parts.length == 2 && parts[0].equals(BACKGROUNDS) && parts[1].endsWith(".json")) {
@@ -441,6 +414,9 @@ public final class ThemeFiles {
             String owner = file.privateOnly() ? owners.get(id) : null;
             FrameStyle style = file.sprites() == null ? file.style() : new ImageFamily(file.style(), file.sprites(),
                     owners.get(id) + ":" + ROOT + "/" + THEMES + "/" + id + "/" + file.sprites().folder() + "/");
+            if (file.titleFont() != null) {
+                style = FrameStyles.titled(style, file.titleFont());
+            }
             out.add(new Ordered(file.order(), new ThemeFamily(id, owner, style,
                     dress(recommended, file, "minuit".equals(owners.get(id))),
                     dress(others, file, "minuit".equals(owners.get(id))))));
@@ -453,7 +429,6 @@ public final class ThemeFiles {
                 .toList();
     }
 
-    /** The chromas as {@code family} draws them, its overrides applied, each with its glass mode derived once. */
     private static List<ThemeFamily.Chroma> dress(List<Found> chromas, FamilyFile family, boolean minuitFamily) {
         List<Override> light = family.override().get(ThemeChoice.Variant.LIGHT);
         List<Override> dark = family.override().get(ThemeChoice.Variant.DARK);
@@ -494,7 +469,6 @@ public final class ThemeFiles {
         return "minuit: " + Themes.families(null).size() + " theme families from " + entries.size() + " files";
     }
 
-    /** The entries of a namespace's {@code minuit} assets folder on disk, for a bench or a test without the game. */
     public static List<Entry> fromDirectory(Path root, String namespace) throws IOException {
         List<Entry> entries = new ArrayList<>();
         try (Stream<Path> files = Files.walk(root, 3)) {
@@ -507,12 +481,10 @@ public final class ThemeFiles {
         return entries;
     }
 
-    /** A half of one of the kit's own shared chroma files, read from its jar, for the presets. */
     public static Palette builtIn(String chroma, ThemeChoice.Variant variant) {
         return builtInAt("/assets/minuit/" + ROOT + "/" + CHROMAS + "/" + chroma + ".json", variant);
     }
 
-    /** A half of a chroma file the kit ships inside one family's folder, {@code themes/<family>/<chroma>.json}. */
     public static Palette builtIn(String family, String chroma, ThemeChoice.Variant variant) {
         return builtInAt("/assets/minuit/" + ROOT + "/" + THEMES + "/" + family + "/" + chroma + ".json", variant);
     }
@@ -537,9 +509,8 @@ public final class ThemeFiles {
         }
     }
 
-    /** One background file: a tile texture or a whole-screen image, see {@link ScreenBackground}. */
-    private static ScreenBackground background(String id, JsonObject root) throws BadFile {
-        if (root.has("image")) {
+    private static ScreenBackground background(String id, Map<String, Object> root) throws BadFile {
+        if (root.containsKey("image")) {
             for (String key : root.keySet()) {
                 if (!Set.of("image", "width", "height", "order").contains(key)) {
                     throw new BadFile(key, "unknown field, an image takes image, width, height and order");
@@ -564,57 +535,63 @@ public final class ThemeFiles {
         if (size < 1 || size > 512 || scale < 1 || scale > 8) {
             throw new BadFile("size", "size 1 to 512 and scale 1 to 8");
         }
-        JsonElement tint = root.get("tint");
+        Object tint = root.get("tint");
         float strength = 0.6F;
         if (tint != null) {
-            if (!tint.isJsonPrimitive() || !tint.getAsJsonPrimitive().isNumber()) {
+            if (!(tint instanceof Double d)) {
                 throw new BadFile("tint", "not a number");
             }
-            strength = Math.max(0F, Math.min(1F, tint.getAsFloat()));
+            strength = Math.max(0F, Math.min(1F, d.floatValue()));
         }
         return new ScreenBackground(id, "minuit.background." + id, order(root),
                 ScreenBackground.tile(texture, size, scale, strength));
     }
 
-    private static int number(JsonObject o, String key, int fallback) throws BadFile {
-        JsonElement value = o.get(key);
+    private static int number(Map<String, Object> o, String key, int fallback) throws BadFile {
+        Object value = o.get(key);
         if (value == null) {
             return fallback;
         }
-        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+        if (!(value instanceof Double d)) {
             throw new BadFile(key, "not a number");
         }
-        return value.getAsInt();
+        return d.intValue();
     }
 
-    private static JsonObject object(String text) throws BadFile {
+    private static Map<String, Object> object(String text) throws BadFile {
+        Object root;
         try {
-            JsonElement root = JsonParser.parseString(text);
-            if (!root.isJsonObject()) {
-                throw new BadFile("", "not a JSON object");
-            }
-            return root.getAsJsonObject();
-        } catch (JsonParseException e) {
+            root = Json.parse(text);
+        } catch (IllegalArgumentException e) {
             throw new BadFile("", "not valid JSON (" + e.getMessage() + ")");
         }
+        Map<String, Object> o = asObject(root);
+        if (o == null) {
+            throw new BadFile("", "not a JSON object");
+        }
+        return o;
     }
 
-    private static String string(JsonObject o, String key) throws BadFile {
-        JsonElement value = o.get(key);
-        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> asObject(Object value) {
+        return value instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+    }
+
+    private static String string(Map<String, Object> o, String key) throws BadFile {
+        if (!(o.get(key) instanceof String value)) {
             throw new BadFile(key, "missing, or not a string");
         }
-        return value.getAsString();
+        return value;
     }
 
-    private static int order(JsonObject o) throws BadFile {
-        JsonElement value = o.get("order");
+    private static int order(Map<String, Object> o) throws BadFile {
+        Object value = o.get("order");
         if (value == null) {
             return DEFAULT_ORDER;
         }
-        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+        if (!(value instanceof Double d)) {
             throw new BadFile("order", "not a number");
         }
-        return value.getAsInt();
+        return d.intValue();
     }
 }

@@ -1,7 +1,7 @@
 package bench.demos;
 
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.Picture;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.draw.Picture;
 import java.util.List;
 
 /**

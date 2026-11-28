@@ -1,11 +1,9 @@
 package dev.dryaides.minuit.internal.port;
 
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.widget.ToastSpec;
 
-/** The game's toast stack, for {@code client.Toasts}. Not API. */
 public interface ToastBridge {
 
-    /** No game: nowhere to show it. */
     ToastBridge NONE = (modId, spec) -> {
     };
 

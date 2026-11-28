@@ -7,7 +7,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.Tag;
 import net.minecraft.world.item.Item;
 
-/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.16.5). Not API. */
+/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.16.5). */
 public final class GameIds {
 
     /** The item registry, typed as the {@code Registry} every generation has, so shared code can iterate and key it. */

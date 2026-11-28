@@ -3,9 +3,9 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SkeletonComponent;
+import dev.dryaides.minuit.widget.SkeletonComponent;
 
 /** Loading placeholders. The clock is simulated, so the band sits in the same place in every picture. */
 public final class SkeletonDemo implements Demo {
@@ -53,7 +53,7 @@ public final class SkeletonDemo implements Demo {
 
         stage.state("hidden", W, 34, s -> {
             SkeletonComponent c = s.add(SkeletonComponent.block(new Box("b", 8, 8, 184, 18)));
-            c.visible = false;
+            c.visible(false);
         });
 
         stage.state("fewer lines fit", W, 40, s -> {
@@ -94,12 +94,12 @@ public final class SkeletonDemo implements Demo {
         stage.state("the thing arrived", W, 44, s -> {
             SkeletonComponent c = s.add(SkeletonComponent.lines(new Box("l", 8, 8, 184, 28), 3));
             s.paint((d, t) -> {
-                if (!c.visible) {
+                if (!c.visible()) {
                     d.text("Loaded words", 8, 9, t.palette().text());
                 }
             });
             s.waitMs(160);
-            c.visible = false;
+            c.visible(false);
         });
 
         stage.state("takes no input", W, 34, s -> {

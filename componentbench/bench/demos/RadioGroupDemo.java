@@ -4,9 +4,9 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.RadioGroupComponent;
+import dev.dryaides.minuit.widget.RadioGroupComponent;
 import java.util.ArrayList;
 import java.util.List;
 

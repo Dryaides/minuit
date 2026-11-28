@@ -6,7 +6,7 @@ import dev.dryaides.minuit.client.MinuitKeys;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 
-/** NeoForge's key modifier for the kit's key binding fields. Client only. */
+/** NeoForge's key modifier for the kit's key binding fields. */
 final class NeoForgeKeys implements MinuitKeys.Modifiers {
 
     @Override

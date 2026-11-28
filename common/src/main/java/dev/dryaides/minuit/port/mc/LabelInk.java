@@ -2,7 +2,6 @@ package dev.dryaides.minuit.port.mc;
 
 /**
  * A widget's label collector that writes in a set ink instead of the game's white ({@code WidgetLabelInkMixin}).
- * Not API.
  */
 public interface LabelInk {
 

@@ -6,8 +6,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
 import dev.dryaides.minuit.internal.port.Platform;
 
 import java.io.IOException;
@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * The gson side of {@link dev.dryaides.minuit.SettingsFile}, kept here so nothing a draw path or the browser build
+ * The gson side of {@link dev.dryaides.minuit.widget.SettingsFile}, kept here so nothing a draw path or the browser build
  * reaches names gson. It holds the last root read, so keys no setting claims are written back untouched.
  */
 public final class SettingsJson {
@@ -32,7 +32,6 @@ public final class SettingsJson {
         this.file = file;
     }
 
-    /** Reads the file into the model; a missing or broken file puts every default back and logs one line. */
     public void load(SettingsModel model) {
         JsonObject read;
         try {
@@ -63,7 +62,6 @@ public final class SettingsJson {
         }
     }
 
-    /** Writes every setting over the root last read, through a temp file then a move. */
     public void save(SettingsModel model) throws IOException {
         for (Setting<?> s : model.settings()) {
             JsonPrimitive value = primitive(s.get());
@@ -79,7 +77,6 @@ public final class SettingsJson {
         }
     }
 
-    /** A key binding or any other object has no plain JSON value here, so the file leaves it alone. */
     private static boolean plain(Setting<?> s) {
         Object kind = s.defaultValue() != null ? s.defaultValue() : s.get();
         return kind instanceof Boolean || kind instanceof Number || kind instanceof String || kind instanceof Enum;
@@ -99,7 +96,6 @@ public final class SettingsJson {
         return null;
     }
 
-    /** A value of the wrong kind leaves that setting at its default; the other keys still load. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void apply(SettingsModel model, Setting<?> s, JsonPrimitive p) {
         Object kind = s.defaultValue() != null ? s.defaultValue() : s.get();

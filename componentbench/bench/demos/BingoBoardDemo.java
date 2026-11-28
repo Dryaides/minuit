@@ -2,10 +2,10 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BingoBoardComponent;
-import dev.dryaides.minuit.BingoBoardComponent.Team;
+import dev.dryaides.minuit.widget.BingoBoardComponent;
+import dev.dryaides.minuit.widget.BingoBoardComponent.Team;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.ItemView;
 import java.util.ArrayList;
 import java.util.List;
 

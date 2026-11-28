@@ -4,20 +4,20 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ContextMenuComponent;
-import dev.dryaides.minuit.ContextMenuComponent.Item;
-import dev.dryaides.minuit.DialogComponent;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ContextMenuComponent;
+import dev.dryaides.minuit.widget.ContextMenuComponent.Item;
+import dev.dryaides.minuit.widget.DialogComponent;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.TreeComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.TreeComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -182,7 +182,7 @@ public final class ContextMenuDemo implements Demo {
     private static Lv level(Scene s, Box area, Row... rows) {
         Lv l = new Lv();
         l.inset = inset(s);
-        int rowH = dev.dryaides.minuit.BenchAccess.popupRow();
+        int rowH = dev.dryaides.minuit.widget.BenchAccess.popupRow();
         int checkW = 0;
         int iconW = 0;
         int sideW = 0;
@@ -297,9 +297,9 @@ public final class ContextMenuDemo implements Demo {
             Rig r = new Rig(s);
             ContextMenuComponent m = s.add(new ContextMenuComponent(AREA, s.panel()).items(List.of(
                     Item.title("Give"),
-                    Item.action("Diamond", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:diamond")).shortcut("D"),
-                    Item.action("Iron ingot", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:iron_ingot", 12)),
-                    Item.action("Bread (off)", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:bread")),
+                    Item.action("Diamond", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")).shortcut("D"),
+                    Item.action("Iron ingot", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:iron_ingot", 12)),
+                    Item.action("Bread (off)", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:bread")),
                     Item.action("Theme icon", null).icon(Icon.SHARE))));
             m.disabled("Bread (off)", true);
             m.open(60, 34);
@@ -996,7 +996,7 @@ public final class ContextMenuDemo implements Demo {
         stage.state("disabled takes no input", W, H, s -> {
             Rig r = new Rig(s);
             ContextMenuComponent m = r.menu().on(AREA);
-            m.active = false;
+            m.active(false);
             s.rightClick(100, 60);
             m.open(100, 60);
             s.click(50, 18);
@@ -1007,13 +1007,13 @@ public final class ContextMenuDemo implements Demo {
             s.focus(r.button);
             m.open(60, 34);
             s.waitMs(OPENED);
-            m.active = false;
+            m.active(false);
             s.waitMs(60);
         });
         stage.state("hidden takes no input", W, H, s -> {
             Rig r = new Rig(s);
             ContextMenuComponent m = r.menu().on(AREA);
-            m.visible = false;
+            m.visible(false);
             s.rightClick(100, 60);
             m.open(100, 60);
             s.click(50, 18);
@@ -1021,7 +1021,7 @@ public final class ContextMenuDemo implements Demo {
         stage.state("hidden while open closes", W, H, s -> {
             Rig r = new Rig(s);
             ContextMenuComponent m = r.opened();
-            m.visible = false;
+            m.visible(false);
             s.waitMs(60);
             s.click(50, 18);
         });
@@ -1145,7 +1145,7 @@ public final class ContextMenuDemo implements Demo {
         stage.state("closes the panel's overlay", W, H, s -> {
             Rig r = new Rig(s);
             s.overlay(new BaseComponent(0, 0, 20, 20) {
-                @Override protected void render(dev.dryaides.minuit.Draw d, dev.dryaides.minuit.Theme t, int x, int y, boolean hovered) {
+                @Override protected void render(dev.dryaides.minuit.draw.Draw d, dev.dryaides.minuit.theme.Theme t, int x, int y, boolean hovered) {
                     d.fill(x, y, x + w, y + h, t.palette().bad());
                 }
             });

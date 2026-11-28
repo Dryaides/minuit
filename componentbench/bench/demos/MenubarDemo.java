@@ -4,13 +4,13 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ContextMenuComponent.Item;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ContextMenuComponent.Item;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.MenubarComponent;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.widget.MenubarComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,7 +52,6 @@ public final class MenubarDemo implements Demo {
                     .disabled("Redo", true));
             s.fixture(new ButtonComponent(new Box("behind", 150, 60, 80, 20), "Done", () -> behind++));
             s.caption(() -> note.isEmpty() ? String.join(" ", log) : note);
-            s.add(bar.popup());
             s.keepHeight();
         }
 
@@ -221,34 +220,31 @@ public final class MenubarDemo implements Demo {
         });
         stage.state("disabled_whole", W, H, s -> {
             Rig r = new Rig(s);
-            r.bar.active = false;
+            r.bar.active(false);
             r.clickTitle(0);
         });
         stage.state("disabling_closes", W, H, s -> {
             Rig r = new Rig(s);
             r.clickTitle(0);
-            r.bar.active = false;
+            r.bar.active(false);
             s.waitMs(50);
         });
         stage.state("long_title", W, H, s -> {
             MenubarComponent bar = s.add(new MenubarComponent(new Box("bar", 6, 6, W - 12, 14), s.panel())
                     .menu("A very long menu title that goes on far too long", Item.action("Item", () -> { }))
                     .menu("Two", Item.action("Item", () -> { })));
-            s.add(bar.popup());
             s.keepHeight();
             s.move(10, 6);
             s.waitMs(600);
         });
         stage.state("empty_bar", W, 40, s -> {
             MenubarComponent bar = s.add(new MenubarComponent(new Box("bar", 6, 6, W - 12, 14), s.panel()));
-            s.add(bar.popup());
             s.keepHeight();
         });
         stage.state("tiny_box", 40, 24, s -> {
             MenubarComponent bar = s.add(new MenubarComponent(new Box("bar", 0, 0, 36, 10), s.panel())
                     .menu("File", Item.action("Item", () -> { }))
                     .menu("Edit", Item.action("Item", () -> { })));
-            s.add(bar.popup());
             s.keepHeight();
         });
     }

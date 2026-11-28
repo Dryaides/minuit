@@ -4,12 +4,12 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.OtpInputComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.OtpInputComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,13 +31,13 @@ public final class OtpInputDemo implements Demo {
     }
 
     private static void withClip(WithClip script) {
-        TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard;
+        TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard();
         Fake clip = new Fake();
-        TextFieldComponent.clipboard = clip;
+        TextFieldComponent.clipboard(clip);
         try {
             script.run(clip);
         } finally {
-            TextFieldComponent.clipboard = saved;
+            TextFieldComponent.clipboard(saved);
         }
     }
 

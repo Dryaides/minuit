@@ -14,17 +14,22 @@
     "client.GuiGraphicsAccessor",
     "client.GuiGraphicsItemTipMixin",
     "client.GameRendererFovMixin",
+    "client.ContainerBlendMixin",
     "client.GuiGraphicsMixin",
     "client.GuiSubtitlesAccessor",
+    "client.LogoRendererMixin",
+    "client.MenuLookScreenMixin",
     "client.MinecraftMixin",
     "client.PackRepositoryMixin",
     "client.PanelTextMixin",
     "client.ChatComponentMixin",
     "client.ChatScreenMixin",
     "client.PlayerTabOverlayMixin",
+    "client.SplashRendererMixin",
     "client.SliderLabelMixin",
     "client.TooltipRenderUtilMixin",
-    "client.WorldTagInputMixin"
+    "client.WorldTagInputMixin",
+    "client.WorldTagScrollMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,12 +3,12 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ContextMenuComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ContextMenuComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.PaginationComponent;
+import dev.dryaides.minuit.widget.PaginationComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -163,7 +163,7 @@ public final class PaginationDemo implements Demo {
         stage.state("disabled", W, H, s -> {
             Rig r = new Rig(s, 500, 25);
             r.c.pageSizes(10, 25, 50);
-            r.c.active = false;
+            r.c.active(false);
             r.clickPage(1);
             s.scroll(40, 12, -1);
         });

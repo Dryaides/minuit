@@ -1,8 +1,8 @@
 package dev.dryaides.minuit.internal.formui;
 
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.form.Form;
 import dev.dryaides.minuit.form.Role;
 import dev.dryaides.minuit.form.Text;
@@ -27,7 +27,7 @@ class FormPanelResizeTest {
         FormPanel panel = FormPanel.of(Themes.SLATE, (key, a) -> key, s -> 6 * s.length(), 427, 240,
                 form.open(1), in -> { });
         BaseComponent field = panel.widget("name");
-        panel.mouseClicked(field.x + 5, field.y + 5, 0);
+        panel.mouseClicked(field.x() + 5, field.y() + 5, 0);
         panel.charTyped('Z');
 
         panel.fit(Themes.SLATE, 216, 240);
@@ -50,10 +50,10 @@ class FormPanelResizeTest {
         java.util.List<dev.dryaides.minuit.wire.InputMessage> sent = new java.util.ArrayList<>();
         FormPanel panel = FormPanel.of(Themes.SLATE, (key, a) -> key, s -> 6 * s.length(), 427, 240,
                 form.open(1), sent::add);
-        BaseComponent checkout = ((dev.dryaides.minuit.CartComponent) panel.widget("cart")).checkoutButton();
-        panel.mouseClicked(checkout.x + 2, checkout.y + 2, 0);
+        BaseComponent checkout = ((dev.dryaides.minuit.widget.CartComponent) panel.widget("cart")).checkoutButton();
+        panel.mouseClicked(checkout.x() + 2, checkout.y() + 2, 0);
         BaseComponent dialog = panel.overlay();
-        assertEquals(dev.dryaides.minuit.DialogComponent.class, dialog.getClass());
+        assertEquals(dev.dryaides.minuit.widget.DialogComponent.class, dialog.getClass());
 
         panel.apply(new dev.dryaides.minuit.wire.ScreenMessage.Patch(1, 0, java.util.List.of(
                 new dev.dryaides.minuit.wire.ScreenMessage.FieldSet("coins",

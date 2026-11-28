@@ -1,6 +1,4 @@
-// The wire format shared with servers and plugins: plain Java, no Minecraft, so a Paper plugin
-// can carry it too. Built for Java 21 (1.21.1's level) while the rest of the tree stays on java_version.
-// The loader modules recompile these sources into the one mod jar, as for :common.
+// No Minecraft here: Paper plugins use it too.
 
 plugins {
     id 'java-library'
@@ -49,7 +47,7 @@ artifacts {
     commonResources sourceSets.main.resources.sourceDirectories.singleFile
 }
 
-// The codec tests run only when asked (`:protocol:test`), never as part of an ordinary build.
+// Runs only when asked (`:protocol:test`).
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -62,7 +60,6 @@ tasks.named('test', Test) {
     testLogging { events 'failed'; exceptionFormat 'full' }
 }
 
-// No Minecraft inside, so one artifact serves every MC version; Paper plugins shade it with minuit-paper.
 publishing {
     publications {
         register('protocol', MavenPublication) {

@@ -1,16 +1,13 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.internal.GamepadInput;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWGamepadState;
 
 /**
- * Reads the first connected gamepad (GLFW standard layout) for a kit screen's tick and hands it to the
- * screen's host. 1.12.2 (LWJGL 2) and 26.3 (SDL3) have their own copy in their port dir.
- *
- * <p>Client only.
+ * 1.12.2 (LWJGL 2) and 26.3 (SDL3) have their own copy in their port dir.
  */
 @Internal
 public final class GamepadPoll {

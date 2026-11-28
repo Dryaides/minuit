@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.internal.formui;
 
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeChoices;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.internal.ThemeChoices;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,8 @@ class FormClientThemeTest {
         assertSame(FrameStyles.SLATE, FormClient.theme("sesame:shop").frame());
         assertSame(FrameStyles.SOFT, FormClient.theme("example:shop").frame());
         assertEquals("example", FormClient.theme("example:shop").id());
-        // THEMES.md: no choice and no global, the mod wears what it registered; unregistered, the kit default (Vanilla).
-        assertSame(FrameStyles.VANILLA, FormClient.theme("other:shop").frame());
+        // THEMES.md: no choice and no global, the mod wears what it registered; unregistered, the kit default (Bedrock
+        // since 3.0).
+        assertSame(FrameStyles.BEDROCK, FormClient.theme("other:shop").frame());
     }
 }

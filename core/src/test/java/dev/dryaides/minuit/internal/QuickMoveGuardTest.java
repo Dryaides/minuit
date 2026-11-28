@@ -1,12 +1,12 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.EquipmentComponent;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PlayerInventoryComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.SlotPlacement;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.EquipmentComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PlayerInventoryComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.widget.SlotPlacement;
+import dev.dryaides.minuit.theme.Themes;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

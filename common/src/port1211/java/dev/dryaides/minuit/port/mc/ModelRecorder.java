@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.dryaides.minuit.internal.ModelBounds;
 import net.minecraft.client.renderer.MultiBufferSource;
 
-/** A buffer source that keeps the posed position of every vertex an entity draws. Client only, not API. */
+/** A buffer source that keeps the posed position of every vertex an entity draws. */
 final class ModelRecorder {
 
     private ModelRecorder() {

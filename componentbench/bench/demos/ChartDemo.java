@@ -4,14 +4,14 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ChartComponent;
-import dev.dryaides.minuit.ChartComponent.Mode;
-import dev.dryaides.minuit.ChartComponent.Scale;
-import dev.dryaides.minuit.ChartComponent.Series;
+import dev.dryaides.minuit.widget.ChartComponent;
+import dev.dryaides.minuit.widget.ChartComponent.Mode;
+import dev.dryaides.minuit.widget.ChartComponent.Scale;
+import dev.dryaides.minuit.widget.ChartComponent.Series;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.draw.TextMeasure;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,13 +39,13 @@ public final class ChartDemo implements Demo {
 
     /** A row half way down the chart, inside the plot. */
     private static int mid(ChartComponent c) {
-        return c.y + c.h / 2;
+        return c.y() + c.h() / 2;
     }
 
     /** Near the column of sample {@code n} of the first series: the plot spans the box less the axis labels. */
     private static int at(ChartComponent c, int n) {
-        int left = c.x + 26;
-        int right = c.x + c.w - 5;
+        int left = c.x() + 26;
+        int right = c.x() + c.w() - 5;
         int size = c.seriesCount() == 0 ? 1 : Math.max(1, c.series(0).size());
         if (c.mode() == Mode.BAR) {
             return left + (2 * n + 1) * (right - left) / (2 * size);
@@ -55,7 +55,7 @@ public final class ChartDemo implements Demo {
 
     /** The swatch of a legend entry: entries sit in order at the right end of the header. */
     private static int legendX(ChartComponent c, int index) {
-        int at = c.x + c.w - 4;
+        int at = c.x() + c.w() - 4;
         for (int i = c.seriesCount() - 1; i >= index; i--) {
             at -= 7 + TextMeasure.width(c.series(i).name()) + (i > index ? 6 : 0);
         }
@@ -63,7 +63,7 @@ public final class ChartDemo implements Demo {
     }
 
     private static int legendY(ChartComponent c) {
-        return c.y + 7;
+        return c.y() + 7;
     }
 
     /** Every tick a round multiple of one step, on the axis, in order. */
@@ -154,7 +154,7 @@ public final class ChartDemo implements Demo {
         stage.state("custom format", W, H, s -> {
             ChartComponent c = chart(s).valueFormat(v -> Math.round(v) + "%").unit(" ignored");
             c.addSeries("Load").set(WAVE);
-            s.move(c.x + c.w / 2, mid(c));
+            s.move(c.x() + c.w() / 2, mid(c));
         });
     }
 
@@ -183,7 +183,7 @@ public final class ChartDemo implements Demo {
 
         stage.state("hover near the top stays in", W, H, s -> {
             ChartComponent c = two(s, Mode.LINE);
-            s.move(at(c, 2), c.y + 16);
+            s.move(at(c, 2), c.y() + 16);
         });
 
         stage.state("hover over a gap", W, H, s -> {
@@ -232,7 +232,7 @@ public final class ChartDemo implements Demo {
         stage.state("tooltip beside the chart", W, H, s -> {
             ChartComponent c = chart(s).tooltip("A chart", "With its own tooltip");
             c.addSeries("Iron").set(WAVE);
-            s.move(2 + c.x, 2 + c.y);
+            s.move(2 + c.x(), 2 + c.y());
             s.settle(1500);
         });
     }
@@ -245,7 +245,7 @@ public final class ChartDemo implements Demo {
 
         stage.state("focus by click", W, H, s -> {
             ChartComponent c = two(s, Mode.LINE);
-            s.click(2 + c.x, 2 + c.y);
+            s.click(2 + c.x(), 2 + c.y());
             s.move(-100, -100);
         });
 
@@ -708,7 +708,7 @@ public final class ChartDemo implements Demo {
             List<Long> picks = new ArrayList<>();
             ChartComponent c = s.add(new ChartComponent(new Box("c", 6, 6, W - 12, 28)).onSelect(picks::add));
             c.addSeries("A").set(WAVE);
-            c.visible = false;
+            c.visible(false);
             s.click(100, 20);
             c.keyPressed(InputKey.LEFT, false);
             s.paint((d, t) -> d.text("hidden: nothing above", 6, 14, t.palette().text()));
@@ -743,7 +743,7 @@ public final class ChartDemo implements Demo {
             ChartComponent c = s.add(new ChartComponent(new Box("c", 6, 6, 40, 16)));
             c.addSeries("Iron").set(WAVE);
             int at = at(c, 6);
-            s.move(at, c.y + 2);
+            s.move(at, c.y() + 2);
             s.settle(1500);
         });
 
@@ -784,16 +784,16 @@ public final class ChartDemo implements Demo {
         stage.state("beside a button", W, 74, s -> {
             ChartComponent c = s.add(new ChartComponent(new Box("c", 6, 6, 128, 62)).mode(Mode.BAR));
             c.addSeries("A").set(3, 7, 5, 9);
-            s.add(new dev.dryaides.minuit.ButtonComponent(new Box("b", 140, 6, 74, 20), "Button", () -> { }));
-            s.add(new dev.dryaides.minuit.SliderComponent(new Box("v", 140, 32, 74, 16), 0, 100, 40, v -> { }));
+            s.add(new dev.dryaides.minuit.widget.ButtonComponent(new Box("b", 140, 6, 74, 20), "Button", () -> { }));
+            s.add(new dev.dryaides.minuit.widget.SliderComponent(new Box("v", 140, 32, 74, 16), 0, 100, 40, v -> { }));
         });
 
         stage.state("moved box follows", W, H, s -> {
             ChartComponent c = chart(s);
             c.addSeries("A").set(WAVE);
             int before = at(c, 3);
-            c.x += 0;
-            c.w -= 40;
+            c.x(c.x() + 0);
+            c.w(c.w() - 40);
         });
     }
 }

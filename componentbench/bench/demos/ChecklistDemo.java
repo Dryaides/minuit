@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ChecklistComponent;
+import dev.dryaides.minuit.widget.ChecklistComponent;
 import dev.dryaides.minuit.InputKey;
 import java.util.List;
 

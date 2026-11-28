@@ -1,16 +1,15 @@
 package dev.dryaides.minuit.dev;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PlayerInventoryComponent;
-import dev.dryaides.minuit.SlotGridComponent;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PlayerInventoryComponent;
+import dev.dryaides.minuit.widget.SlotGridComponent;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.client.MinuitContainerScreen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-/** Dev only: the {@link DevSlotMenu} drawn by the kit, wells under the game's items. */
 public class DevSlotScreen extends MinuitContainerScreen<DevSlotMenu> {
 
     public DevSlotScreen(DevSlotMenu menu, Inventory inventory, Component title) {

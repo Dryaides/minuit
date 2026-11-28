@@ -4,11 +4,11 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.TableComponent;
+import dev.dryaides.minuit.widget.TableComponent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -59,7 +59,7 @@ public final class TableDemo implements Demo {
                     int top = cell.y() + 4;
                     int bottom = cell.bottom() - 4;
                     int ink;
-                    if (selected || !self[0].active) {
+                    if (selected || !self[0].active()) {
                         // The colours below may vanish on the selection's face: use the row's own ink.
                         ink = self[0].cellInk(theme, selected, hovered);
                     } else {
@@ -112,16 +112,16 @@ public final class TableDemo implements Demo {
     public void states(Stage stage) {
 
         stage.state("items", 220, 100, s -> {
-            dev.dryaides.minuit.TableComponent<String> t = s.add(new dev.dryaides.minuit.TableComponent<String>(new Box("t", 6, 6, 208, 88),
-                    dev.dryaides.minuit.TableComponent.ITEM_ROW)
-                    .itemColumn("Item", n -> dev.dryaides.minuit.ItemView.of(n))
-                    .column("Count", c -> c.text(n -> String.valueOf(CHEST.get(n))).fixed(44).align(dev.dryaides.minuit.TableComponent.Align.RIGHT)));
+            dev.dryaides.minuit.widget.TableComponent<String> t = s.add(new dev.dryaides.minuit.widget.TableComponent<String>(new Box("t", 6, 6, 208, 88),
+                    dev.dryaides.minuit.widget.TableComponent.ITEM_ROW)
+                    .itemColumn("Item", n -> dev.dryaides.minuit.draw.ItemView.of(n))
+                    .column("Count", c -> c.text(n -> String.valueOf(CHEST.get(n))).fixed(44).align(dev.dryaides.minuit.widget.TableComponent.Align.RIGHT)));
             t.setItems(java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"));
             s.move(40, 40);
         });
         stage.state("items row 14", 220, 76, s -> {
-            dev.dryaides.minuit.TableComponent<String> t = s.add(new dev.dryaides.minuit.TableComponent<String>(new Box("t", 6, 6, 208, 64), 14)
-                    .itemColumn("Item", n -> dev.dryaides.minuit.ItemView.of(n)).textColumn("Mod", n -> n.substring(0, n.indexOf(':'))));
+            dev.dryaides.minuit.widget.TableComponent<String> t = s.add(new dev.dryaides.minuit.widget.TableComponent<String>(new Box("t", 6, 6, 208, 64), 14)
+                    .itemColumn("Item", n -> dev.dryaides.minuit.draw.ItemView.of(n)).textColumn("Mod", n -> n.substring(0, n.indexOf(':'))));
             t.setItems(java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"));
         });
         looks(stage);
@@ -166,7 +166,7 @@ public final class TableDemo implements Demo {
         stage.state("keyboard ring", W, H, s -> {
             TableComponent<Pet> table = filled(s);
             s.key(InputKey.TAB);
-            readout(s, () -> "Tab: cursor on the table, focus " + table.focused);
+            readout(s, () -> "Tab: cursor on the table, focus " + table.focused());
         });
         stage.state("disabled", W, H, s -> {
             List<String> picked = new ArrayList<>();

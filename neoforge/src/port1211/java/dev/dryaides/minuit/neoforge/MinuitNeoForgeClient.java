@@ -26,7 +26,6 @@ import dev.dryaides.minuit.client.form.FormScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.Handshakes;
 import dev.dryaides.minuit.port.mc.WirePayload;
-import dev.dryaides.minuit.port.mc.WholeGamePacks;
 import dev.dryaides.minuit.internal.port.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -78,16 +77,19 @@ public final class MinuitNeoForgeClient {
         Bridges.install();
         dev.dryaides.minuit.client.ModIcons.source(NeoForgeModIcons::file);
         TipPipe.install(TIPS);
-        WholeGamePacks.install();
         dev.dryaides.minuit.client.MinuitKeys.modifiers(new NeoForgeKeys());
         Platform.development(!FMLEnvironment.production);
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(ThemeKey.KEY));
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> ThemeKey.KEYS.forEach(event::register));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
                 net.neoforged.neoforge.client.event.ClientChatReceivedEvent.class, event -> {
                     if (!event.isSystem()) {
-                        chatBubble(event.getSender(), event.getMessage());
+                        dev.dryaides.minuit.client.ChatBubbleHook.heard(event.getSender(), event.getMessage());
                     }
                 });
+        // Lowest, so the roll read is the one every other mod left.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+                net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles.class,
+                event -> dev.dryaides.minuit.internal.port.CameraRoll.degrees(event.getRoll()));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ThemeKey.tick());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork((Runnable) MinuitClient::themeChoices));
@@ -136,20 +138,6 @@ public final class MinuitNeoForgeClient {
             event.setBackground(0);
             event.setBorderStart(0);
             event.setBorderEnd(0);
-        }
-    }
-
-    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
-    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
-        Minecraft client = Minecraft.getInstance();
-        if (sender == null || client.level == null || client.getCameraEntity() == null
-                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
-            return;
-        }
-        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
-        if (speaker != null) {
-            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
-                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
         }
     }
 }

@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.port.mc;
 
 import dev.dryaides.minuit.HeldKeys;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import dev.dryaides.minuit.UiSound;
 import dev.dryaides.minuit.internal.SoundCues;
 import dev.dryaides.minuit.internal.port.KeyCodes;
@@ -23,7 +23,7 @@ import java.util.List;
  * The game's keys, sounds and clipboard as core's hooks want them. 1.12.2 reads keys through LWJGL 2,
  * whose codes are not GLFW's; core stays on GLFW codes (its {@link KeyCodes#GLFW} and the raw codes some
  * components test), so every key crosses {@link #glfw} on the way in and {@link #lwjgl} on the way back
- * to {@code Keyboard} or a vanilla key binding. Client only, not API.
+ * to {@code Keyboard} or a vanilla key binding.
  */
 public final class GameInput {
 
@@ -140,6 +140,11 @@ public final class GameInput {
         @Override
         public boolean shift() {
             return GuiScreen.isShiftKeyDown();
+        }
+
+        @Override
+        public boolean alt() {
+            return GuiScreen.isAltKeyDown();
         }
     };
 

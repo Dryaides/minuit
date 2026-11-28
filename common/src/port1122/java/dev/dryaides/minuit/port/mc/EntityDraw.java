@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.EntityView;
+import dev.dryaides.minuit.draw.EntityView;
 import dev.dryaides.minuit.client.GuiDraw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -30,7 +30,7 @@ import java.util.WeakHashMap;
  * Draws an {@link EntityView} in a box with the transform of 1.20.1's {@code renderEntityInInventory}, on
  * the GL matrix: 1.12.2's {@code GuiInventory.drawEntityOnScreen} takes a living entity only and turns it
  * toward the mouse. The yaw is core's (180 faces the viewer). The entity's angles are set for the draw and
- * put back after. Client only, not API.
+ * put back after.
  */
 public final class EntityDraw {
 

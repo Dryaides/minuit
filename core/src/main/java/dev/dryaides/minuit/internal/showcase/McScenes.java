@@ -1,23 +1,23 @@
 package dev.dryaides.minuit.internal.showcase;
 
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.EntityPreviewComponent;
-import dev.dryaides.minuit.EntityView;
-import dev.dryaides.minuit.IconTileComponent;
-import dev.dryaides.minuit.ItemLookup;
-import dev.dryaides.minuit.ItemPickerComponent;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.EntityPreviewComponent;
+import dev.dryaides.minuit.draw.EntityView;
+import dev.dryaides.minuit.widget.IconTileComponent;
+import dev.dryaides.minuit.widget.ItemLookup;
+import dev.dryaides.minuit.widget.ItemPickerComponent;
+import dev.dryaides.minuit.draw.ItemView;
 import dev.dryaides.minuit.KeyBinding;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.KeybindFieldComponent;
-import dev.dryaides.minuit.RichText;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.KeybindFieldComponent;
+import dev.dryaides.minuit.draw.RichText;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
-import dev.dryaides.minuit.ToastComponent;
-import dev.dryaides.minuit.ToastSpec;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.widget.ToastComponent;
+import dev.dryaides.minuit.widget.ToastSpec;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.internal.ToastLeave;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Scene;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Stage;
@@ -25,11 +25,6 @@ import dev.dryaides.minuit.internal.showcase.SiteScenes.Stage;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The scenes of the stand-alone Minecraft components: item picker, formatted text, toasts, entity
- * preview, key binding field. Shared by the bench ({@code testbench/McBench}) and the site, as
- * {@link SiteScenes} is; {@link #stage} answers the ids of {@link #ALL}.
- */
 public final class McScenes {
 
     public static final List<String> ALL = List.of("itempicker/search", "itempicker/empty", "richtext/codes",
@@ -54,7 +49,6 @@ public final class McScenes {
             "mekanism:alloy_infused", "mekanism:alloy_reinforced", "mekanism:basic_control_circuit",
             "mekanism:enriched_diamond", "mekanism:configurator", "mekanism:energy_tablet");
 
-    /** Mekanism's names, from its en_us.json. */
     private static final java.util.Map<String, String> MODDED_NAMES = java.util.Map.of(
             "mekanism:ingot_osmium", "Osmium Ingot", "mekanism:ingot_steel", "Steel Ingot",
             "mekanism:ingot_refined_obsidian", "Refined Obsidian Ingot", "mekanism:alloy_infused", "Infused Alloy",
@@ -62,7 +56,6 @@ public final class McScenes {
             "mekanism:enriched_diamond", "Enriched Diamond", "mekanism:configurator", "Configurator",
             "mekanism:energy_tablet", "Energy Tablet");
 
-    /** The game's English names of the vanilla items the scenes and the bench demos show, from the client jar's en_us.json. */
     private static final java.util.Map<String, String> VANILLA_NAMES = java.util.Map.ofEntries(
             java.util.Map.entry("minecraft:amethyst_shard", "Amethyst Shard"),
             java.util.Map.entry("minecraft:apple", "Apple"),
@@ -115,10 +108,6 @@ public final class McScenes {
             java.util.Map.entry("minecraft:torch", "Torch"),
             java.util.Map.entry("minecraft:totem_of_undying", "Totem of Undying"));
 
-    /**
-     * {@link #ITEMS} with the game's names, blocks for the first 16, the logs tagged: the item lookup the site and the
-     * bench plug in ({@link ItemLookup#plugIn}), where no game holds the registry. The game keeps its own.
-     */
     public static final ItemLookup LOOKUP = new ItemLookup() {
         @Override
         public List<String> items() {
@@ -154,13 +143,11 @@ public final class McScenes {
             + "§cRed §6gold §eyellow §aGreen §bAqua §9blue §dPink §7grey §8dark. &2Ampersand &lworks&r too, \\& kept. "
             + "Read the [wiki](https://minecraft.wiki) for more.";
 
-    /** The words the scenes read; the bench plugs the kit's en_us.json, the default shows the keys. */
     public static volatile Words words = SiteScenes.WORDS;
 
     private McScenes() {
     }
 
-    /** A key binding that lives in memory, its key named as the game names letters, Ctrl, Shift or Alt before it as NeoForge shows them. */
     public static final class DemoBinding implements KeyBinding {
         public final String name;
         final KeyPress defaultKey;
@@ -291,10 +278,6 @@ public final class McScenes {
         return s;
     }
 
-    /**
-     * One button that fires a real toast through {@code Toasts.show}, in the theme of the "minuit" mod, and two that
-     * switch how it leaves ({@link ToastLeave}) for the session.
-     */
     public static Scene realToastScene(Theme t) {
         Scene s = new Scene(t, "Real toast");
         s.put(new ButtonComponent(s.place(12, 24, 120, 16), "Show toast", () -> {
@@ -302,7 +285,6 @@ public final class McScenes {
                     .icon(ItemView.of("minecraft:diamond")).millis(2000).key("minuit-demo-toast"));
             dev.dryaides.minuit.internal.GameLog.info("minuit demo: toast shown themed");
         }));
-        // Session only: the demo switches how toasts leave without saving over the player's choice.
         s.put(new ButtonComponent(s.place(140, 24, 90, 16), "Leave: fade", () -> leave(ToastLeave.FADE)));
         s.put(new ButtonComponent(s.place(236, 24, 90, 16), "Leave: slide", () -> leave(ToastLeave.SLIDE)));
         s.h = 52;
@@ -320,14 +302,13 @@ public final class McScenes {
         List<EntityPreviewComponent> all = new ArrayList<>();
         all.add(s.put(new EntityPreviewComponent(s.place(12, 26, 80, 120), words, EntityView.of("minecraft:pig"))));
         all.add(s.put(new EntityPreviewComponent(s.place(110, 26, 80, 120), words, EntityView.player())));
-        all.get(1).yaw = 150F;
+        all.get(1).yaw(150F);
         all.add(s.put(new EntityPreviewComponent(s.place(208, 26, 80, 120), words, EntityView.block("minecraft:oak_log"))));
-        all.get(2).pitch = 20F;
+        all.get(2).pitch(20F);
         // A ghast's tentacles hang below its hitbox; a horse's head reaches well ahead of its feet.
         all.add(s.put(new EntityPreviewComponent(s.place(12, 158, 80, 120), words, EntityView.of("minecraft:ghast"))));
         all.add(s.put(new EntityPreviewComponent(s.place(110, 158, 80, 120), words, EntityView.of("minecraft:horse"))));
-        all.get(4).yaw = 120F;
-        // One button per quarter turn: every preview takes the yaw, so a script can compare sizes at each.
+        all.get(4).yaw(120F);
         for (int i = 0; i < 4; i++) {
             int deg = i * 90;
             s.put(new ButtonComponent(s.place(12 + i * 72, 286, 66, 16), deg + " deg", () -> {
@@ -345,13 +326,11 @@ public final class McScenes {
         dev.dryaides.minuit.internal.GameLog.info("minuit showcase: entity yaw " + deg);
     }
 
-    /** The flattened ids of {@code entity/ids}, in the order they are laid out. */
     static final List<String> ID_TABLE = List.of("minecraft:oak_log", "minecraft:light_gray_concrete",
             "minecraft:red_banner", "minecraft:blue_orchid", "minecraft:enchanted_golden_apple",
             "minecraft:creeper_head", "minecraft:charcoal", "minecraft:lapis_lazuli", "minecraft:red_sand",
             "minecraft:magenta_stained_glass", "minecraft:spruce_planks", "minecraft:snow_block");
 
-    /** Two columns by six rows of 135 by 40 tiles from (12, 26), pitch 147 by 44: an item icon by id, its id under it. */
     public static Scene idsScene(Theme t) {
         Scene s = new Scene(t, "Item ids");
         for (int i = 0; i < ID_TABLE.size(); i++) {
@@ -364,7 +343,6 @@ public final class McScenes {
         return s;
     }
 
-    /** Four fields: one at rest, one listening, two on the same combo, Ctrl + M (red, with the tooltip). */
     public static Scene keybindScene(Theme t) {
         Scene s = new Scene(t, "Key bindings");
         List<DemoBinding> all = new ArrayList<>();
@@ -376,14 +354,13 @@ public final class McScenes {
         s.put(new KeybindFieldComponent(s.place(12, 30, 200, 20), words, jump));
         KeybindFieldComponent listening = s.put(new KeybindFieldComponent(s.place(12, 56, 200, 20), words,
                 new DemoBinding("Sneak", KeyPress.key(340, 0), all)));
-        listening.listening = true;
+        listening.listening(true);
         s.focus(listening);
         s.put(new KeybindFieldComponent(s.place(12, 82, 200, 20), words, map));
         s.put(new KeybindFieldComponent(s.place(12, 108, 200, 20), words, zoom));
         return s;
     }
 
-    /** A 300 by 180 scene with its canvas cut to it, as {@code SiteScenes.bench}. */
     private static Stage bench(String id, Theme t, Scene scene, int mxRel, int myRel) {
         int left = (SiteScenes.W - 300) / 2 - SiteScenes.PAD;
         int top = (SiteScenes.H - 180) / 2 - SiteScenes.PAD;
@@ -392,7 +369,6 @@ public final class McScenes {
                 myRel < 0 ? -100 - top : pad + myRel, 6).panel(scene);
     }
 
-    /** The scene {@code id} of {@link #ALL} in {@code t}; null if unknown. */
     public static Stage stage(String id, Theme t) {
         return switch (id) {
             case "itempicker/search" -> bench(id, t, pickerScene(t, ""), -1, -1);

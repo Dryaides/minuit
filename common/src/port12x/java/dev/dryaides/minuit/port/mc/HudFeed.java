@@ -1,10 +1,11 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.HeldItemCard;
-import dev.dryaides.minuit.HudLayer;
-import dev.dryaides.minuit.VanillaHud;
+import dev.dryaides.minuit.widget.HeldItemCard;
+import dev.dryaides.minuit.widget.HudLayer;
+import dev.dryaides.minuit.widget.VanillaHud;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitItems;
+import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.mixin.client.GuiSubtitlesAccessor;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
@@ -27,7 +28,7 @@ import java.util.Map;
 /**
  * The HUD layer of {@link HudLayer#main()}: fills a {@link VanillaHud} from the 1.20.1 and 1.21.1 client with the
  * fields the game's own {@code Gui} reads, then draws the parts. Forge and NeoForge draw it under the chat, Fabric's
- * HUD callback after it. Client only, render thread only.
+ * HUD callback after it. Render thread only.
  */
 public final class HudFeed {
 
@@ -46,6 +47,7 @@ public final class HudFeed {
 
     public static void render(GuiGraphics graphics, float partial) {
         Minecraft client = Minecraft.getInstance();
+        HostState.framebuffer(client.getWindow().getWidth(), client.getWindow().getHeight());
         LocalPlayer player = client.player;
         if (player != null && HeldItemCard.held(player.getMainHandItem(), ItemStack::isEmpty, MinuitItems::view)) {
             ((GuiSubtitlesAccessor) client.gui).minuit$toolHighlightTimer(0);
@@ -53,32 +55,39 @@ public final class HudFeed {
         HudLayer layer = HudLayer.main();
         if (layer.idle()) {
             effectsSeen = -1;
+            HUD.camera.clear();
             return;
         }
         if (player == null || client.options.hideGui) {
+            HUD.camera.clear();
             return;
         }
         fill(client, player, graphics.guiWidth(), graphics.guiHeight());
+        if (HudLayer.main().needsCamera()) {
+            HUD.camera.set(new GameWorldView(client, graphics.guiWidth(), graphics.guiHeight(), partial).camera(partial));
+        } else {
+            HUD.camera.clear();
+        }
         layer.render(new GuiDraw(graphics), HUD, partial);
     }
 
     private static void fill(Minecraft client, LocalPlayer player, int width, int height) {
         Options options = client.options;
         VanillaHud hud = HUD;
-        hud.guiWidth = width;
-        hud.guiHeight = height;
-        hud.hidden = false;
+        hud.guiWidth(width);
+        hud.guiHeight(height);
+        hud.hidden(false);
         boolean survival = client.gameMode != null && client.gameMode.canHurtPlayer();
-        hud.statusBars = survival;
-        hud.healthRows = VanillaHud.healthRows(player.getMaxHealth(), player.getAbsorptionAmount());
-        hud.armour = player.getArmorValue() > 0;
-        hud.air = player.isEyeInFluid(FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply();
-        hud.mountRows = mountRows(player.getVehicle());
-        hud.contextualBar = client.gameMode != null && client.gameMode.hasExperience() || player.jumpableVehicle() != null;
+        hud.statusBars(survival);
+        hud.healthRows(VanillaHud.healthRows(player.getMaxHealth(), player.getAbsorptionAmount()));
+        hud.armour(player.getArmorValue() > 0);
+        hud.air(player.isEyeInFluid(FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply());
+        hud.mountRows(mountRows(player.getVehicle()));
+        hud.contextualBar(client.gameMode != null && client.gameMode.hasExperience() || player.jumpableVehicle() != null);
         boolean rightHanded = player.getMainArm() == HumanoidArm.RIGHT;
-        hud.offhand = player.getOffhandItem().isEmpty() ? 0 : rightHanded ? -1 : 1;
-        hud.attackIndicator = options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR ? (rightHanded ? 1 : -1) : 0;
-        hud.bossBars = bossBars(client.gui.getBossOverlay());
+        hud.offhand(player.getOffhandItem().isEmpty() ? 0 : rightHanded ? -1 : 1);
+        hud.attackIndicator(options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR ? (rightHanded ? 1 : -1) : 0);
+        hud.bossBars(bossBars(client.gui.getBossOverlay()));
         int effects = player.getActiveEffects().size();
         if (effects != effectsSeen || ++effectAge >= EFFECT_RECOUNT) {
             effectsSeen = effects;
@@ -97,17 +106,17 @@ public final class HudFeed {
             goodEffects = good;
             badEffects = bad;
         }
-        hud.goodEffects = goodEffects;
-        hud.badEffects = badEffects;
-        hud.chat = options.chatVisibility().get() != ChatVisiblity.HIDDEN;
+        hud.goodEffects(goodEffects);
+        hud.badEffects(badEffects);
+        hud.chat(options.chatVisibility().get() != ChatVisiblity.HIDDEN);
         double chatScale = options.chatScale().get();
-        hud.chatWidth = (int) Math.ceil(ChatComponent.getWidth(options.chatWidth().get()) * chatScale);
-        hud.chatHeight = (int) Math.ceil(ChatComponent.getHeight(options.chatHeightUnfocused().get()) * chatScale);
-        hud.chatBottom = 40;
-        hud.subtitles = options.showSubtitles().get();
-        hud.sidebar = GameScreens.sidebarShown(client);
-        hud.playerList = GamePlayers.listShown(client);
-        hud.crosshair = options.getCameraType().isFirstPerson();
+        hud.chatWidth((int) Math.ceil(ChatComponent.getWidth(options.chatWidth().get()) * chatScale));
+        hud.chatHeight((int) Math.ceil(ChatComponent.getHeight(options.chatHeightUnfocused().get()) * chatScale));
+        hud.chatBottom(40);
+        hud.subtitles(options.showSubtitles().get());
+        hud.sidebar(GameScreens.sidebarShown(client));
+        hud.playerList(GamePlayers.listShown(client));
+        hud.crosshair(options.getCameraType().isFirstPerson());
     }
 
     /** Rows of the ridden animal's hearts, as the game's vehicle health draws them: 10 a row, 30 at most. */

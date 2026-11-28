@@ -4,24 +4,24 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.SplitPaneComponent;
-import dev.dryaides.minuit.SplitPaneComponent.Orientation;
-import dev.dryaides.minuit.SplitPaneComponent.Side;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.TreeComponent;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.SplitPaneComponent;
+import dev.dryaides.minuit.widget.SplitPaneComponent.Orientation;
+import dev.dryaides.minuit.widget.SplitPaneComponent.Side;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.TreeComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,11 +65,11 @@ public final class SplitPaneDemo implements Demo {
             if (hovered) {
                 d.fill(x, y, x + w, y + h, Shapes.alpha(p.text(), 24));
             }
-            d.textFit(name, x + 3, y + (h - 8) / 2, w - 6, active ? p.text() : p.disabledText());
+            d.textFit(name, x + 3, y + (h - 8) / 2, w - 6, active() ? p.text() : p.disabledText());
         }
 
         @Override public boolean mouseClicked(double mx, double my, int button) {
-            if (!isOver(mx, my) || !active) {
+            if (!isOver(mx, my) || !active()) {
                 return false;
             }
             clicks++;
@@ -80,7 +80,7 @@ public final class SplitPaneDemo implements Demo {
         @Override public boolean mouseDragged(double mx, double my, int button, double dx, double dy) { drags++; return false; }
         @Override public boolean mouseScrolled(double mx, double my, double amount) { wheel++; return isOver(mx, my); }
         @Override public void tick() { ticks++; }
-        @Override protected boolean takesFocus() { return grabs && active; }
+        @Override protected boolean takesFocus() { return grabs && active(); }
 
         @Override public boolean keyPressed(InputKey key, boolean shift) {
             keys.add(key.name());
@@ -362,7 +362,7 @@ public final class SplitPaneDemo implements Demo {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(r.logged(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL)));
             grabBy(s, p, 20);
-            p.active = false;
+            p.active(false);
             s.move(150, 30);
             int at = p.position();
             s.drag(150, 30, 170, 30);
@@ -372,9 +372,9 @@ public final class SplitPaneDemo implements Demo {
         stage.state("hidden while held", W, 72, s -> {
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL));
             grabBy(s, p, 20);
-            p.visible = false;
+            p.visible(false);
             s.hold(120, 30, 170, 30);
-            p.visible = true;
+            p.visible(true);
             s.release(170, 30);
         });
     }
@@ -466,7 +466,7 @@ public final class SplitPaneDemo implements Demo {
                 seen.append(p.keyboardAt() == p.first() ? "1" : p.keyboardAt() == p.second() ? "2" : "D");
             }
             s.key(InputKey.TAB, true);
-            int flags = (p.first().focused ? 1 : 0) + (p.second().focused ? 1 : 0);
+            int flags = (p.first().focused() ? 1 : 0) + (p.second().focused() ? 1 : 0);
         });
 
         stage.state("arrow keys", W, 84, s -> {
@@ -537,7 +537,7 @@ public final class SplitPaneDemo implements Demo {
             TreeComponent<String> t = tree();
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 228, 72), Orientation.HORIZONTAL, t, new Tile("Second")));
             s.move(0, 0);
-            s.click(t.x + 40, t.y + 20);
+            s.click(t.x() + 40, t.y() + 20);
             Box g = BenchAccess.dividerBox(p);
             s.click(mx(g), my(g));
             s.waitMs(500);
@@ -547,7 +547,7 @@ public final class SplitPaneDemo implements Demo {
             TreeComponent<String> t = tree();
             s.add(new SplitPaneComponent(new Box("s", 6, 6, 228, 72), Orientation.HORIZONTAL, t, new Tile("Second")));
             s.move(0, 0);
-            s.click(t.x + 40, t.y + 20);
+            s.click(t.x() + 40, t.y() + 20);
             s.key(InputKey.DOWN);
         });
     }
@@ -706,17 +706,17 @@ public final class SplitPaneDemo implements Demo {
         stage.state("box resized keeps the share", W, 84, s -> {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL).fraction(0.25));
-            p.w = 100;
-            p.w = 188;
-            p.h = 40;
+            p.w(100);
+            p.w(188);
+            p.h(40);
             s.move(0, 0);
             r.line = () -> "share=" + Math.round(p.share() * 100) + "%";
         });
 
         stage.state("box moved", W, 90, s -> {
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL));
-            p.x = 2;
-            p.y = 24;
+            p.x(2);
+            p.y(24);
             s.move(0, 0);
             s.click(40, 40);
         });
@@ -724,17 +724,17 @@ public final class SplitPaneDemo implements Demo {
         stage.state("keepSize first", W, 84, s -> {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL).position(60).keepSize(Side.FIRST));
-            p.w = 120;
+            p.w(120);
             dragBy(s, p, 10);
-            p.w = 188;
+            p.w(188);
             r.line = () -> "first=" + p.position();
         });
 
         stage.state("keepSize second", W, 84, s -> {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL).position(141).keepSize(Side.SECOND));
-            p.w = 100;
-            p.w = 188;
+            p.w(100);
+            p.w(188);
             r.line = () -> "second=" + p.secondSize();
         });
 
@@ -742,8 +742,8 @@ public final class SplitPaneDemo implements Demo {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL)
                     .position(120).limits(Side.SECOND, 40, 999));
-            p.w = 100;
-            p.w = 188;
+            p.w(100);
+            p.w(188);
             r.line = () -> "first=" + p.position();
         });
 
@@ -751,7 +751,7 @@ public final class SplitPaneDemo implements Demo {
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL).collapsible(Side.SECOND));
             clickArrow(s, p, 0);
             s.waitMs(200);
-            p.w = 120;
+            p.w(120);
             s.move(0, 0);
         });
 
@@ -759,7 +759,7 @@ public final class SplitPaneDemo implements Demo {
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL).collapsible(Side.SECOND));
             clickArrow(s, p, 0);
             s.waitMs(32);
-            p.w = 120;
+            p.w(120);
             s.waitMs(200);
         });
 
@@ -779,10 +779,10 @@ public final class SplitPaneDemo implements Demo {
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 218, 60), Orientation.HORIZONTAL, new Tile("First"), scroll)
                     .onLayout(split -> {
                         calls[0]++;
-                        inside.w = BenchAccess.paneBox(split, Side.SECOND).w();
+                        inside.w(BenchAccess.paneBox(split, Side.SECOND).w());
                     }));
             dragBy(s, p, -40);
-            r.line = () -> "button w=" + inside.w;
+            r.line = () -> "button w=" + inside.w();
         });
     }
 
@@ -907,7 +907,7 @@ public final class SplitPaneDemo implements Demo {
             Rig r = new Rig(s, 70);
             TextFieldComponent field = new TextFieldComponent(new Box("f", 0, 0, 10, 16), "", v -> { }).placeholder("Name");
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 188, 60), Orientation.VERTICAL, field, new Tile("Second")).position(20));
-            s.click(field.x + 10, field.y + 8);
+            s.click(field.x() + 10, field.y() + 8);
             s.type("abc");
             s.key(InputKey.BACKSPACE);
             s.key(InputKey.TAB);
@@ -948,7 +948,7 @@ public final class SplitPaneDemo implements Demo {
             TreeComponent<String> t = tree();
             t.expandAll();
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 228, 72), Orientation.HORIZONTAL, t, new Tile("Second")));
-            s.scroll(t.x + 30, t.y + 20, -1);
+            s.scroll(t.x() + 30, t.y() + 20, -1);
             int at = p.position();
             Box g = BenchAccess.dividerBox(p);
             s.scroll(mx(g), my(g), 1);
@@ -985,23 +985,23 @@ public final class SplitPaneDemo implements Demo {
         stage.state("dropdown popup leaves the pane", 220, 120, s -> {
             int[] picked = {0};
             DropdownComponent drop = new DropdownComponent(new Box("pick", 0, 0, 10, 16), "Difficulty", 105, 107, s::overlay);
-            drop.lines = List.of(
+            drop.lines(List.of(
                     new DropdownComponent.Entry("Easy", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 1),
-                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 2));
+                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 2)));
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 208, 40), Orientation.HORIZONTAL, new Tile("First"), drop).position(90).popupHost(s.panel()));
             s.move(0, 0);
-            s.click(drop.x + 30, drop.y + 8);
+            s.click(drop.x() + 30, drop.y() + 8);
             Box list = s.panel().overlay().box();
         });
 
         stage.state("popup over the next pane", 220, 120, s -> {
             DropdownComponent drop = new DropdownComponent(new Box("pick", 0, 0, 10, 16), "Difficulty", 8, 204, s::overlay);
-            drop.lines = List.of(
+            drop.lines(List.of(
                     new DropdownComponent.Entry("Easy", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> { }),
-                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> { }));
+                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> { })));
             s.add(new SplitPaneComponent(new Box("s", 6, 6, 208, 108), Orientation.VERTICAL, drop, new Tile("Text under the popup, on the left")).position(20).popupHost(s.panel()));
             s.move(0, 0);
-            s.click(drop.x + 30, drop.y + 8);
+            s.click(drop.x() + 30, drop.y() + 8);
             s.move(210, 110);
             s.waitMs(32);
         });
@@ -1012,8 +1012,8 @@ public final class SplitPaneDemo implements Demo {
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL, new Tile("First"), scroll));
             s.move(0, 0);
             ButtonComponent top = (ButtonComponent) scroll.children().get(0);
-            s.click(top.x + 10, top.y + 8);
-            s.scroll(top.x + 10, top.y + 8, -1);
+            s.click(top.x() + 10, top.y() + 8);
+            s.scroll(top.x() + 10, top.y() + 8, -1);
             int pos = p.position();
             dragBy(s, p, -20);
         });
@@ -1074,25 +1074,25 @@ public final class SplitPaneDemo implements Demo {
             TreeComponent<String> t = tree();
             t.expandAll();
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 228, 72), Orientation.HORIZONTAL, t, new Tile("Second")));
-            p.active = false;
-            s.scroll(t.x + 30, t.y + 20, -1);
+            p.active(false);
+            s.scroll(t.x() + 30, t.y() + 20, -1);
         });
 
         stage.state("active gives back what it took", W, 72, s -> {
             Tile off = new Tile("Was off");
-            off.active = false;
+            off.active(false);
             Tile on = new Tile("Was on");
             SplitPaneComponent p = s.add(new SplitPaneComponent(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL, off, on));
-            p.active = false;
+            p.active(false);
             s.move(0, 0);
-            p.active = true;
+            p.active(true);
             s.move(0, 0);
         });
 
         stage.state("hidden takes no input", W, 84, s -> {
             Rig r = new Rig(s, 70);
             SplitPaneComponent p = s.add(r.logged(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL)));
-            p.visible = false;
+            p.visible(false);
             Box g = BenchAccess.dividerBox(p);
             s.drag(mx(g), my(g), mx(g) + 30, my(g));
             s.click(30, 30);
@@ -1103,7 +1103,7 @@ public final class SplitPaneDemo implements Demo {
 
         stage.state("widget in a pane hidden", W, 72, s -> {
             SplitPaneComponent p = s.add(tiles(new Box("s", 6, 6, 188, 60), Orientation.HORIZONTAL));
-            p.first().visible = false;
+            p.first().visible(false);
             s.click(30, 30);
         });
 

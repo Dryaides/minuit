@@ -12,10 +12,13 @@
 ![minuit](docs/images/og.png)
 
 minuit lets you build your mod's screens from ready components: panels, buttons, toggles, sliders,
-dropdowns, lists, tabs and more. Players choose one look for every mod that uses it, among six
-theme families, light or dark.
+dropdowns, lists, tabs and more. Players choose one look for every mod that uses it, among seven
+theme families, light or dark (Orbit and Smooth are dark only).
 
-![One window in five families, light above and dark below](docs/images/themes.png)
+![The theme picker in game, with its seven families, in Bedrock light and Bedrock dark](docs/images/themes.png)
+
+Installed alone, minuit changes nothing in the game: it draws a HUD part, a bubble or a menu only when a mod uses
+one. The theme tab on inventories and the game-wide looks stay off until the player, the modpack or a mod turns them on.
 
 ## Use it in your mod
 
@@ -27,12 +30,13 @@ repositories {
     }
 }
 dependencies {
-    implementation "dev.dryaides:minuit-neoforge-26.1.2:2.3.1" // minuit-<loader>-<mc>
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:3.0.0" // minuit-<loader>-<mc>
 }
 ```
 
-Paper plugins take `dev.dryaides:minuit-paper-<mc>:2.3.1` from `https://maven.dryaides.com/releases`.
-Per-loader setup: [docs/getting-started](docs/getting-started/README.md). Code assistants: [llms.txt](llms.txt).
+Paper plugins take `dev.dryaides:minuit-paper-<mc>:3.0.0` from `https://maven.dryaides.com/releases`.
+Per-loader setup: [docs/getting-started](docs/getting-started/README.md). From 2.x: [MIGRATION-3.0.md](MIGRATION-3.0.md).
+Code assistants: [llms.txt](llms.txt).
 
 ## Contributing
 
@@ -61,4 +65,5 @@ it does not allow is a product that competes with minuit. minuit 1.x stays under
 ([LICENSE-MIT-1.x](LICENSE-MIT-1.x)). The first widgets were inspired by the mod
 [Laura](https://www.curseforge.com/minecraft/mc-mods/laura-compagne) by Vyrriox (MIT). The Kawaii chroma is
 Laura's palette, used with Vyrriox's agreement. The 16x16 built-in icons come from
-[1-bit Pixel Icons](https://nikoichu.itch.io/pixel-icons) by Nikoichu (CC0).
+[1-bit Pixel Icons](https://nikoichu.itch.io/pixel-icons) by Nikoichu (CC0). The built-in title font is drawn from
+[MC Ten Lowercase Alt](https://www.dafont.com/mc-ten-lowercase-alt.font) by Patred Lomsons ("100% free to use").

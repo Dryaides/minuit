@@ -368,7 +368,8 @@ public final class Fallback {
         switch (tr.style()) {
             case MUTED -> out.append(",\"color\":\"gray\"");
             case ACCENT -> out.append(",\"color\":\"gold\"");
-            case WARN -> out.append(",\"color\":\"red\"");
+            case WARN, BAD -> out.append(",\"color\":\"red\"");
+            case GOOD -> out.append(",\"color\":\"green\"");
             case PLAIN -> {
             }
         }

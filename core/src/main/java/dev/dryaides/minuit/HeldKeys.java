@@ -22,4 +22,9 @@ public interface HeldKeys {
     boolean ctrl();
 
     boolean shift();
+
+    /** Alt (Option on macOS); false where the host does not say. */
+    default boolean alt() {
+        return false;
+    }
 }

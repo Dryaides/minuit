@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * A game {@code KeyMapping} as the kit's {@link KeyBinding}, for a {@code KeybindFieldComponent}. A change
  * is saved to {@code options.txt} at once. On NeoForge and Forge, whose entry points install
- * {@link #modifiers}, a binding takes Ctrl, Shift or Alt with its key; on Fabric the key alone. Client only.
+ * {@link #modifiers}, a binding takes Ctrl, Shift or Alt with its key; on Fabric the key alone.
  */
 public final class MinuitKeys {
 
@@ -39,6 +39,12 @@ public final class MinuitKeys {
     /** Installed once by the loader's client entry point. */
     public static void modifiers(Modifiers loader) {
         modifiers = loader;
+    }
+
+    /** True when the mapping is bound to this keyboard key code. */
+    public static boolean matches(KeyMapping mapping, int code) {
+        return !mapping.isUnbound()
+                && dev.dryaides.minuit.port.mc.GameScreens.keyboard().getOrCreate(code).getName().equals(mapping.saveString());
     }
 
     public static KeyBinding binding(KeyMapping mapping) {

@@ -9,11 +9,10 @@ for (int i = 0; i < pets.size(); i++) {
 
 The declared height (120 here) is the most the box takes, and the layout reserves it.
 
-- Content up to that height shows whole; the box hugs it and draws no bar.
-- Past it, the box drops to 80% of the declared height (`ScrollComponent.NORMAL`) and scrolls, so a bar
-  always hides a fifth or more of the content.
-- Set `fit = false` on a box that fills a fixed region (a screen body, a dialog or drawer view): it keeps
-  its declared height and scrolls on any overflow.
+- The box keeps its declared height and scrolls on any overflow; short content leaves it empty below.
+- Call `fit(true)` (3.0; in 2.x it is the default) on a box whose height is a cap in a flowing layout: content
+  up to that height shows whole, the box hugs it and draws no bar. Past it, the box drops to 80% of the
+  declared height (`ScrollComponent.NORMAL`) and scrolls, so a bar always hides a fifth or more of the content.
 - Add children at their unscrolled place, in screen coordinates, and leave `BAR` (6 px) free on the right.
-- `step` sets the pixels per wheel notch; `bottomRoom` keeps room under the last child for a shadow.
+- `step(px)` sets the pixels per wheel notch; `bottomRoom(px)` keeps room under the last child for a shadow.
 - `reveal(box)` scrolls a box into view; `setScroll(value)` jumps.

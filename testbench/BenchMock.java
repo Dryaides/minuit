@@ -1,7 +1,8 @@
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.internal.ImageSource;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.internal.Json;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.SpriteIcon;
 
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
@@ -41,110 +42,6 @@ final class BenchMock {
     static final Path ASSETS = Path.of("../common/src/main/resources/assets/minuit");
 
     private BenchMock() {
-    }
-
-    // --- a JSON reader, because the bench has no library on its classpath ---------------------
-
-    static final class Json {
-        private final String text;
-        private int at;
-
-        private Json(String text) {
-            this.text = text;
-        }
-
-        static Object parse(String text) {
-            Json json = new Json(text);
-            return json.value();
-        }
-
-        @SuppressWarnings("unchecked")
-        static Map<String, Object> object(String text) {
-            return (Map<String, Object>) parse(text);
-        }
-
-        private void space() {
-            while (this.at < this.text.length() && Character.isWhitespace(this.text.charAt(this.at))) {
-                this.at++;
-            }
-        }
-
-        private Object value() {
-            space();
-            char c = this.text.charAt(this.at);
-            if (c == '{') {
-                Map<String, Object> map = new LinkedHashMap<>();
-                this.at++;
-                space();
-                while (this.text.charAt(this.at) != '}') {
-                    space();
-                    String key = string();
-                    space();
-                    this.at++;
-                    map.put(key, value());
-                    space();
-                    if (this.text.charAt(this.at) == ',') {
-                        this.at++;
-                        space();
-                    }
-                }
-                this.at++;
-                return map;
-            }
-            if (c == '[') {
-                List<Object> list = new ArrayList<>();
-                this.at++;
-                space();
-                while (this.text.charAt(this.at) != ']') {
-                    list.add(value());
-                    space();
-                    if (this.text.charAt(this.at) == ',') {
-                        this.at++;
-                        space();
-                    }
-                }
-                this.at++;
-                return list;
-            }
-            if (c == '"') {
-                return string();
-            }
-            int start = this.at;
-            while (this.at < this.text.length() && ",]} \r\n\t".indexOf(this.text.charAt(this.at)) < 0) {
-                this.at++;
-            }
-            String word = this.text.substring(start, this.at);
-            return switch (word) {
-                case "true" -> Boolean.TRUE;
-                case "false" -> Boolean.FALSE;
-                case "null" -> "";
-                default -> Double.valueOf(word);
-            };
-        }
-
-        private String string() {
-            StringBuilder out = new StringBuilder();
-            this.at++;
-            while (this.text.charAt(this.at) != '"') {
-                char c = this.text.charAt(this.at++);
-                if (c != '\\') {
-                    out.append(c);
-                    continue;
-                }
-                char escaped = this.text.charAt(this.at++);
-                switch (escaped) {
-                    case 'n' -> out.append('\n');
-                    case 't' -> out.append('\t');
-                    case 'u' -> {
-                        out.append((char) Integer.parseInt(this.text.substring(this.at, this.at + 4), 16));
-                        this.at += 4;
-                    }
-                    default -> out.append(escaped);
-                }
-            }
-            this.at++;
-            return out.toString();
-        }
     }
 
     static String resource(String path) {

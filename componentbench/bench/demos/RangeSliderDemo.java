@@ -5,8 +5,8 @@ import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.RangeSliderComponent;
-import dev.dryaides.minuit.RangeSliderComponent.Handle;
+import dev.dryaides.minuit.widget.RangeSliderComponent;
+import dev.dryaides.minuit.widget.RangeSliderComponent.Handle;
 
 /**
  * The two-handled slider, moved by scripted input. Each state prints what happened under the widget.
@@ -39,7 +39,7 @@ public final class RangeSliderDemo implements Demo {
         }
 
         String line() {
-            return r.low + ".." + r.high + " ch" + changes + " co" + commits
+            return r.low() + ".." + r.high() + " ch" + changes + " co" + commits
                     + (r.chosen() == null ? "" : " " + r.chosen());
         }
 
@@ -60,7 +60,7 @@ public final class RangeSliderDemo implements Demo {
     private static void looks(Stage stage) {
         stage.state("spawn heights", W, H, s -> {
             RangeSliderComponent r = s.add(new RangeSliderComponent(new Box("r", 8, 10, 180, 16), -64, 320, 0, 128, (l, h) -> { }));
-            s.caption(() -> "Spawn between Y " + r.low + " and Y " + r.high);
+            s.caption(() -> "Spawn between Y " + r.low() + " and Y " + r.high());
         });
         stage.state("default", W, H, s -> {
             Rig g = new Rig(s);
@@ -82,7 +82,7 @@ public final class RangeSliderDemo implements Demo {
             Rig g = new Rig(s);
             g.make(0, 100, 25, 75);
             int x = g.r.xOf(25);
-            g.r.active = false;
+            g.r.active(false);
             s.drag(x, 18, x + 40, 18);
             s.key(InputKey.TAB);
             s.key(InputKey.RIGHT);
@@ -91,7 +91,7 @@ public final class RangeSliderDemo implements Demo {
             Rig g = new Rig(s);
             g.make(new Box("r", 8, 10, 180, 16), 0, 100, 25, 75);
             int x = g.r.xOf(25);
-            g.r.visible = false;
+            g.r.visible(false);
             s.drag(x, 18, x + 40, 18);
         });
         stage.state("small range 0..10", W, H, s -> {
@@ -267,7 +267,7 @@ public final class RangeSliderDemo implements Demo {
         stage.state("min == max", W, H, s -> {
             Rig g = new Rig(s);
             g.make(5, 5, 5, 5);
-            s.drag(g.r.x + 10, 18, g.r.x + 100, 18);
+            s.drag(g.r.x() + 10, 18, g.r.x() + 100, 18);
             s.key(InputKey.TAB);
             s.key(InputKey.TAB);
         });
@@ -279,8 +279,8 @@ public final class RangeSliderDemo implements Demo {
         stage.state("arguments out of order", W, H, s -> {
             Rig g = new Rig(s);
             g.make(new Box("r", 8, 10, 180, 16), 100, 0, 900, -5);
-            g.r.low = 500;
-            g.r.high = -500;
+            g.r.low(500);
+            g.r.high(-500);
             s.waitMs(16);
         });
         stage.state("tiny: 40, 16, 8, 3 wide", W, H, s -> {
@@ -304,7 +304,7 @@ public final class RangeSliderDemo implements Demo {
             s.key(InputKey.RIGHT, true);
             long tenth = (Integer.MAX_VALUE - (long) Integer.MIN_VALUE) / 10;
             s.click(g.r.xOf(Integer.MAX_VALUE), 18);
-            int mid = g.r.x + g.r.w / 2;
+            int mid = g.r.x() + g.r.w() / 2;
             s.click(mid, 18);
         });
         stage.state("very long label", W, H, s -> {

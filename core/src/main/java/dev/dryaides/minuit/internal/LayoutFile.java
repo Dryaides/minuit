@@ -6,7 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import dev.dryaides.minuit.LayoutStore;
+import dev.dryaides.minuit.widget.LayoutStore;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,13 +17,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * {@link LayoutStore} over {@code config/minuit-layouts.json}, one entry per window key. Read once,
- * written on each {@code put}, which a window calls when a drag ends or it folds.
- * {@code collapsed} may be missing: the window is open.
- *
- * <pre>{"mymod:paint": {"dx": 12, "dy": -30, "scale": 1.1, "collapsed": true}}</pre>
- */
 public final class LayoutFile implements LayoutStore {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -38,7 +31,6 @@ public final class LayoutFile implements LayoutStore {
                 this.layouts.putAll(parse(Files.readString(file, StandardCharsets.UTF_8)));
             }
         } catch (IOException ignored) {
-            // An unreadable file starts every window at its default place.
         }
     }
 
@@ -85,7 +77,6 @@ public final class LayoutFile implements LayoutStore {
                 Files.move(tmp, this.file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException ignored) {
-            // A read-only config keeps the layout for this session.
         }
     }
 }

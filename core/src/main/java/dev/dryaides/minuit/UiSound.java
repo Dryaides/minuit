@@ -1,5 +1,8 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+
 /**
  * The kit's sound cues. Widgets call {@link BaseComponent#sound}; the client host plugs the game's sounds
  * in, a bench leaves it silent or records the calls.

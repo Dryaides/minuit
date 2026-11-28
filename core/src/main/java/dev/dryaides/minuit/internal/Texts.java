@@ -1,6 +1,5 @@
 package dev.dryaides.minuit.internal;
 
-/** The text guards the text fields share. */
 public final class Texts {
 
     private Texts() {

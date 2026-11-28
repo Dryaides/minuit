@@ -1,21 +1,17 @@
 package dev.dryaides.minuit.internal;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.Span;
+import dev.dryaides.minuit.widget.Span;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The few lines of the game's item tooltip a held item's card keeps. The name always; then the blocks the game
- * opens with a line ending in a colon ("When in Main Hand:", "When on Legs:") with their lines, which say what the
- * item does; then the other lines (enchantments, lore, a mod's lines) in the game's order. Blank lines and the item
- * id the advanced tooltips add are dropped. Past {@code max} lines, the last kept line becomes "...".
- */
 @Internal
 public final class HeldCardLines {
 
-    /** The card's lines, name included, in the game's order. */
+    public static final ClientKey<Boolean> KEY = new ClientKey<>("heldItemCard", null, true,
+            v -> v instanceof Boolean b ? b : null, b -> b).askedAs(dev.dryaides.minuit.Feature.HELD_ITEM_CARD, true);
+
     public record Picked(List<List<Span>> lines, boolean cut) {
     }
 
@@ -67,7 +63,7 @@ public final class HeldCardLines {
             }
         }
         if (max > 1) {
-            out.add(List.of(Span.of("...", dev.dryaides.minuit.Palette.Role.TEXT_SOFT)));
+            out.add(List.of(Span.of("...", dev.dryaides.minuit.theme.Palette.Role.TEXT_SOFT)));
         }
         return new Picked(out, true);
     }

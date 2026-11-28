@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.NineSlice;
@@ -21,7 +21,7 @@ import java.util.List;
  * {@code blocks/}; there is no GUI atlas. The vanilla parts come from the textures the game binds itself
  * ({@link PartTable#LEGACY_WIDGETS}, the same layout in widgets.png and inventory.png), cut in nine, so
  * resource packs still restyle them; 1.12.2 has no checkbox.png, so checkboxes keep the pixel copy. Map
- * markers come from the 4 by 4 sheet {@code map_icons.png}. Client only, not API.
+ * markers come from the 4 by 4 sheet {@code map_icons.png}.
  */
 public final class GameSprites {
 

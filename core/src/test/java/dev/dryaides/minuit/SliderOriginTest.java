@@ -1,5 +1,9 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.Ink;
+import dev.dryaides.minuit.widget.SliderComponent;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;

@@ -2,13 +2,10 @@ package dev.dryaides.minuit.internal.port;
 
 import dev.dryaides.minuit.internal.Projection;
 
-/** The world as the bubble layer sees it, built by the variant each frame. Not API. */
 public interface WorldView {
 
-    /** False on the title screen or while the level loads. */
     boolean inWorld();
 
-    /** Null when no entity has this network id on the client. */
     Speaker speaker(int entityId, float partial);
 
     /**
@@ -46,15 +43,10 @@ public interface WorldView {
         return true;
     }
 
-    /**
-     * Distance from the camera to the block or entity the crosshair hits (the game's hit result), or
-     * {@link Double#POSITIVE_INFINITY} when it hits nothing. A tag farther than this is not aimed.
-     */
     default double crosshairHitDistance() {
         return Double.POSITIVE_INFINITY;
     }
 
-    /** True while the player sneaks, for tags that hide meanwhile; false where the port cannot tell. */
     default boolean sneaking() {
         return false;
     }

@@ -3,14 +3,16 @@ package bench.render;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.Insets;
+import dev.dryaides.minuit.internal.FamilySeed;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.ToggleComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,7 +33,7 @@ public final class BedrockExport {
     }
 
     private interface Painter {
-        void paint(FrameStyle s, Palette p, dev.dryaides.minuit.Draw d, int x, int y, int w, int h);
+        void paint(FrameStyle s, Palette p, dev.dryaides.minuit.draw.Draw d, int x, int y, int w, int h);
     }
 
     // Box sizes follow the Bedrock templates (gen_theme.py): a 26-high form button, a 10-high toggle track, a 4-high
@@ -94,14 +96,16 @@ public final class BedrockExport {
                     Files.createDirectories(dir);
                     JsonObject entry = new JsonObject();
                     for (Part part : parts(theme.palette())) {
-                        ImageFamilyProof.Cut c = ImageFamilyProof.cut(look + " " + part.name,
-                                (d, x, y) -> part.painter.paint(theme.frame(), theme.palette(), d, x, y, part.w, part.h),
+                        FamilySeed.Cut c = FamilySeed.cut(look + " " + part.name, ImageFamilyProof.BENCH,
+                                d -> part.painter.paint(theme.frame(), theme.palette(), d, 6, 6, part.w, part.h),
                                 part.w, part.h, part.fixed);
-                        ImageIO.write(c.sprite(), "png", dir.resolve(part.name + ".png").toFile());
+                        ImageIO.write(ImageFamilyProof.image(c.sprite()), "png", dir.resolve(part.name + ".png").toFile());
                         JsonObject o = new JsonObject();
-                        o.add("size", ints(c.sprite().getWidth(), c.sprite().getHeight()));
-                        o.add("nineslice", ints(c.left(), c.top(), c.right(), c.bottom()));
-                        o.add("outset", ints(c.ol(), c.ot(), c.or(), c.ob()));
+                        Insets in = c.inset();
+                        Insets over = c.outset();
+                        o.add("size", ints(c.sprite().w(), c.sprite().h()));
+                        o.add("nineslice", ints(in.left(), in.top(), in.right(), in.bottom()));
+                        o.add("outset", ints(over.left(), over.top(), over.right(), over.bottom()));
                         entry.add(part.name, o);
                         sprites++;
                     }

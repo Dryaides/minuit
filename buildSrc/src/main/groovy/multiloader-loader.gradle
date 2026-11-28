@@ -1,6 +1,4 @@
-// Applied by the loader subprojects (:fabric and :neoforge). Pulls :common's SOURCE and
-// resources directly into the loader compile so each loader jar recompiles common against that
-// loader's Minecraft. Mirrors the ml26 multiloader-loader convention.
+// Each loader recompiles the :common sources against its own Minecraft.
 
 plugins {
     id 'multiloader-common'
@@ -15,7 +13,6 @@ configurations {
     }
 }
 
-// One mod jar per loader carries both source modules, recompiled against this loader's Minecraft.
 // On Java 8 (1.16.5) core and protocol come in as the JvmDowngrader jar of :core-java8 instead of their sources.
 def java8 = java_version == '8'
 def sharedProjects = java8 ? [':common': mod_id] :
@@ -45,8 +42,7 @@ dependencies {
     }
 }
 
-// A version dir may replace a common/src/main class whose code cannot compile on its Minecraft (main_overrides,
-// paths under src/main/java): the src/main copy is left out of this loader's compile and sources.
+// main_overrides: src/main classes a version replaces with its own copy.
 def mainOverrides = (project.findProperty('main_overrides') ?: '').toString().split(',')*.trim().findAll()
 def commonMain = rootProject.file('common/src/main/java')
 def commonSources = mainOverrides ? files({
@@ -55,13 +51,11 @@ def commonSources = mainOverrides ? files({
     }
 }).builtBy(configurations.commonJava) : configurations.commonJava
 
-// The loader's own glue per Minecraft generation and version, the same port_dirs as :common.
 port_dirs.split(',')*.trim().each { dir ->
-    sourceSets.main.java.srcDir "src/port${dir}/java"
+    sourceSets.main.java.srcDir portJava(dir)
 }
 
-// Dev-only test menu (common/src/dev + <loader>/src/dev): compiled into the dev runs only, with
-// `-PminuitDev`. The jar task drops its package even then, so no published jar can carry it.
+// Dev test menu, with -PminuitDev only; the jar task always drops its package.
 if (providers.gradleProperty('minuitDev').isPresent()) {
     sourceSets.main.java.srcDir rootProject.file('common/src/dev/java')
     sourceSets.main.java.srcDir project.file('src/dev/java')
@@ -81,7 +75,6 @@ tasks.named('compileJava', JavaCompile) {
     source(commonSources)
 }
 
-// What this jar was built for, read at run time and by the tests: META-INF/<mod_id>/build.properties.
 def buildInfo = tasks.register('buildInfo', WriteProperties) {
     destinationFile = layout.buildDirectory.file("generated/buildInfo/META-INF/${mod_id}/build.properties")
     property 'mc_version', minecraft_version
@@ -110,8 +103,7 @@ tasks.named("sourcesJar", Jar) {
     from(configurations.commonResources)
 }
 
-// Embeddable artifact for jar-in-jar (Fabric `include`, NeoForge jarJar): the mod jar alone, with
-// no dependencies in the POM, so a consumer's nested jar never drags the loader or Minecraft in.
+// Jar-in-jar artifact: no dependencies in the POM, so a nested jar never pulls the loader or Minecraft in.
 // The MC version sits in the artifactId so the version stays plain semver for jarJar's ranges.
 publishing {
     publications {

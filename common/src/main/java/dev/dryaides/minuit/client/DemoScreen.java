@@ -1,18 +1,12 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.showcase.DemoTips;
 import dev.dryaides.minuit.internal.showcase.ShowcasePanel;
 import net.minecraft.client.gui.screens.Screen;
 
-/**
- * The kit's components to try, in the look the theme page under it sets ({@link ShowcasePanel}). Escape or the
- * back arrow goes back to that page.
- *
- * <p>Client only.
- */
 @Internal
 public final class DemoScreen extends MinuitScreen {
 

@@ -3,10 +3,10 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CheckboxComponent;
-import dev.dryaides.minuit.CheckboxComponent.State;
+import dev.dryaides.minuit.widget.CheckboxComponent;
+import dev.dryaides.minuit.widget.CheckboxComponent.State;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -79,7 +79,7 @@ public final class CheckboxDemo implements Demo {
             s.add(new CheckboxComponent(new Box("b", 30, 6, 10, 9), "Cut", true, v -> { }));
             s.add(new CheckboxComponent(new Box("c", 50, 6, 60, 12), "", true, v -> { }));
             CheckboxComponent h = s.add(new CheckboxComponent(new Box("d", 120, 6, 40, 12), "Hidden", true, v -> { }));
-            h.visible = false;
+            h.visible(false);
             s.click(125, 10);
         });
         stage.state("beside a toggle", W, 42, s -> {

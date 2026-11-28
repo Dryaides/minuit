@@ -1,6 +1,7 @@
 package dev.dryaides.minuit.form;
 
 import dev.dryaides.minuit.wire.Fields;
+import dev.dryaides.minuit.wire.FootprintWire;
 import dev.dryaides.minuit.wire.InputMessage;
 import dev.dryaides.minuit.wire.Limits;
 import dev.dryaides.minuit.wire.ScreenMessage;
@@ -35,6 +36,8 @@ public final class FormSession {
     private final Map<String, Slot> slots = new HashMap<>();
     private int lastSeq;
     private boolean open = true;
+    private String moving;
+    private boolean answered;
 
     FormSession(int id, Form form, FormHandler handler, Consumer<byte[]> send) {
         this.id = id;
@@ -198,6 +201,12 @@ public final class FormSession {
         patch(nodeId, Fields.OPEN, Fields.bool(open));
     }
 
+    /** A footprints grid's pieces as they now lie; the patch carries the ack, so it also answers a move. */
+    public void pieces(String nodeId, List<FootprintWire.Piece> pieces) {
+        patch(nodeId, FootprintWire.PIECES, FootprintWire.pieces(pieces));
+        patch(nodeId, Fields.FALLBACK, Fields.text(FootprintWire.listed(pieces)));
+    }
+
     /** Closes the screen on the client. */
     public void close() {
         if (this.open) {
@@ -218,6 +227,9 @@ public final class FormSession {
     private void patch(String nodeId, int tag, byte[] value) {
         Slot slot = require(nodeId);
         slot.fields.put(tag, value);
+        if (tag == FootprintWire.PIECES && nodeId.equals(this.moving)) {
+            this.answered = true;
+        }
         if (this.open) {
             this.send.accept(new ScreenMessage.Patch(this.id, this.lastSeq,
                     List.of(new ScreenMessage.FieldSet(nodeId, tag, value))).encode());
@@ -256,6 +268,9 @@ public final class FormSession {
         }
         if (input instanceof InputMessage.Change change) {
             Slot slot = this.slots.get(change.nodeId());
+            if (slot != null && slot.kind.equals("footprints")) {
+                return moved(slot, change);
+            }
             int tag = slot == null ? Fields.VALUE : Fields.valueTag(slot.kind);
             if (slot == null || !slot.fields.containsKey(tag) || !live(slot)) {
                 return false;
@@ -270,6 +285,39 @@ public final class FormSession {
             return true;
         }
         throw new IllegalStateException(String.valueOf(input));
+    }
+
+    private boolean moved(Slot slot, InputMessage.Change change) {
+        if (!live(slot)) {
+            return false;
+        }
+        FootprintWire.Move move;
+        try {
+            move = FootprintWire.readMove(change.value());
+        } catch (WireException e) {
+            patch(change.nodeId(), FootprintWire.PIECES, slot.fields.get(FootprintWire.PIECES));
+            return false;
+        }
+        if (!move.targetGrid().isEmpty()) {
+            Slot target = this.slots.get(move.targetGrid());
+            if (target == null || !target.kind.equals("footprints") || !live(target)) {
+                patch(change.nodeId(), FootprintWire.PIECES, slot.fields.get(FootprintWire.PIECES));
+                return false;
+            }
+        }
+        // DESIGN.md (multislot) wire path: the client keeps the moved piece until a patch with ack >= seq; a move
+        // nobody answers is a refused move, so it snaps back.
+        this.moving = change.nodeId();
+        this.answered = false;
+        try {
+            this.handler.moved(this, change.nodeId(), move);
+        } finally {
+            this.moving = null;
+        }
+        if (!this.answered) {
+            patch(change.nodeId(), FootprintWire.PIECES, slot.fields.get(FootprintWire.PIECES));
+        }
+        return true;
     }
 
     /** Shown and enabled, its parents too. */

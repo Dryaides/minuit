@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * A game key binding as the kit's {@link KeyBinding}, for a {@code KeybindFieldComponent}. A change is
  * saved to {@code options.txt} at once, with Forge's Ctrl, Shift or Alt modifier. Core
- * hands GLFW codes; 1.12.2 stores LWJGL 2 key codes, and mouse buttons as {@code button - 100}. Client only.
+ * hands GLFW codes; 1.12.2 stores LWJGL 2 key codes, and mouse buttons as {@code button - 100}.
  */
 public final class MinuitKeys {
 

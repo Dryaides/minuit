@@ -3,12 +3,12 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AtlasIcon;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.draw.AtlasIcon;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.FloatingParticlesComponent;
+import dev.dryaides.minuit.widget.FloatingParticlesComponent;
 import dev.dryaides.minuit.MotionStyle;
-import dev.dryaides.minuit.SlotComponent;
+import dev.dryaides.minuit.widget.SlotComponent;
 
 /** Hearts rising over a panel after a burst; an ambient sparkle over a slot. */
 public final class FloatingParticlesDemo implements Demo {

@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
 import dev.dryaides.minuit.internal.Maths;
 
 /**
@@ -25,11 +27,11 @@ public enum Slide {
         this.dirY = dirY;
     }
 
-    int dirX() {
+    public int dirX() {
         return this.dirX;
     }
 
-    int dirY() {
+    public int dirY() {
         return this.dirY;
     }
 
@@ -51,7 +53,6 @@ public enum Slide {
         return new double[]{mx - off[0], my - off[1]};
     }
 
-    /** The part of the way left to go, 1 at the start and 0 at the end. */
     static float remaining(long elapsedMs) {
         return 1F - Glide.Easing.OUT_CUBIC.apply(Maths.clamp(elapsedMs / (float) TabsComponent.SLIDE_MS, 0F, 1F));
     }

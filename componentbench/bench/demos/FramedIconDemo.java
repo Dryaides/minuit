@@ -2,13 +2,13 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AtlasIcon;
+import dev.dryaides.minuit.draw.AtlasIcon;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.FramedIcon;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconTileComponent;
-import dev.dryaides.minuit.SideRailComponent;
-import dev.dryaides.minuit.SideRailComponent.Edge;
+import dev.dryaides.minuit.draw.FramedIcon;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.IconTileComponent;
+import dev.dryaides.minuit.widget.SideRailComponent;
+import dev.dryaides.minuit.widget.SideRailComponent.Edge;
 
 /** Framed icons in the Bedrock settings-list style: game textures and glyphs, in tiles and on a side rail. */
 public final class FramedIconDemo implements Demo {

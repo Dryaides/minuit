@@ -3,10 +3,10 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CountdownComponent;
-import dev.dryaides.minuit.FillPattern;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.ZoneGaugeComponent;
+import dev.dryaides.minuit.widget.CountdownComponent;
+import dev.dryaides.minuit.widget.FillPattern;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.ZoneGaugeComponent;
 
 /** A locked range: the part of a bar the value cannot reach, patterned over the empty track. */
 public final class ProgressLockedDemo implements Demo {

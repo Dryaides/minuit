@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 
 /**
  * Button relief from flat to the family's full plate: a row at rest, the flat button with the faint outline the

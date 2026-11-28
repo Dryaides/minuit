@@ -1,20 +1,15 @@
 package dev.dryaides.minuit.internal.showcase;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.internal.Inspector;
 
 import java.util.List;
 
-/**
- * One {@link SiteScenes.Stage} as a widget: drawn in the middle of its box, shrunk only when the stage is larger
- * than the box, and fed the mouse and the keyboard in the stage's own pixels. A click the stage does not use runs
- * {@code missed} (a home card opening its component). The tooltip goes to the panel, which draws it unscaled.
- */
 final class StageView extends BaseComponent implements Inspector.Host {
 
     private static final int AWAY = -10_000;
@@ -90,7 +85,7 @@ final class StageView extends BaseComponent implements Inspector.Host {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (!this.visible || !isOver(mx, my)) {
+        if (!this.visible() || !isOver(mx, my)) {
             return false;
         }
         if (this.stage.click(inX(mx), inY(my), button)) {

@@ -13,7 +13,10 @@ public final class NeoForgeDev {
 
     public NeoForgeDev(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event ->
-                event.register(Registries.MENU, helper -> helper.register(DevMenus.ID, DevMenus.TYPE)));
+                event.register(Registries.MENU, helper -> {
+                    helper.register(DevMenus.ID, DevMenus.TYPE);
+                    helper.register(DevMenus.FOOTPRINT_ID, DevMenus.FOOTPRINT_TYPE);
+                }));
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
                 event -> event.getDispatcher().register(DevMenus.command()));
     }

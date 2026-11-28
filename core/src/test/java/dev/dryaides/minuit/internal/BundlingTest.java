@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.widget.ToastSpec;
 import dev.dryaides.minuit.Words;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

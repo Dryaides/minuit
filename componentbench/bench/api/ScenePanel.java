@@ -1,9 +1,9 @@
 package bench.api;
 
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
 
 /** The panel behind a scene: a plain PanelComponent at (0, 0). */
@@ -28,6 +28,11 @@ public final class ScenePanel extends PanelComponent {
 
     @Override public int width() { return width; }
     @Override public int height() { return height; }
+
+    @Override
+    protected boolean hasFace() {
+        return surface;
+    }
 
     @Override
     protected void drawBackground(Draw d, int mx, int my) {

@@ -2,10 +2,10 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BadgeComponent;
-import dev.dryaides.minuit.BadgeComponent.Variant;
+import dev.dryaides.minuit.widget.BadgeComponent;
+import dev.dryaides.minuit.widget.BadgeComponent.Variant;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
 import java.util.List;
 
@@ -94,7 +94,7 @@ public final class BadgeDemo implements Demo {
         });
         stage.state("hidden", W, 30, s -> {
             BadgeComponent b = s.add(new BadgeComponent(new Box("a", 8, 8, 0, H), "Hidden"));
-            b.visible = false;
+            b.visible(false);
             s.move(12, 12);
         });
         stage.state("in a row of text", W, 30, s -> {

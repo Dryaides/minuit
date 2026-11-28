@@ -1,5 +1,7 @@
 package dev.dryaides.minuit.forge;
 
+import dev.dryaides.minuit.internal.ItemTipLook;
+import dev.dryaides.minuit.client.GameTooltips;
 import dev.dryaides.minuit.client.ItemTipDraw;
 import dev.dryaides.minuit.client.ThemeScreen;
 import dev.dryaides.minuit.internal.ContainerTab;
@@ -33,8 +35,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 /**
  * Reads the player's theme choice before any screen asks for a theme, and the theme files on each
  * reload. Sends the hello at join when the server has the {@code minuit:hello} channel, and the form
- * input. Draws the speech bubbles over entities under the chat. Client only: {@link MinuitForge} calls
- * it on the client alone.
+ * input. Draws the speech bubbles over entities under the chat.
  */
 final class MinuitForgeClient {
 
@@ -55,7 +56,11 @@ final class MinuitForgeClient {
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.CONFIGGUIFACTORY,
                 () -> (minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MinuitClient::themeChoices));
-        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> ClientRegistry.registerKeyBinding(ThemeKey.KEY)));
+        modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> ThemeKey.KEYS.forEach(ClientRegistry::registerKeyBinding)));
+        // Lowest, so the roll read is the one every other mod left.
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                net.minecraftforge.client.event.EntityViewRenderEvent.CameraSetup.class,
+                event -> dev.dryaides.minuit.internal.port.CameraRoll.degrees(event.getRoll()));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) {
                 ThemeKey.tick();
@@ -76,10 +81,40 @@ final class MinuitForgeClient {
                 event.setCanceled(true);
             }
         });
+        // Item tooltips on Forge 1.16.5 go through Forge's own drawing: the theme clears its colours, draws the frame
+        // once the box is laid, then the lines in its inks in place of Forge's white ones.
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                net.minecraftforge.client.event.RenderTooltipEvent.Color.class, event -> {
+                    boolean gameBox = event.getBackground() == GameTooltips.GAME_BACKGROUND
+                            && event.getBackground() == event.getOriginalBackground()
+                            && event.getBorderStart() == event.getOriginalBorderStart()
+                            && event.getBorderEnd() == event.getOriginalBorderEnd();
+                    if (GameTooltips.open(event.getX(), event.getY(), 0, 0, gameBox) != null) {
+                        event.setBackground(0);
+                        event.setBorderStart(0);
+                        event.setBorderEnd(0);
+                    }
+                });
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderTooltipEvent.PostBackground event) -> {
+            ItemTipLook look = ItemTipLook.current();
+            if (look != null) {
+                ItemTipLook.box(event.getX(), event.getY(), event.getWidth(), event.getHeight());
+                GameTooltips.frame(event.getMatrixStack(), look, event.getX(), event.getY(), event.getWidth(),
+                        event.getHeight(), GameTooltips.DEPTH);
+                GameTooltips.text(event.getMatrixStack(), event.getFontRenderer(), event.getLines(), event.getX(),
+                        event.getY(), event.getHeight());
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderTooltipEvent.PostText event) -> {
+            GameTooltips.restore();
+            if (ItemTipLook.current() != null) {
+                ItemTipLook.end();
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
                 net.minecraftforge.client.event.ClientChatReceivedEvent.class, event -> {
                     if (event.getType() == net.minecraft.network.chat.ChatType.CHAT) {
-                        chatBubble(event.getSenderUUID(), event.getMessage());
+                        dev.dryaides.minuit.client.ChatBubbleHook.heard(event.getSenderUUID(), event.getMessage());
                     }
                 });
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggedOutEvent event) ->
@@ -100,20 +135,6 @@ final class MinuitForgeClient {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.send(new ServerboundCustomPayloadPacket(payload.channel(), payload.buf()));
-        }
-    }
-
-    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
-    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
-        Minecraft client = Minecraft.getInstance();
-        if (sender == null || client.level == null || client.getCameraEntity() == null
-                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
-            return;
-        }
-        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
-        if (speaker != null) {
-            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
-                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
         }
     }
 }

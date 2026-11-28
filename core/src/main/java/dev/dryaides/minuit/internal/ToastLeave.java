@@ -9,7 +9,8 @@ public enum ToastLeave {
     SLIDE,
     FADE;
 
-    /** The mode saved as {@code name}, case aside; null for an unknown name. */
+    public static final ClientKey<ToastLeave> KEY = ClientKey.named("toastLeave", FADE, true, ToastLeave::parse);
+
     public static ToastLeave parse(String name) {
         if (name != null) {
             for (ToastLeave m : values()) {

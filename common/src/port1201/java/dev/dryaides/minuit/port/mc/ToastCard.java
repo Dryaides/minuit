@@ -3,7 +3,7 @@ package dev.dryaides.minuit.port.mc;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.Toast;
 
-/** The game's advancement toast card, 1.20.1: the top 160 by 32 of {@code toasts.png}. Client only, not API. */
+/** The game's advancement toast card, 1.20.1: the top 160 by 32 of {@code toasts.png}. */
 public final class ToastCard {
 
     private static final int CARD_W = 160;

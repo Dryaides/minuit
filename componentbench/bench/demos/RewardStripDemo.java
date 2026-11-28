@@ -3,10 +3,10 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Currency;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.RewardStripComponent;
+import dev.dryaides.minuit.widget.Currency;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.RewardStripComponent;
 
 /** One reward line: coins, items, a text; claimed; too many items for the width. */
 public final class RewardStripDemo implements Demo {

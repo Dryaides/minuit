@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * MinuitMenuScreens.over((menu, vanilla) -> menu instanceof MerchantMenu m ? new TradeScreen(m, vanilla) : null);
  * }</pre>
  *
- * <p>Client only. Register from the client entry point.
+ * <p>Register from the client entry point.
  */
 public final class MinuitMenuScreens {
 
@@ -78,5 +78,14 @@ public final class MinuitMenuScreens {
     /** Lets the vanilla screen of {@code menu} open as it is, for the switch back from the kit. */
     static void handBack(AbstractContainerMenu menu) {
         handedBack = menu;
+    }
+
+    /** Runs a button of the player's open menu on the client, then sends it, as the game's enchanting screen does. */
+    static void button(int id) {
+        Minecraft mc = Minecraft.getInstance();
+        AbstractContainerMenu menu = mc.player == null ? null : mc.player.containerMenu;
+        if (menu != null && menu.clickMenuButton(mc.player, id)) {
+            mc.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
     }
 }

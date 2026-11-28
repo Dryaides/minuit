@@ -3,16 +3,16 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CheckboxComponent;
-import dev.dryaides.minuit.FormFieldComponent;
-import dev.dryaides.minuit.FormSummaryComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CheckboxComponent;
+import dev.dryaides.minuit.widget.FormFieldComponent;
+import dev.dryaides.minuit.widget.FormSummaryComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.NumberFieldComponent;
-import dev.dryaides.minuit.RadioGroupComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.NumberFieldComponent;
+import dev.dryaides.minuit.widget.RadioGroupComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.List;
 
 /** Words around a widget, and the summary of what is wrong. */

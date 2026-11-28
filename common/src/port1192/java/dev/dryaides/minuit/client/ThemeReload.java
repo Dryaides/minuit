@@ -5,6 +5,7 @@ import dev.dryaides.minuit.port.mc.GameIds;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.internal.ThemeFiles;
+import dev.dryaides.minuit.internal.WholeGame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -37,7 +38,7 @@ public final class ThemeReload implements ResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
         TEXTURES.clear();
-        HostState.language(Minecraft.getInstance().getLanguageManager().getSelected().getCode());
+        HostState.feed(Minecraft.getInstance().getLanguageManager().getSelected().getCode(), () -> Minecraft.getInstance().isPaused());
         Map<ResourceLocation, Resource> found = manager.listResources(ThemeFiles.ROOT, id -> id.getPath().endsWith(".json"));
         List<ThemeFiles.Entry> entries = new ArrayList<>();
         for (Map.Entry<ResourceLocation, Resource> e : found.entrySet()) {
@@ -51,11 +52,30 @@ public final class ThemeReload implements ResourceManagerReloadListener {
             }
         }
         LOG.info(ThemeFiles.reload(entries, LOG::warn));
+        WholeGame.reloaded(manager);
+        dev.dryaides.minuit.internal.MenuLook.checkContrast(t -> open(GameIds.id(t)), LOG::warn);
     }
 
     /** A file of the loaded resource packs, for the image families' sprites. */
     public static InputStream open(ResourceLocation id) throws IOException {
         return Minecraft.getInstance().getResourceManager().getResourceOrThrow(id).open();
+    }
+
+    /** The bytes of {@code id} in the topmost pack other than {@code skip}, or null when no other pack holds it. */
+    public static byte[] under(ResourceManager manager, ResourceLocation id, String skip) {
+        List<Resource> stack = manager.getResourceStack(id);
+        for (int i = stack.size() - 1; i >= 0; i--) {
+            Resource r = stack.get(i);
+            if (skip.equals(r.sourcePackId())) {
+                continue;
+            }
+            try (InputStream in = r.open()) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /** Whether the loaded packs hold {@code texture}, looked up once per texture between two reloads. */

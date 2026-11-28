@@ -4,16 +4,16 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.PopoverComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.SurfaceAlign;
-import dev.dryaides.minuit.SurfaceSide;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.PopoverComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.SurfaceAlign;
+import dev.dryaides.minuit.widget.SurfaceSide;
+import dev.dryaides.minuit.widget.ToggleComponent;
 
 /** The popover, driven by scripted input. */
 public final class PopoverDemo implements Demo {
@@ -164,7 +164,7 @@ public final class PopoverDemo implements Demo {
 
         stage.state("hidden anchor closes", W, H, s -> {
             Rig r = new Rig(s, near(8, 8)).opened();
-            r.anchor.visible = false;
+            r.anchor.visible(false);
             s.waitMs(OPENED);
         });
 
@@ -206,7 +206,7 @@ public final class PopoverDemo implements Demo {
             s.waitMs(OPENED);
             p.active(false);
             s.waitMs(16);
-            s.click(inner.x + 4, inner.y + 4);
+            s.click(inner.x() + 4, inner.y() + 4);
             p.active(true);
             s.waitMs(16);
             p.active(false);

@@ -3,6 +3,7 @@ package dev.dryaides.minuit.port.mc;
 import dev.dryaides.minuit.client.WorldTags;
 import dev.dryaides.minuit.internal.Projection;
 import dev.dryaides.minuit.internal.port.CameraPose;
+import dev.dryaides.minuit.internal.port.CameraRoll;
 import dev.dryaides.minuit.internal.port.Speaker;
 import dev.dryaides.minuit.internal.port.WorldView;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,7 @@ import net.minecraft.world.World;
 /**
  * The {@link WorldView} over the 1.12.2 client, shared by the bubble layer and the tag tick. Points go through
  * core's {@link Projection}. The camera is the view entity's interpolated feet plus {@code ActiveRenderInfo}'s
- * offset, which holds the eye height and the third-person distance as the world was drawn this frame. Client only.
+ * offset, which holds the eye height and the third-person distance as the world was drawn this frame.
  */
 public final class GameWorldView implements WorldView {
 
@@ -81,15 +82,17 @@ public final class GameWorldView implements WorldView {
         Vec3d offset = ActiveRenderInfo.getCameraPosition();
         float yaw = (float) lerp(partial, view.prevRotationYaw, view.rotationYaw);
         float pitch = (float) lerp(partial, view.prevRotationPitch, view.rotationPitch);
+        float roll = CameraRoll.degrees();
         if (client.gameSettings.thirdPersonView == 2) {
             yaw += 180F;
             pitch = -pitch;
+            roll = -roll;
         }
         double fov = renderFov > 0 ? renderFov : GameScreens.fov();
         return new CameraPose(lerp(partial, view.lastTickPosX, view.posX) + offset.x,
                 lerp(partial, view.lastTickPosY, view.posY) + offset.y,
                 lerp(partial, view.lastTickPosZ, view.posZ) + offset.z,
-                yaw, pitch, fov, guiWidth, guiHeight);
+                yaw, pitch, roll, fov, guiWidth, guiHeight);
     }
 
     @Override

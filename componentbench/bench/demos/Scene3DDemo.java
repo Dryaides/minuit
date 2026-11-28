@@ -4,13 +4,13 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Mesh3D;
-import dev.dryaides.minuit.Scene3DComponent;
-import dev.dryaides.minuit.VoxelModel;
+import dev.dryaides.minuit.draw.Mesh3D;
+import dev.dryaides.minuit.widget.Scene3DComponent;
+import dev.dryaides.minuit.draw.VoxelModel;
 import java.util.Random;
 
 /**
@@ -470,7 +470,7 @@ public final class Scene3DDemo implements Demo {
 
         stage.state("hidden_takes_nothing", W, 44, s -> {
             Scene3DComponent v = s.add(new Scene3DComponent(new Box("v", VX, 4, 80, 36)).model(crate()));
-            v.visible = false;
+            v.visible(false);
             s.drag(20, 20, 40, 20);
             s.settle(0);
         });

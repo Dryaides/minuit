@@ -3,11 +3,11 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DonutChartComponent;
+import dev.dryaides.minuit.widget.DonutChartComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.ItemView;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,21 +67,21 @@ public final class DonutChartDemo implements Demo {
 
     /** About how wide the legend is beside the disc: what a pointer needs, not the exact layout. */
     private static int legendW(DonutChartComponent c) {
-        return Math.min(c.w - c.h - 6, 80);
+        return Math.min(c.w() - c.h() - 6, 80);
     }
 
     /** A point in the middle of a slice's arc, on a disc centred in the room the legend leaves. */
     private static int[] onSlice(DonutChartComponent c, int index) {
-        int room = c.w - legendW(c) - 6;
+        int room = c.w() - legendW(c) - 6;
         double turn = (c.arcFrom(index) + c.arcTo(index)) / 2D * 2D * Math.PI;
-        double r = Math.min(room, c.h) / 2D - 6;
-        return new int[] {(int) (c.x + room / 2D + Math.sin(turn) * r), (int) (c.y + c.h / 2D - Math.cos(turn) * r)};
+        double r = Math.min(room, c.h()) / 2D - 6;
+        return new int[] {(int) (c.x() + room / 2D + Math.sin(turn) * r), (int) (c.y() + c.h() / 2D - Math.cos(turn) * r)};
     }
 
     /** A point on a legend row: rows of 10, centred down the box, at its right. */
     private static int[] onRow(DonutChartComponent c, int row) {
-        int shown = Math.min(c.rowCount(), c.h / 10);
-        return new int[] {c.x + c.w - legendW(c) + 10, c.y + (c.h - shown * 10) / 2 + row * 10 + 4};
+        int shown = Math.min(c.rowCount(), c.h() / 10);
+        return new int[] {c.x() + c.w() - legendW(c) + 10, c.y() + (c.h() - shown * 10) / 2 + row * 10 + 4};
     }
 
     @Override
@@ -90,9 +90,9 @@ public final class DonutChartDemo implements Demo {
             DonutChartComponent c = s.add(ores(big()));
         });
 
-        for (dev.dryaides.minuit.SeriesPalette palette : new dev.dryaides.minuit.SeriesPalette[] {dev.dryaides.minuit.SeriesPalette.THEME,
-                dev.dryaides.minuit.SeriesPalette.CONTRAST, dev.dryaides.minuit.SeriesPalette.VIVID,
-                dev.dryaides.minuit.SeriesPalette.PASTEL, dev.dryaides.minuit.SeriesPalette.SHADES}) {
+        for (dev.dryaides.minuit.theme.SeriesPalette palette : new dev.dryaides.minuit.theme.SeriesPalette[] {dev.dryaides.minuit.theme.SeriesPalette.THEME,
+                dev.dryaides.minuit.theme.SeriesPalette.CONTRAST, dev.dryaides.minuit.theme.SeriesPalette.VIVID,
+                dev.dryaides.minuit.theme.SeriesPalette.PASTEL, dev.dryaides.minuit.theme.SeriesPalette.SHADES}) {
             stage.state("series palette " + palette.id().substring("minuit:".length()), W, H, s -> {
                 DonutChartComponent c = s.add(ores(big()).seriesPalette(palette));
             });
@@ -284,7 +284,7 @@ public final class DonutChartDemo implements Demo {
         stage.state("hidden takes nothing", W, H, s -> {
             List<Integer> picks = new ArrayList<>();
             DonutChartComponent c = s.add(ores(big()).onSelect(picks::add));
-            c.visible = false;
+            c.visible(false);
             int[] at = onSlice(c, 0);
             s.click(at[0], at[1]);
         });

@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal.game;
 
-import dev.dryaides.minuit.ItemLookup;
+import dev.dryaides.minuit.widget.ItemLookup;
 import dev.dryaides.minuit.port.mc.GameIds;
 import net.minecraft.locale.Language;
 import net.minecraft.world.item.BlockItem;
@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * The item registry as the kit's {@link ItemLookup}. Read from the registry alone, so it works on the
- * title screen; the lists are built once, on first use, after every mod has registered. Not API.
+ * title screen; the lists are built once, on first use, after every mod has registered.
  */
 public final class GameItems implements ItemLookup {
 
@@ -79,7 +79,7 @@ public final class GameItems implements ItemLookup {
     }
 
     @Override
-    public Wear wear(dev.dryaides.minuit.ItemView item) {
+    public Wear wear(dev.dryaides.minuit.draw.ItemView item) {
         if (!(item.stack() instanceof ItemStack)) {
             return null;
         }

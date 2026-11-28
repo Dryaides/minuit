@@ -11,11 +11,9 @@ public record KeyCodes(int escape, int tab, int enter, int numpadEnter, int back
                        int mouseLeft, int mouseRight, int mouseMiddle,
                        int leftShift, int rightShift, int leftControl, int rightControl, int leftAlt, int rightAlt) {
 
-    /** GLFW's table (the game up to 26.2), until a platform is installed: benches and tests. */
     public static final KeyCodes GLFW = new KeyCodes(256, 258, 257, 335, 259, 261, 268, 269,
             263, 262, 265, 264, 32, 65, 67, 88, 86, 0, 1, 2, 340, 344, 341, 345, 342, 346);
 
-    /** The modifier key {@code code} is, {@link KeyPress.Modifier#NONE} for any other key. */
     public KeyPress.Modifier modifier(int code) {
         if (code == this.leftControl || code == this.rightControl) {
             return KeyPress.Modifier.CONTROL;

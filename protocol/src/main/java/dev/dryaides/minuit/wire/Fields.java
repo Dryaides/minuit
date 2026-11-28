@@ -74,7 +74,7 @@ public final class Fields {
 
     /** The tag of the value a node of {@code kind} sends back: {@link #QUANTITY} for a product, else {@link #VALUE}. */
     public static int valueTag(String kind) {
-        return kind.equals("product") ? QUANTITY : VALUE;
+        return kind.equals("product") ? QUANTITY : kind.equals("footprints") ? FootprintWire.PIECES : VALUE;
     }
 
     private Fields() {
@@ -169,28 +169,40 @@ public final class Fields {
     /** Tag byte 0 item ({@code str id}), or 1 sprite ({@code str id}, {@code varint w}, {@code varint h}). */
     public static byte[] image(Image value) {
         ByteWriter out = new ByteWriter();
+        writeImage(out, value);
+        return out.toBytes();
+    }
+
+    static void writeImage(ByteWriter out, Image value) {
         if (value instanceof Image.Item item) {
             out.u8(0).str(item.id(), Limits.RESOURCE_ID);
         } else {
             Image.Sprite sprite = (Image.Sprite) value;
             out.u8(1).str(sprite.id(), Limits.RESOURCE_ID).varint(sprite.w()).varint(sprite.h());
         }
-        return out.toBytes();
     }
 
     public static Image readImage(byte[] value) {
         ByteReader in = new ByteReader(value);
+        return end(in, readImage(in));
+    }
+
+    static Image readImage(ByteReader in) {
         int tag = in.u8();
-        Image image = switch (tag) {
+        return switch (tag) {
             case 0 -> new Image.Item(in.str(Limits.RESOURCE_ID));
             case 1 -> new Image.Sprite(in.str(Limits.RESOURCE_ID),
                     count(in, Limits.SPRITE_SIZE, "sprite width"), count(in, Limits.SPRITE_SIZE, "sprite height"));
             default -> throw new WireException("image tag " + tag);
         };
-        return end(in, image);
     }
 
     static void writeText(ByteWriter out, Text text, int depth) {
+        writeText(out, text, depth, false);
+    }
+
+    /** {@code hud}: the {@code minuit:hud} styles; else GOOD and BAD go out as the bytes a 2.x client reads. */
+    static void writeText(ByteWriter out, Text text, int depth, boolean hud) {
         if (depth > Limits.TEXT_DEPTH) {
             throw new WireException("text deeper than " + Limits.TEXT_DEPTH);
         }
@@ -198,10 +210,11 @@ public final class Fields {
             out.u8(0).str(lit.text(), Limits.TEXT_CHARS);
         } else {
             Text.Tr tr = (Text.Tr) text;
-            if (tr.style() == Text.Style.PLAIN) {
+            int style = hud ? tr.style().wire() : tr.style().screenWire();
+            if (style == Text.Style.PLAIN.wire()) {
                 out.u8(1);
             } else {
-                out.u8(2).u8(tr.style().wire());
+                out.u8(2).u8(style);
             }
             out.str(tr.key(), Limits.TEXT_CHARS).str(tr.fallback(), Limits.TEXT_CHARS);
             if (tr.args().size() > Limits.TEXT_ARGS) {
@@ -209,7 +222,7 @@ public final class Fields {
             }
             out.varint(tr.args().size());
             for (Text arg : tr.args()) {
-                writeText(out, arg, depth + 1);
+                writeText(out, arg, depth + 1, hud);
             }
         }
     }

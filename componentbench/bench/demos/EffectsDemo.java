@@ -3,29 +3,29 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AccordionComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.AccordionComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CardComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.DrawerComponent;
-import dev.dryaides.minuit.Effect;
-import dev.dryaides.minuit.Effects;
+import dev.dryaides.minuit.widget.CardComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.DrawerComponent;
+import dev.dryaides.minuit.widget.Effect;
+import dev.dryaides.minuit.widget.Effects;
 import dev.dryaides.minuit.Glide;
-import dev.dryaides.minuit.GridComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.ListComponent;
+import dev.dryaides.minuit.widget.GridComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.ListComponent;
 import dev.dryaides.minuit.MotionStyle;
-import dev.dryaides.minuit.On;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.ScrollComponent;
+import dev.dryaides.minuit.widget.On;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
 import dev.dryaides.minuit.Slide;
-import dev.dryaides.minuit.SlotComponent;
-import dev.dryaides.minuit.SurfaceSide;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.WindowComponent;
+import dev.dryaides.minuit.widget.SlotComponent;
+import dev.dryaides.minuit.widget.SurfaceSide;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.WindowComponent;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.showcase.SiteScenes;
 import java.util.List;
@@ -95,7 +95,7 @@ public final class EffectsDemo implements Demo {
         d.open(s.panel());
         s.waitMs(300);
         if (hovered) {
-            s.move(c.x + 20, c.y + 10);
+            s.move(c.x() + 20, c.y() + 10);
         } else {
             s.move(4, 4);
         }
@@ -110,7 +110,7 @@ public final class EffectsDemo implements Demo {
         a.setOpen(0, true);
         s.waitMs(300);
         if (hovered) {
-            s.move(c.x + 20, c.y + 10);
+            s.move(c.x() + 20, c.y() + 10);
         } else {
             s.move(4, 80);
         }
@@ -133,7 +133,7 @@ public final class EffectsDemo implements Demo {
         s.add(win);
         s.move(215, 125);
         win.page(next, Slide.RIGHT);
-        s.move(hovered ? win.x + win.w / 2 : 215, hovered ? win.y + win.h / 2 : 125);
+        s.move(hovered ? win.x() + win.w() / 2 : 215, hovered ? win.y() + win.h() / 2 : 125);
         s.waitMs(100);
         s.settle(0);
     }

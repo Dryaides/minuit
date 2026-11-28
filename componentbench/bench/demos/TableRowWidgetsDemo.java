@@ -2,11 +2,11 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.TableComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.TableComponent;
 import java.util.List;
 import java.util.Map;
 

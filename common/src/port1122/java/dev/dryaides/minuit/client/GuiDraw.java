@@ -1,11 +1,11 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.EntityView;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.RichText;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.EntityView;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.RichText;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
@@ -45,7 +45,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Everything lands in call order and in depth: the game draws a slot's item about 250 deep, so a later
  * fill under it stays hidden until {@link #nextLayer} lifts the matrix.
  *
- * <p>Client only. Never reachable from a class a dedicated server loads.
+ * <p>Never reachable from a class a dedicated server loads.
  */
 public final class GuiDraw extends Draw {
 
@@ -408,6 +408,20 @@ public final class GuiDraw extends Draw {
     @Override
     protected void popPose() {
         GlStateManager.popMatrix();
+    }
+
+    @Override
+    public boolean drawsSegments() {
+        return true;
+    }
+
+    @Override
+    protected boolean pushTurned(float x, float y, float radians, float sx, float sy) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 0F);
+        GlStateManager.rotate((float) Math.toDegrees(radians), 0F, 0F, 1F);
+        GlStateManager.scale(sx, sy, 1F);
+        return true;
     }
 
     @Override

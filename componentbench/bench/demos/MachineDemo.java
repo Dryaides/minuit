@@ -5,16 +5,16 @@ import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.AmountFormat;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PlayerInventoryComponent;
-import dev.dryaides.minuit.ProcessComponent;
-import dev.dryaides.minuit.SideRailComponent;
-import dev.dryaides.minuit.SlotComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.SpecialSlot;
-import dev.dryaides.minuit.TankGaugeComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PlayerInventoryComponent;
+import dev.dryaides.minuit.widget.ProcessComponent;
+import dev.dryaides.minuit.widget.SideRailComponent;
+import dev.dryaides.minuit.widget.SlotComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.widget.SpecialSlot;
+import dev.dryaides.minuit.widget.TankGaugeComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,15 +60,15 @@ public final class MachineDemo implements Demo {
                 .item(ItemView.of("minecraft:sand", 3)));
         ProcessComponent arrow = s.add(new ProcessComponent(new Box("arrow", OX + 56, OY + 35, 22, 15),
                 ProcessComponent.Kind.ARROW));
-        arrow.fraction = progress;
+        arrow.fraction(progress);
         s.add(new SlotComponent(new Box("out", OX + 84, OY + 29, 26, 26))
                 .large().item(ItemView.of("minecraft:iron_ingot", 7)));
         s.add(new SlotComponent(new Box("by", OX + 112, OY + 33, 18, 18))
                 .item(ItemView.of("minecraft:gravel", 2)));
         ProcessComponent flame = s.add(new ProcessComponent(new Box("flame", OX + 134, OY + 70, 14, 14),
                 ProcessComponent.Kind.FLAME));
-        flame.fraction = burn;
-        flame.color = 0xFFE8782A;
+        flame.fraction(burn);
+        flame.color(0xFFE8782A);
         ItemView speed = ItemView.of("minecraft:redstone");
         s.add(new SpecialSlot(new Box("up1", OX + 152, OY + 17, 18, 18)).ghostItem(speed)
                 .item(ItemView.of("minecraft:redstone", 2)));

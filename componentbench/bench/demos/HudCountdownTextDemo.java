@@ -2,9 +2,9 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.HudAnchor;
-import dev.dryaides.minuit.HudCountdown;
-import dev.dryaides.minuit.HudPart;
+import dev.dryaides.minuit.widget.HudAnchor;
+import dev.dryaides.minuit.widget.HudCountdown;
+import dev.dryaides.minuit.widget.HudPart;
 
 /** The countdown's text-only mode: a steady line while the round waits, then the time again. */
 public final class HudCountdownTextDemo implements Demo {

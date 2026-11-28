@@ -1,16 +1,15 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.internal.port.KeyCodes;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,14 +17,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.ToIntFunction;
 
-/**
- * A dev inspector over every minuit panel, on with {@code -Dminuit.inspect=true}: the widget under the pointer
- * gets a card with its class, box, the palette roles it drew with this frame and its keyboard state (stop,
- * cursor, focus); F8 toggles outlines of every widget box, with a red one on each text cut with an ellipsis
- * ({@link LayoutFindings}). The card and outlines go through the panel's
- * {@link dev.dryaides.minuit.OverlayLayer}, so they sit over popups and outside every scissor, and take no input.
- * {@code -Dminuit.inspect.key=<code>} picks another key code for the toggle. Not API.
- */
 public final class Inspector {
     public static final boolean ENABLED = Boolean.getBoolean("minuit.inspect");
     private static final int KEY = Integer.getInteger("minuit.inspect.key", -1);
@@ -35,12 +26,15 @@ public final class Inspector {
     private static final int HOT = 0xFFFFE040;
     private static final int CUT = 0xFFFF2020;
 
-    /** The renderer whose fills and texts are recorded, and the colours the widget being drawn sent. */
     public static Draw target;
     public static Set<Integer> inks;
 
+    public static volatile boolean live;
+
     private static boolean outlines;
     private static final Map<BaseComponent, Set<Integer>> drawn = new IdentityHashMap<>();
+    private static final Map<BaseComponent, Palette> palettes = new IdentityHashMap<>();
+    private static final List<Set<Integer>> held = new ArrayList<>();
 
     private static final String[] ROLE_NAMES = {"frame", "frameDark", "frameLight", "trim", "surface", "surfaceEdge",
             "section", "well", "wellEdge", "text", "textSoft", "textFaint", "raised", "raisedHover", "raisedText",
@@ -69,28 +63,60 @@ public final class Inspector {
         return true;
     }
 
-    /** Before a root panel draws its widgets: forgets the last frame's colours. */
+    public static boolean recording() {
+        return ENABLED || live;
+    }
+
     public static void beginFrame(Draw d) {
         drawn.clear();
+        palettes.clear();
+        held.clear();
+        inks = null;
         target = d;
     }
 
-    /** Records the colours {@code widget} sends until {@link #endWidget}. */
-    public static void beginWidget(BaseComponent widget) {
+    public static void push(BaseComponent widget, Palette palette) {
+        held.add(inks);
         inks = drawn.computeIfAbsent(widget, w -> new LinkedHashSet<>());
+        palettes.put(widget, palette);
     }
 
-    public static void endWidget() {
-        inks = null;
+    public static void pop() {
+        inks = held.isEmpty() ? null : held.remove(held.size() - 1);
     }
 
-    /** A widget that holds widgets of its own the inspector cannot see through {@code stops()}: a stage view. */
+    public static Set<Integer> inksOf(BaseComponent widget) {
+        return drawn.get(widget);
+    }
+
+    public static Palette paletteOf(BaseComponent widget) {
+        return palettes.get(widget);
+    }
+
+    public static Found find(PanelComponent panel, int mx, int my, BaseComponent skip) {
+        Walk walk = new Walk();
+        walk.skip = skip;
+        walk.widgets(panel.widgets(), 0, 0, 1F);
+        for (int i = walk.hits.size() - 1; i >= 0; i--) {
+            Hit h = walk.hits.get(i);
+            if (h.over(mx, my)) {
+                List<BaseComponent> up = new ArrayList<>();
+                for (Hit p = h.parent; p != null; p = p.parent) {
+                    up.add(p.widget);
+                }
+                return new Found(h.widget, up, h.x0, h.y0, h.x1, h.y1);
+            }
+        }
+        return null;
+    }
+
+    public record Found(BaseComponent widget, List<BaseComponent> holders, int x0, int y0, int x1, int y1) {
+    }
+
     public interface Host {
-        /** Hands the held widgets to {@code walk} with the screen transform they draw under. */
         void inspect(Walk walk);
     }
 
-    /** One widget found under a root panel, its box in screen pixels clipped to the hosts above it. */
     private static final class Hit {
         final BaseComponent widget;
         final Hit parent;
@@ -98,6 +124,9 @@ public final class Inspector {
         final int y0;
         final int x1;
         final int y1;
+        float ox;
+        float oy;
+        float scale = 1F;
 
         Hit(BaseComponent widget, Hit parent, int x0, int y0, int x1, int y1) {
             this.widget = widget;
@@ -109,17 +138,31 @@ public final class Inspector {
         }
 
         boolean over(int mx, int my) {
-            return mx >= this.x0 && mx < this.x1 && my >= this.y0 && my < this.y1;
+            return mx >= this.x0 && mx < this.x1 && my >= this.y0 && my < this.y1
+                    && this.widget.isOver((mx - this.ox) / this.scale, (my - this.oy) / this.scale);
         }
     }
 
-    /** The widgets of a panel and of every host and scroll box inside it, parents before their children. */
     public static final class Walk {
         private final List<Hit> hits = new ArrayList<>();
-        private final Set<BaseComponent> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Map<BaseComponent, Hit> placed = new IdentityHashMap<>();
         private Hit parent;
+        private BaseComponent skip;
 
-        /** Adds {@code widgets} drawn at {@code origin + local * scale}, inside the host being walked. */
+        private boolean held(BaseComponent w) {
+            for (Hit h = this.parent; h != null; h = h.parent) {
+                if (h.widget == w) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void inside(List<? extends BaseComponent> widgets) {
+            Hit host = this.parent;
+            widgets(widgets, host == null ? 0F : host.ox, host == null ? 0F : host.oy, host == null ? 1F : host.scale);
+        }
+
         public void widgets(List<? extends BaseComponent> widgets, float ox, float oy, float scale) {
             for (BaseComponent w : new ArrayList<>(widgets)) {
                 add(w, ox, oy, scale);
@@ -127,13 +170,22 @@ public final class Inspector {
         }
 
         private void add(BaseComponent w, float ox, float oy, float s) {
-            if (w == null || !w.visible || !this.seen.add(w)) {
+            if (w == null || w == this.skip || !w.visible()) {
                 return;
             }
-            int x0 = Math.round(ox + w.x * s);
-            int y0 = Math.round(oy + w.y * s);
-            int x1 = Math.round(ox + (w.x + w.w) * s);
-            int y1 = Math.round(oy + (w.y + w.h) * s);
+            Hit before = this.placed.get(w);
+            if (before != null) {
+                // a widget listed flat by its panel and again by the container that draws it belongs to the container,
+                // so it must come after it in the list, where the pick looks first
+                if (this.parent == null || held(w)) {
+                    return;
+                }
+                this.hits.remove(before);
+            }
+            int x0 = Math.round(ox + w.x() * s);
+            int y0 = Math.round(oy + w.y() * s);
+            int x1 = Math.round(ox + (w.x() + w.w()) * s);
+            int y1 = Math.round(oy + (w.y() + w.h()) * s);
             Hit up = this.parent;
             if (up != null) {
                 x0 = Math.max(x0, up.x0);
@@ -145,10 +197,18 @@ public final class Inspector {
                 }
             }
             Hit hit = new Hit(w, up, x0, y0, x1, y1);
+            this.placed.put(w, hit);
+            hit.ox = ox;
+            hit.oy = oy;
+            hit.scale = s;
             this.hits.add(hit);
             this.parent = hit;
             if (w instanceof ScrollComponent) {
                 widgets(((ScrollComponent) w).children(), ox, oy, s);
+            } else if (w instanceof dev.dryaides.minuit.widget.SectionComponent section) {
+                widgets(section.children(), ox, oy, s);
+            } else if (w instanceof dev.dryaides.minuit.widget.StackComponent stack) {
+                widgets(stack.children(), ox, oy, s);
             } else if (w instanceof Host) {
                 ((Host) w).inspect(this);
             }
@@ -161,7 +221,6 @@ public final class Inspector {
         }
     }
 
-    /** Queues the outlines and the card of the widget under the pointer on the panel's layer. */
     public static void queue(Draw d, PanelComponent panel, Theme theme, int mx, int my) {
         target = null;
         inks = null;
@@ -225,11 +284,11 @@ public final class Inspector {
         while (type.getSimpleName().isEmpty() && type.getSuperclass() != null) {
             type = type.getSuperclass();
         }
-        lines.add(type.getName().replace("dev.dryaides.minuit.", ""));
-        lines.add("box " + w.x + "," + w.y + " " + w.w + "x" + w.h);
+        lines.add(type.getName().replace("dev.dryaides.minuit.", "").replaceFirst("^(?:widget|theme|draw)\\.", ""));
+        lines.add("box " + w.x() + "," + w.y() + " " + w.w() + "x" + w.h());
         boolean stop = panel.stops().contains(w);
         lines.add((stop ? "stop" : "no stop") + (panel.cursor() == w ? ", cursor" : "")
-                + (panel.focus() == w ? ", focus" : "") + (w.active ? "" : ", inactive"));
+                + (panel.focus() == w ? ", focus" : "") + (w.active() ? "" : ", inactive"));
         Set<Integer> inks = null;
         for (Hit h = hit; h != null && inks == null; h = h.parent) {
             inks = drawn.get(h.widget);

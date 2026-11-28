@@ -1,8 +1,8 @@
 package dev.dryaides.minuit.port.mc;
 
 import dev.dryaides.minuit.HeldKeys;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import dev.dryaides.minuit.UiSound;
 import dev.dryaides.minuit.internal.SoundCues;
 import dev.dryaides.minuit.internal.port.KeyCodes;
@@ -13,7 +13,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** The game's keys, sounds, clipboard and links as core's hooks want them. Client only, not API. */
+/** The game's keys, sounds, clipboard and links as core's hooks want them. */
 public final class GameInput {
 
     /** GLFW's own constants: 1.16.5's {@code InputConstants} maps them but has no {@code KEY_} fields. */
@@ -38,6 +38,11 @@ public final class GameInput {
         @Override
         public boolean shift() {
             return Screen.hasShiftDown();
+        }
+
+        @Override
+        public boolean alt() {
+            return Screen.hasAltDown();
         }
     };
 

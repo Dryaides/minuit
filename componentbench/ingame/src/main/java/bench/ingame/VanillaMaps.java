@@ -1,7 +1,7 @@
 package bench.ingame;
 
-import dev.dryaides.minuit.MapMarker;
-import dev.dryaides.minuit.MapSource;
+import dev.dryaides.minuit.widget.MapMarker;
+import dev.dryaides.minuit.widget.MapSource;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;

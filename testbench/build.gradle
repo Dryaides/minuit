@@ -1,8 +1,5 @@
-// The site's still renders, run headless on the box (remotebuild.py) or here:
+// The site's still renders, run headless:
 //   ./gradlew :testbench:siteRenders -Psite_dir=<site worktree> [-Pmc_version=26.1.2]
-// SiteExport (in the site worktree's bench/) draws only its FALLBACK_LOOKS; the jar of the result is
-// core/build/libs/minuit-site-renders-<mc>-x.jar, where remotebuild --fetch collects it.
-// Not part of the mod build: nothing here goes into a mod jar.
 
 plugins {
     id 'java'
@@ -24,13 +21,11 @@ tasks.withType(JavaCompile).configureEach {
 evaluationDependsOn(':core')
 evaluationDependsOn(':protocol')
 
-// Sources by file: every bench class sits in the default package beside the mod and the scenes (SiteScenes,
-// SlotScenes, McScenes) in core (internal/showcase), so the benches compile from this repo alone. Only
-// siteRenders needs the site worktree, for SiteExport and the gallery scenes (site/GalleryScenes).
+// Only siteRenders needs the site worktree (SiteExport and site/GalleryScenes).
 sourceSets.main.java.srcDirs = []
 tasks.named('compileJava') {
     source(fileTree("$rootDir/testbench") { include '*.java' })
-    source(fileTree("$rootDir/componentbench/bench") { include 'api/*.java', 'demos/*.java', 'access/dev/dryaides/minuit/BenchAccess.java' })
+    source(fileTree("$rootDir/componentbench/bench") { include 'api/*.java', 'demos/*.java', 'access/dev/dryaides/minuit/widget/BenchAccess.java' })
     if (siteRoot) {
         source(fileTree("$siteRoot/bench") { include 'SiteExport.java', 'site/*.java' })
     }
@@ -47,7 +42,6 @@ dependencies {
 def texcp = layout.buildDirectory.dir('site-texcp')
 def renderRoot = layout.buildDirectory.dir('site-renders/www')
 
-// The item textures the scenes show, and the component bench's pictures, as /assets/<ns>/... on the classpath.
 def siteTex = tasks.register('siteTex', Sync) {
     from("$siteRoot/www/data/tex") { include '*/textures/**', 'minuit_components_bench/**' ; into 'assets' }
     from("$rootDir/componentbench/bench/images") { include '*.png'; into 'assets/minuit_components_bench/textures/bench' }
@@ -90,7 +84,6 @@ tasks.register('siteRenders', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
 }
 
-// The jar is the way back: remotebuild --fetch copies jars from core/build/libs whose name holds -<mc>-.
 tasks.register('siteRendersJar', Jar) {
     group = 'site'
     dependsOn 'siteRenders'

@@ -15,6 +15,7 @@ public final class WirePayload {
     public static final ResourceLocation HELLO = id(Channels.HELLO);
     public static final ResourceLocation SCREEN = id(Channels.SCREEN);
     public static final ResourceLocation INPUT = id(Channels.INPUT);
+    public static final ResourceLocation HUD = id(Channels.HUD);
 
     /** The payload of {@code bytes} on {@code channel}, one of {@code Channels}' paths. */
     public static WirePayload of(String channel, byte[] bytes) {

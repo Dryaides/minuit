@@ -3,12 +3,12 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AtlasIcon;
+import dev.dryaides.minuit.draw.AtlasIcon;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SideRailComponent;
-import dev.dryaides.minuit.SideRailComponent.Edge;
+import dev.dryaides.minuit.widget.SideRailComponent;
+import dev.dryaides.minuit.widget.SideRailComponent.Edge;
 
 public final class SideRailDemo implements Demo {
 

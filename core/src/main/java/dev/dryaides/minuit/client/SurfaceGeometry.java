@@ -1,30 +1,18 @@
 package dev.dryaides.minuit.client;
 
-/**
- * Where a {@link WorldTag.Mode#SURFACE} tag lies on its block face and where the crosshair ray meets it. Plain
- * doubles, world coordinates. The face's axes come from {@link WorldAnchor.Face}: n outward, u left to right and
- * v bottom to top as seen from outside, u x v = n.
- */
 final class SurfaceGeometry {
 
     private SurfaceGeometry() {
     }
 
-    /** Width on the face in blocks: {@link WorldTag#worldWidth}, else one tag pixel per block texel. */
     static double width(WorldTag t) {
         return t.worldWidth > 0 ? t.worldWidth : t.width() / 16.0;
     }
 
-    /** Height on the face in blocks, keeping the content's aspect. */
     static double height(WorldTag t) {
         return width(t) * t.height() / Math.max(1, t.width());
     }
 
-    /**
-     * The four corners of a {@code w} by {@code h} block rectangle centred on the face anchor {@code a}, into
-     * {@code out[12]}: bottom-left, bottom-right, top-right, top-left as seen from outside, so counter-clockwise
-     * from the front. Texture v runs down: their uv are (0, 1), (1, 1), (1, 0), (0, 0).
-     */
     static void corners(WorldAnchor a, double w, double h, double[] out) {
         WorldAnchor.Face f = a.face;
         double out1 = 0.5 + a.lift;
@@ -46,11 +34,6 @@ final class SurfaceGeometry {
         out[at + 2] = cz + f.uz * su + f.vz * sv;
     }
 
-    /**
-     * The distance along the ray from the eye (ex, ey, ez), direction (dx, dy, dz) of length 1, to the
-     * {@code w} by {@code h} rectangle on face anchor {@code a}; -1 when it misses or meets the face from behind.
-     * On a hit, {@code uv[0]} is 0 to 1 left to right and {@code uv[1]} 0 to 1 top to bottom, as on the texture.
-     */
     static double hit(WorldAnchor a, double w, double h, double ex, double ey, double ez,
                       double dx, double dy, double dz, double[] uv) {
         WorldAnchor.Face f = a.face;
@@ -77,6 +60,35 @@ final class SurfaceGeometry {
         uv[0] = across / w + 0.5;
         uv[1] = 0.5 - up / h;
         return t;
+    }
+
+    /**
+     * The rotation that takes x to the face's u, y to its v and z to its normal: yaw degrees about +Y applied after
+     * pitch degrees about +X, both right-handed, into {@code out[0]} (yaw) and {@code out[1]} (pitch).
+     */
+    static void frame(WorldAnchor.Face f, float[] out) {
+        double pitch = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -f.ny))));
+        double yaw;
+        if (Math.abs(f.ny) < 0.5) {
+            yaw = Math.toDegrees(Math.atan2(f.nx, f.nz));
+        } else if (f.ny > 0) {
+            yaw = Math.toDegrees(Math.atan2(-f.vx, -f.vz));
+        } else {
+            yaw = Math.toDegrees(Math.atan2(f.vx, f.vz));
+        }
+        out[0] = (float) yaw;
+        out[1] = (float) pitch;
+    }
+
+    static void point(WorldAnchor a, double w, double h, int tw, int th, double px, double py, double above,
+                      double[] out) {
+        WorldAnchor.Face f = a.face;
+        double out1 = 0.5 + a.lift + above;
+        double su = px / Math.max(1, tw) * w - w / 2;
+        double sv = h / 2 - py / Math.max(1, th) * h;
+        out[0] = a.x + 0.5 + f.nx * out1 + f.ux * (a.u - 0.5 + su) + f.vx * (a.v - 0.5 + sv);
+        out[1] = a.y + 0.5 + f.ny * out1 + f.uy * (a.u - 0.5 + su) + f.vy * (a.v - 0.5 + sv);
+        out[2] = a.z + 0.5 + f.nz * out1 + f.uz * (a.u - 0.5 + su) + f.vz * (a.v - 0.5 + sv);
     }
 
     /** The view direction of yaw and pitch in the game's convention (yaw 0 looks along +Z, pitch up is negative). */

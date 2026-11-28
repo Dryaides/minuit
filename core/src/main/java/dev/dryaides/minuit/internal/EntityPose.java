@@ -9,19 +9,12 @@ package dev.dryaides.minuit.internal;
  */
 public record EntityPose(float size, float tilt, float pivotX, float pivotY, float pivotZ) {
 
-    /** Degrees the preview may tilt either way; {@code EntityPreviewComponent} clamps to it. */
     public static final float MAX_PITCH = 30F;
 
-    /** Share of the box the model may fill, on each axis. */
     public static final float FILL = 0.9F;
 
-    /**
-     * True: the model fits its bounding cylinder at the worst tilt, so its size never changes while the user
-     * turns it. False: it fits the current yaw and pitch, and grows and shrinks as it turns.
-     */
     public static final boolean FIXED_WHILE_TURNING = true;
 
-    /** Blocks above the hitbox the model may reach (hair, hat, a model taller than its box). */
     private static final float HEAD_ROOM = 0.25F;
 
     /**
@@ -30,7 +23,6 @@ public record EntityPose(float size, float tilt, float pivotX, float pivotY, flo
      */
     private static final float REACH = 1.7F;
 
-    /** Fits the recorded model; the caller checks {@link ModelBounds#usable()} first and uses {@link #ofHitbox} if not. */
     public static EntityPose of(int x0, int y0, int x1, int y1, ModelBounds model, float yaw, float pitch) {
         float tilt = (float) Math.toRadians(-pitch);
         float h = model.halfHeight();
@@ -50,7 +42,6 @@ public record EntityPose(float size, float tilt, float pivotX, float pivotY, flo
         return new EntityPose(size, tilt, model.centreX(), model.centreY(), model.centreZ());
     }
 
-    /** The fit from the hitbox alone, for an entity whose model could not be recorded. */
     public static EntityPose ofHitbox(int x0, int y0, int x1, int y1, float boxWidth, float boxHeight, float pitch) {
         float span = Math.max(0.1F, boxHeight) + HEAD_ROOM;
         float size = Math.min((y1 - y0) * 0.8F / span, (x1 - x0) * 0.9F / (Math.max(0.1F, boxWidth) * REACH));

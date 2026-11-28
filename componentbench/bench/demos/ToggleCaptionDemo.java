@@ -2,10 +2,10 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
 
 /** ToggleComponent.caption (a faint second line) and reasonCaption (why a widget is off, under it). */
 public final class ToggleCaptionDemo implements Demo {

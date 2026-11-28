@@ -1,6 +1,5 @@
 // A dev mod: every demo of bench/demos in a MinuitScreen, on a minuit 26.3 Fabric jar.
 // Run it through ../build.py ingame <tasks>, which uses the repo's Gradle wrapper.
-// The new components live in core, so the jar must be built from this branch first:
 // gradlew :fabric:build -Pmc_version=26.3 at the repo root, then -PminuitJar=<that jar>.
 plugins {
     id "net.fabricmc.fabric-loom" version "1.19.3"
@@ -9,7 +8,6 @@ plugins {
 group = "dev.dryaides.minuit.bench"
 version = "0"
 
-// Game, loader and Fabric API versions come from the repo's 26.3 properties.
 def versions = new Properties()
 file("../../gradle/versions/26.3.properties").withInputStream { versions.load(it) }
 
@@ -45,7 +43,6 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 
-// The list of demos the screen shows: the game has no folder to scan.
 def demoList = tasks.register("demoList") {
     def out = layout.buildDirectory.file("generated/bench-demos.txt")
     def dir = file("../bench/demos")
@@ -69,7 +66,6 @@ def makeImages = tasks.register("makeImages", Exec) {
 processResources {
     dependsOn(makeImages)
     from(demoList)
-    // The bench's test pictures, at the id the demos use: minuit_components_bench:textures/bench/<file>.
     from("../bench/images") {
         include "*.png"
         into "assets/minuit_components_bench/textures/bench"

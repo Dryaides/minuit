@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Atlas sprites on 1.21.1: the GUI atlas through {@code blitSprite} (its .mcmeta nine-slices, so packs
- * restyle it), any other atlas through {@code ModelManager.getAtlas}. 1.20.1 has no GUI atlas. Client only, not API.
+ * restyle it), any other atlas through {@code ModelManager.getAtlas}. 1.20.1 has no GUI atlas.
  */
 public final class GameSprites {
 

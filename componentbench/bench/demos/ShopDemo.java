@@ -3,25 +3,25 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BalanceComponent;
+import dev.dryaides.minuit.widget.BalanceComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CardComponent;
-import dev.dryaides.minuit.Cart;
-import dev.dryaides.minuit.CartComponent;
-import dev.dryaides.minuit.CheckoutComponent;
-import dev.dryaides.minuit.Currency;
-import dev.dryaides.minuit.DialogComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.Product;
-import dev.dryaides.minuit.PressStyle;
-import dev.dryaides.minuit.ProductCardComponent;
-import dev.dryaides.minuit.ProductCellComponent;
-import dev.dryaides.minuit.ShopFilter;
-import dev.dryaides.minuit.ShopFilterBar;
-import dev.dryaides.minuit.ShopToast;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.ToastComponent;
+import dev.dryaides.minuit.widget.CardComponent;
+import dev.dryaides.minuit.widget.Cart;
+import dev.dryaides.minuit.widget.CartComponent;
+import dev.dryaides.minuit.widget.CheckoutComponent;
+import dev.dryaides.minuit.widget.Currency;
+import dev.dryaides.minuit.widget.DialogComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.Product;
+import dev.dryaides.minuit.theme.PressStyle;
+import dev.dryaides.minuit.widget.ProductCardComponent;
+import dev.dryaides.minuit.widget.ProductCellComponent;
+import dev.dryaides.minuit.widget.ShopFilter;
+import dev.dryaides.minuit.widget.ShopFilterBar;
+import dev.dryaides.minuit.widget.ShopToast;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.ToastComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -113,7 +113,7 @@ public final class ShopDemo implements Demo {
             shop.changed();
             ProductCardComponent apple = shop.cards.get(1);
             s.move(0, 0); // one frame, so the footer buttons sit where they are drawn
-            s.click(apple.buttons().get(0).x + 4, apple.buttons().get(0).y + 4);
+            s.click(apple.buttons().get(0).x() + 4, apple.buttons().get(0).y() + 4);
             s.move(60, 70);
         });
         stage.state("shop: not enough funds", 420, 228, s -> {
@@ -128,14 +128,14 @@ public final class ShopDemo implements Demo {
         stage.state("filter: default bar over the catalogue", 420, 144, s -> filtered(s, new ShopFilter(), 500));
         stage.state("filter: cheapest first, in stock, affordable", 420, 144, s -> {
             ShopFilter filter = new ShopFilter();
-            filter.sort = ShopFilter.Sort.PRICE_UP;
-            filter.inStockOnly = true;
-            filter.affordableOnly = true;
+            filter.sort(ShopFilter.Sort.PRICE_UP);
+            filter.inStockOnly(true);
+            filter.affordableOnly(true);
             filtered(s, filter, 200);
         });
         stage.state("filter: search with no match", 420, 144, s -> {
             ShopFilter filter = new ShopFilter();
-            filter.query = "zzz";
+            filter.query("zzz");
             filtered(s, filter, 500);
         });
 
@@ -150,7 +150,7 @@ public final class ShopDemo implements Demo {
             ProductCardComponent card = s.add(new ProductCardComponent(new Box("c", 8, 8, 108, CARD_H), SWORD, EMERALDS)
                     .onBuy("Buy", p -> { }));
             s.move(0, 0);
-            s.move(card.buttons().get(0).x + 4, card.buttons().get(0).y + 4);
+            s.move(card.buttons().get(0).x() + 4, card.buttons().get(0).y() + 4);
         });
 
         stage.state("cart: stepper at the stock", 184, 140, s -> {

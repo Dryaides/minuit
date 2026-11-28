@@ -1,10 +1,11 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.Incubating;
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.port.CameraPose;
 import dev.dryaides.minuit.internal.port.SurfaceSink;
 import dev.dryaides.minuit.internal.port.WorldView;
@@ -37,7 +38,6 @@ public final class WorldTags {
     private static final double[] POINT = new double[3];
     private static final Map<String, Integer> BUDGETS = new ConcurrentHashMap<>();
     private static volatile boolean inLevel;
-    /** Set once a port's world pass ran: SURFACE tags are then drawn flat, else as billboards. */
     static volatile boolean surfaceHost;
 
     private WorldTags() {
@@ -134,13 +134,11 @@ public final class WorldTags {
         return themes.apply(modId);
     }
 
-    /** The budget of this mod, or 0 for none. */
     static int budgetOf(String modId) {
         Integer n = BUDGETS.get(modId);
         return n == null ? 0 : n;
     }
 
-    // Port entry points. The port side calls these; see WorldView for what it supplies.
 
     /** True while any tag exists: the world layer must then call {@code BubbleFrame.draw} even with no bubble said. */
     @Internal
@@ -286,8 +284,32 @@ public final class WorldTags {
         }
     }
 
+    /**
+     * The mouse wheel turned by {@code amount} (positive away from the player). True when the aimed surface tag's
+     * content took it at the hit pixel: the port then keeps the hotbar where it is.
+     */
+    @Internal
+    public static boolean scroll(double amount) {
+        WorldTag t = aimed;
+        BaseComponent c = t == null || !t.flat ? null : t.content;
+        return c != null && c.mouseScrolled(t.hoverX + c.x(), t.hoverY + c.y(), amount);
+    }
+
     private static boolean click(boolean attack) {
         WorldTag t = aimed;
-        return t != null && t.onClick != null && t.onClick.test(new WorldClick(t, attack));
+        if (t == null) {
+            return false;
+        }
+        BaseComponent c = t.flat ? t.content : null;
+        if (c != null) {
+            double mx = t.hoverX + c.x();
+            double my = t.hoverY + c.y();
+            boolean took = c.mouseClicked(mx, my, 0);
+            took |= c.mouseReleased(mx, my, 0);
+            if (took) {
+                return true;
+            }
+        }
+        return t.onClick != null && t.onClick.test(new WorldClick(t, attack));
     }
 }

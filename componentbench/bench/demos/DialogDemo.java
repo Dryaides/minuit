@@ -4,16 +4,16 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DialogComponent;
-import dev.dryaides.minuit.DropdownComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DialogComponent;
+import dev.dryaides.minuit.widget.DropdownComponent;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.Slide;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.List;
 
 /**
@@ -100,7 +100,7 @@ public final class DialogDemo implements Demo {
         stage.state("disabled blocks", W, H, s -> {
             Rig r = new Rig(s);
             DialogComponent d = r.open(r.confirm());
-            d.active = false;
+            d.active(false);
             s.key(InputKey.ENTER);
             s.key(InputKey.ESCAPE);
             s.click(centreX(BenchAccess.cardBox(d)), BenchAccess.cardBox(d).bottom() - 20);
@@ -138,7 +138,7 @@ public final class DialogDemo implements Demo {
                     .cancelAction(0).defaultAction(2);
             r.open(d);
             Box c = BenchAccess.cardBox(d);
-            s.click(c.x() + 30, field.y + 8);
+            s.click(c.x() + 30, field.y() + 8);
             s.type("Base");
             StringBuilder seen = new StringBuilder();
             for (int i = 0; i < 4; i++) {
@@ -188,7 +188,7 @@ public final class DialogDemo implements Demo {
                     .action("Cancel", ButtonComponent.Role.SECONDARY, r.logs("cancel"))
                     .action("Rename", ButtonComponent.Role.PRIMARY, () -> r.log += "rename:" + name[0] + " ")
                     .cancelAction(0).defaultAction(1));
-            s.click(field.x + 20, field.y + 8);
+            s.click(field.x() + 20, field.y() + 8);
             s.type("Moss");
             s.key(InputKey.ENTER);
         });
@@ -313,7 +313,7 @@ public final class DialogDemo implements Demo {
             Rig r = new Rig(s);
             int[] ticks = {0};
             BaseComponent child = new BaseComponent(new Box("child", 0, 0, 200, 10)) {
-                @Override protected void render(dev.dryaides.minuit.Draw d, dev.dryaides.minuit.Theme t, int mx, int my, boolean hovered) {
+                @Override protected void render(dev.dryaides.minuit.draw.Draw d, dev.dryaides.minuit.theme.Theme t, int mx, int my, boolean hovered) {
                     d.text("ticks " + ticks[0], x, y, t.palette().text());
                 }
                 @Override public void tick() { ticks[0]++; }
@@ -324,9 +324,9 @@ public final class DialogDemo implements Demo {
         stage.state("visible false lets input by", W, H, s -> {
             Rig r = new Rig(s);
             DialogComponent d = r.open(r.confirm());
-            d.visible = false;
+            d.visible(false);
             s.click(50, 18);
-            d.visible = true;
+            d.visible(true);
             s.waitMs(50);
             s.key(InputKey.ESCAPE);
         });
@@ -354,25 +354,25 @@ public final class DialogDemo implements Demo {
             int[] picked = {0};
             DropdownComponent drop = new DropdownComponent(new Box("pick", 0, 0, 200, 16), "Difficulty", 50, 200,
                     widget -> holder[0].showOverlay(widget));
-            drop.lines = List.of(
+            drop.lines(List.of(
                     new DropdownComponent.Entry("Easy", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 1),
-                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 2));
+                    new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> picked[0] = 2)));
             holder[0] = new DialogComponent(AREA).title("New world").message("Pick how hard it is.").content(drop)
                     .action("Create", ButtonComponent.Role.PRIMARY, r.logs("create"));
             DialogComponent d = r.open(holder[0]);
-            s.click(drop.x + 40, drop.y + 8);
+            s.click(drop.x() + 40, drop.y() + 8);
             s.key(InputKey.ESCAPE);
-            s.click(drop.x + 40, drop.y + 8);
-            s.click(drop.x + 20, drop.y + 26);
-            s.click(drop.x + 40, drop.y + 8);
+            s.click(drop.x() + 40, drop.y() + 8);
+            s.click(drop.x() + 20, drop.y() + 26);
+            s.click(drop.x() + 40, drop.y() + 8);
         });
         stage.state("dropdown hover row", W, H, s -> {
             Rig r = new Rig(s);
             DropdownComponent[] drop = new DropdownComponent[1];
             DialogComponent d = r.open(dropdownDialog(r, drop));
-            s.click(drop[0].x + 40, drop[0].y + 8);
+            s.click(drop[0].x() + 40, drop[0].y() + 8);
             s.waitMs(SETTLED);
-            s.move(drop[0].x + 40, drop[0].y + 34);
+            s.move(drop[0].x() + 40, drop[0].y() + 34);
             s.settle(200);
         });
         // the pointer sits lower here: a family with a bleed under the button shifts the rows down
@@ -380,9 +380,9 @@ public final class DialogDemo implements Demo {
             Rig r = new Rig(s);
             DropdownComponent[] drop = new DropdownComponent[1];
             DialogComponent d = r.open(dropdownDialog(r, drop));
-            s.click(drop[0].x + 40, drop[0].y + 8);
+            s.click(drop[0].x() + 40, drop[0].y() + 8);
             s.waitMs(SETTLED);
-            s.move(drop[0].x + 40, drop[0].y + 38);
+            s.move(drop[0].x() + 40, drop[0].y() + 38);
             s.settle(200);
         });
     }
@@ -391,10 +391,10 @@ public final class DialogDemo implements Demo {
         DialogComponent[] holder = new DialogComponent[1];
         DropdownComponent drop = new DropdownComponent(new Box("pick", 0, 0, 200, 16), "Difficulty", 50, 200,
                 widget -> holder[0].showOverlay(widget));
-        drop.lines = List.of(
+        drop.lines(List.of(
                 new DropdownComponent.Entry("Easy", "", "", "", DropdownComponent.State.SELECTED, -1F, List.of(), () -> { }),
                 new DropdownComponent.Entry("Hard", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> { }),
-                new DropdownComponent.Entry("Locked", "", "", "", DropdownComponent.State.DISABLED, -1F, List.of(), () -> { }));
+                new DropdownComponent.Entry("Locked", "", "", "", DropdownComponent.State.DISABLED, -1F, List.of(), () -> { })));
         holder[0] = new DialogComponent(AREA).title("New world").message("Pick how hard it is.").content(drop)
                 .action("Create", ButtonComponent.Role.PRIMARY, r.logs("create"));
         out[0] = drop;

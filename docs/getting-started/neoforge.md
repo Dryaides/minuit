@@ -28,7 +28,7 @@ Declare it in `neoforge.mods.toml`:
 [[dependencies.mymod]]
 modId = "minuit"
 type = "required"
-versionRange = "[2.0,3.0)"
+versionRange = "[3.0,4.0)"
 ordering = "NONE"
 side = "BOTH"
 ```

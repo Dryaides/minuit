@@ -4,14 +4,14 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.AtlasIcon;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.draw.AtlasIcon;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.PictureComponent;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.PictureComponent;
+import dev.dryaides.minuit.draw.SpriteIcon;
 
 /** PictureComponent: fits, sampling, items, states, zoom. Pictures are bench/images, all made by MakeImages. */
 public final class PictureDemo implements Demo {

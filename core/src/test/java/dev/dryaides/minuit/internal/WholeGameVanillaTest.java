@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.Themes;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;

@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TimelineComponent;
+import dev.dryaides.minuit.widget.TimelineComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,9 +46,9 @@ public final class TimelineDemo implements Demo {
         });
 
         stage.state("item markers, rows of 18", W, H, s -> {
-            List<dev.dryaides.minuit.ItemView> items = List.of(dev.dryaides.minuit.ItemView.of("minecraft:diamond"),
-                    dev.dryaides.minuit.ItemView.of("minecraft:iron_ingot", 12), dev.dryaides.minuit.ItemView.of("minecraft:bread"),
-                    dev.dryaides.minuit.ItemView.of("minecraft:torch", 64), dev.dryaides.minuit.ItemView.of("minecraft:stone"));
+            List<dev.dryaides.minuit.draw.ItemView> items = List.of(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond"),
+                    dev.dryaides.minuit.draw.ItemView.of("minecraft:iron_ingot", 12), dev.dryaides.minuit.draw.ItemView.of("minecraft:bread"),
+                    dev.dryaides.minuit.draw.ItemView.of("minecraft:torch", 64), dev.dryaides.minuit.draw.ItemView.of("minecraft:stone"));
             TimelineComponent<Event> c = s.add(new TimelineComponent<Event>(box(), Event::title, null, 0, true)
                     .time(Event::when).marker(Event::kind).iconArt(e -> items.get(FIVE.indexOf(e))));
             c.setItems(FIVE);
@@ -57,7 +57,7 @@ public final class TimelineDemo implements Demo {
 
         stage.state("item markers in plain rows (shrunk)", W, H, s -> {
             TimelineComponent<Event> c = s.add(plain(box(), null)
-                    .iconArt(e -> e.kind() == TimelineComponent.Marker.BAD ? null : dev.dryaides.minuit.ItemView.of("minecraft:diamond")));
+                    .iconArt(e -> e.kind() == TimelineComponent.Marker.BAD ? null : dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")));
             s.move(60, 30);
         });
 
@@ -158,7 +158,7 @@ public final class TimelineDemo implements Demo {
 
         stage.state("hidden and tiny", W, 40, s -> {
             TimelineComponent<Event> gone = s.add(plain(new Box("a", 4, 4, 60, 30), null));
-            gone.visible = false;
+            gone.visible(false);
             s.add(plain(new Box("b", 70, 4, 18, 30), null));
             s.add(plain(new Box("c", 94, 4, 60, 10), null));
             s.add(plain(new Box("d", 160, 4, 3, 3), null));

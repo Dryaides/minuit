@@ -2,10 +2,9 @@ package dev.dryaides.minuit.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.TipDelay;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.internal.ContainerTab;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.internal.TipDelay;
+import dev.dryaides.minuit.internal.GameArea;
 import dev.dryaides.minuit.internal.ItemTipTable;
 import net.minecraft.world.item.ItemStack;
 
@@ -41,7 +40,7 @@ public final class ItemTipDraw {
         pose.pushPose();
         pose.translate(0, 0, 400);
         try {
-            DELAY.draw(new GuiDraw(pose), MinuitClient.themedItemTips() ? Themes.byId(ContainerTab.THEME_ID) : null,
+            DELAY.draw(new GuiDraw(pose), MinuitClient.themedItemTips() ? GameArea.TOOLTIPS.look() : null,
                     pick.whole(view), mouseX, mouseY, null);
         } finally {
             pose.popPose();

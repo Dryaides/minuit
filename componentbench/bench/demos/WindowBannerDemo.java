@@ -3,14 +3,14 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AlertComponent;
+import dev.dryaides.minuit.widget.AlertComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.WindowComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.WindowComponent;
 import dev.dryaides.minuit.internal.showcase.SiteScenes;
 import java.util.List;
 
@@ -47,6 +47,12 @@ public final class WindowBannerDemo implements Demo {
             WindowComponent win = window(s);
             win.banner(AlertComponent.Variant.INFO, "You are in room Alpha",
                     new ButtonComponent(new Box("leave", 0, 0, 0, 12), "Leave", () -> { }));
+            s.add(win);
+        });
+        stage.state("title colour and icon", W, H, s -> {
+            WindowComponent win = window(s);
+            win.banner(AlertComponent.Variant.WARNING, "Server restarts in 5 minutes");
+            win.bannerTitleColour(0xFFE0A030).bannerIcon(dev.dryaides.minuit.draw.IconArt.item("minecraft:clock"));
             s.add(win);
         });
         stage.state("invitation, two buttons", W, H, s -> {

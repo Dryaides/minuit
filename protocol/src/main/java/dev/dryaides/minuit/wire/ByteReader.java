@@ -74,6 +74,17 @@ public final class ByteReader {
         return value;
     }
 
+    /** 16 bytes, the most significant first. */
+    public java.util.UUID uuid() {
+        long[] halves = new long[2];
+        for (int i = 0; i < 2; i++) {
+            for (int b = 0; b < 8; b++) {
+                halves[i] = (halves[i] << 8) | u8();
+            }
+        }
+        return new java.util.UUID(halves[0], halves[1]);
+    }
+
     /** The next {@code length} bytes as they are. */
     public byte[] bytes(int length) {
         if (length < 0 || length > bytes.length - at) {

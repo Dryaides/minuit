@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.internal.GamepadInput;
 import org.lwjgl.input.Controller;
 import org.lwjgl.input.Controllers;
@@ -10,8 +10,6 @@ import org.lwjgl.input.Controllers;
  * 1.12.2 runs on LWJGL 2, without GLFW: reads the first gamepad LWJGL's {@link Controllers} list (JInput)
  * and hands it to the screen's host. An XInput pad seen through DirectInput numbers A, B, LB, RB, Back
  * and Start as GLFW does (0, 1, 4, 5, 6, 7); its D-pad is the point-of-view hat.
- *
- * <p>Client only.
  */
 @Internal
 public final class GamepadPoll {

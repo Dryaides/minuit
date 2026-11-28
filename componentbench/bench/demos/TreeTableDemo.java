@@ -2,11 +2,11 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TableComponent;
-import dev.dryaides.minuit.TreeTableComponent;
+import dev.dryaides.minuit.widget.TableComponent;
+import dev.dryaides.minuit.widget.TreeTableComponent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -54,9 +54,9 @@ public final class TreeTableDemo implements Demo {
     public void states(Stage stage) {
 
         stage.state("items", 220, 100, s -> {
-            dev.dryaides.minuit.TreeTableComponent<String> t = s.add(new dev.dryaides.minuit.TreeTableComponent<String>(new Box("t", 6, 6, 208, 88), 18,
+            dev.dryaides.minuit.widget.TreeTableComponent<String> t = s.add(new dev.dryaides.minuit.widget.TreeTableComponent<String>(new Box("t", 6, 6, 208, 88), 18,
                     java.util.List.of("minecraft:bundle", "minecraft:book"), n -> n.equals("minecraft:bundle") ? java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple") : java.util.List.of())
-                    .treeColumn("Name", n -> n.substring(n.indexOf(':') + 1).replace('_', ' '), n -> dev.dryaides.minuit.ItemView.of(n, n.endsWith("log") ? 12 : 1))
+                    .treeColumn("Name", n -> n.substring(n.indexOf(':') + 1).replace('_', ' '), n -> dev.dryaides.minuit.draw.ItemView.of(n, n.endsWith("log") ? 12 : 1))
                     .textColumn("Mod", n -> n.substring(0, n.indexOf(':'))));
             t.expand("minecraft:bundle");
         });
@@ -200,7 +200,7 @@ public final class TreeTableDemo implements Demo {
 
         stage.state("hidden and tiny", W, 40, s -> {
             TreeTableComponent<Task> gone = s.add(new TreeTableComponent<Task>(new Box("a", 4, 4, 60, 30), ROW, ROOTS, Task::kids).treeColumn("Task", Task::name));
-            gone.visible = false;
+            gone.visible(false);
             s.add(new TreeTableComponent<Task>(new Box("b", 70, 4, 40, 30), ROW, ROOTS, Task::kids).treeColumn("Task", Task::name).column("Owner", o -> o.text(Task::owner).fixed(44)));
             s.add(new TreeTableComponent<Task>(new Box("c", 116, 4, 6, 6), ROW, ROOTS, Task::kids).treeColumn("Task", Task::name));
         });

@@ -5,6 +5,8 @@ import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.WorldBubbles;
 import dev.dryaides.minuit.client.WorldTags;
 import dev.dryaides.minuit.internal.BubbleFrame;
+import dev.dryaides.minuit.internal.TileRaster;
+import dev.dryaides.minuit.internal.port.SurfaceSink;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,7 +19,7 @@ import org.joml.Matrix4f;
 
 /**
  * The HUD layer of {@link WorldBubbles} and {@link WorldTags}: draws the 1.21.1 client's {@link GameWorldView}; and
- * the world pass of surface tags. Client only, render thread only.
+ * the world pass of surface tags. Render thread only.
  */
 public final class BubbleLayer {
     /** Below this the quad is hardly seen but its depth would still cut translucent things drawn behind it. */
@@ -41,7 +43,7 @@ public final class BubbleLayer {
      * Surface tags as flat quads on their faces, from the loader's world event after entities. On 1.21.1 the
      * camera's rotation is on the model-view stack there and entities draw with an identity pose, so the quads do
      * too, whatever pose the event carries; {@code camera} is the render camera's position. Map-in-a-frame render
-     * type: depth tested, polygon offset, full bright.
+     * type: depth tested, polygon offset, full bright; a panel's strings follow in the game font.
      */
     public static void surfaces(Vec3 camera) {
         if (WorldTags.surfacesIdle()) {
@@ -52,20 +54,30 @@ public final class BubbleLayer {
         GameWorldView view = new GameWorldView(client, client.getWindow().getGuiScaledWidth(),
                 client.getWindow().getGuiScaledHeight(), partial);
         MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
-        WorldTags.surfaces(view, partial, (texture, argb, corners) -> {
-            ResourceLocation id = GameIds.id(texture);
-            if (id == null || argb >>> 24 < MIN_ALPHA) {
-                return;
+        TileRaster.measure(client.font::width);
+        WorldTags.surfaces(view, partial, new SurfaceSink() {
+            @Override
+            public void quad(String texture, int argb, double[] corners) {
+                ResourceLocation id = GameIds.id(texture);
+                if (id == null || argb >>> 24 < MIN_ALPHA) {
+                    return;
+                }
+                RenderType type = RenderType.textPolygonOffset(id);
+                VertexConsumer vc = buffers.getBuffer(type);
+                int alpha = argb >>> 24;
+                vertex(vc, corners, 0, camera, alpha, 0F, 1F);
+                vertex(vc, corners, 3, camera, alpha, 1F, 1F);
+                vertex(vc, corners, 6, camera, alpha, 1F, 0F);
+                vertex(vc, corners, 9, camera, alpha, 0F, 0F);
+                buffers.endBatch(type);
             }
-            RenderType type = RenderType.textPolygonOffset(id);
-            VertexConsumer vc = buffers.getBuffer(type);
-            int alpha = argb >>> 24;
-            vertex(vc, corners, 0, camera, alpha, 0F, 1F);
-            vertex(vc, corners, 3, camera, alpha, 1F, 1F);
-            vertex(vc, corners, 6, camera, alpha, 1F, 0F);
-            vertex(vc, corners, 9, camera, alpha, 0F, 0F);
-            buffers.endBatch(type);
+
+            @Override
+            public void text(String text, int argb, double[] origin, float yaw, float pitch, float scale) {
+                SurfaceText.draw(client.font, buffers, IDENTITY, camera, text, argb, origin, yaw, pitch, scale);
+            }
         });
+        buffers.endBatch();
     }
 
     private static void vertex(VertexConsumer vc, double[] corners, int at, Vec3 camera, int alpha, float u, float v) {

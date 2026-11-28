@@ -1,8 +1,8 @@
 package dev.dryaides.minuit.internal.showcase;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SettingRowComponent;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.SettingRowComponent;
+import dev.dryaides.minuit.theme.Themes;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

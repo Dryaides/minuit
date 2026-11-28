@@ -1,11 +1,11 @@
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DonutChartComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DonutChartComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
 import java.io.File;
@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The 2.2.0 fixes, one scene each: the donut's tooltip on a slice whose name the centre
+ * The fixes for 2.2.0, one scene each: the donut's tooltip on a slice whose name the centre
  * shows whole (Iron), the text on the six accent fills in light and dark, and a toggle group scrolled 40 px in a
  * scroll box (labels must stay on their buttons).
  *
@@ -69,15 +69,15 @@ public final class FixBench {
     }
 
     private static int[] find(DonutChartComponent donut, String name) {
-        for (int y = donut.y; y < donut.y + donut.h; y++) {
-            for (int x = donut.x; x < donut.x + donut.w; x++) {
+        for (int y = donut.y(); y < donut.y() + donut.h(); y++) {
+            for (int x = donut.x(); x < donut.x() + donut.w(); x++) {
                 List<String> tip = donut.tooltipAt(x, y);
                 if (tip != null && !tip.isEmpty() && tip.get(0).equals(name)) {
                     return new int[] {x, y};
                 }
             }
         }
-        return new int[] {donut.x + donut.w / 4, donut.y + donut.h / 2};
+        return new int[] {donut.x() + donut.w() / 4, donut.y() + donut.h() / 2};
     }
 
     /** A primary button and a toggle group with its first segment on, under each shipped accent. */
@@ -104,7 +104,6 @@ public final class FixBench {
         d.backdrop();
         theme.frame().panel(d, theme.palette(), 0, 0, 240, 80);
         ScrollComponent scroll = new ScrollComponent(new Box("body", 6, 6, 228, 68));
-        scroll.fit = false;
         scroll.add(new ToggleGroupComponent(new Box("variants", 10, 56, 200, 16),
                 List.of("Light", "Dark", "Glass", "Auto"), ToggleGroupComponent.Mode.SINGLE, Set.of(1), on -> { }));
         scroll.add(new ButtonComponent(new Box("accent", 10, 96, 120, 18), "Accent row", () -> { }));

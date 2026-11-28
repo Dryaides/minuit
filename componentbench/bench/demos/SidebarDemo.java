@@ -4,15 +4,15 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ContextMenuComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ContextMenuComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SidebarComponent;
-import dev.dryaides.minuit.SidebarComponent.Group;
-import dev.dryaides.minuit.SidebarComponent.Item;
-import dev.dryaides.minuit.SidebarComponent.Tone;
+import dev.dryaides.minuit.widget.SidebarComponent;
+import dev.dryaides.minuit.widget.SidebarComponent.Group;
+import dev.dryaides.minuit.widget.SidebarComponent.Item;
+import dev.dryaides.minuit.widget.SidebarComponent.Tone;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -100,18 +100,18 @@ public final class SidebarDemo implements Demo {
             Rig r = new Rig(s);
         });
         stage.state("minecraft_items", W, H, s -> {
-            Item diamond = Item.of("Diamonds").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:diamond")).badge("64");
-            Item bread = Item.of("Food (off)").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:bread"));
+            Item diamond = Item.of("Diamonds").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")).badge("64");
+            Item bread = Item.of("Food (off)").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:bread"));
             SidebarComponent c = s.add(new SidebarComponent(NAV, s.panel())
-                    .groups(Group.of("Items", diamond, Item.of("Iron").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:iron_ingot")), bread),
+                    .groups(Group.of("Items", diamond, Item.of("Iron").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:iron_ingot")), bread),
                             Group.of("Other", Item.of("Theme").icon(Icon.PALETTE)))
                     .disabled("Food (off)", true));
             s.move(NAV.x() + 2 + 30, NAV.y() + 2 + 13 + 5);
         });
         stage.state("minecraft_items_rail", W, H, s -> {
-            Item diamond = Item.of("Diamonds").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:diamond")).badge("64");
+            Item diamond = Item.of("Diamonds").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")).badge("64");
             SidebarComponent c = s.add(new SidebarComponent(NAV, s.panel()).railWidth(14)
-                    .groups(Group.of("Items", diamond, Item.of("Iron").iconArt(dev.dryaides.minuit.ItemView.of("minecraft:iron_ingot"))),
+                    .groups(Group.of("Items", diamond, Item.of("Iron").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:iron_ingot"))),
                             Group.of("Other", Item.of("Theme").icon(Icon.PALETTE))));
             clickToggle(s);
             s.waitMs(600);
@@ -245,7 +245,7 @@ public final class SidebarDemo implements Demo {
         stage.state("disabled", W, H, s -> {
             Rig r = new Rig(s);
             r.c.select(r.players);
-            r.c.active = false;
+            r.c.active(false);
             s.click(NAV.x() + 2 + 20, NAV.y() + 2 + r.top(r.map) + 5);
         });
         stage.state("empty", W, H, s -> {

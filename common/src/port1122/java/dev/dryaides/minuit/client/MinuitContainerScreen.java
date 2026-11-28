@@ -1,13 +1,13 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemDropTarget;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.widget.ItemDropTarget;
+import dev.dryaides.minuit.draw.ItemView;
 import dev.dryaides.minuit.Incubating;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.SlotPlacement;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.widget.SlotPlacement;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.internal.ContainerLogic;
 import dev.dryaides.minuit.port.mc.GameInput;
 import net.minecraft.client.gui.GuiScreen;
@@ -46,8 +46,6 @@ import java.util.List;
  * highlights at the slot's vanilla place, not at {@code slotOffsetX/Y} (not tested). Its plugin reads
  * {@code itemUnderMouse} for its R and U keys, {@code extraAreas} for its exclusion zones and
  * {@code dropTargets} for items dragged from its list; minuit ships no such plugin.
- *
- * <p>Client only.
  */
 public abstract class MinuitContainerScreen<M extends Container> extends GuiContainer {
 
@@ -229,7 +227,7 @@ public abstract class MinuitContainerScreen<M extends Container> extends GuiCont
 
     /** False hides the carried stack the game draws at the pointer, read on every frame. */
     public boolean drawsCarried() {
-        return true;
+        return !this.logic.carriesOverFootprint();
     }
 
     /**
@@ -342,7 +340,7 @@ public abstract class MinuitContainerScreen<M extends Container> extends GuiCont
 
     @Override
     public void drawSlot(Slot slot) {
-        if (!showsSlot(slot)) {
+        if (!showsSlot(slot) || !placement().drawsItem(slot.slotNumber)) {
             return;
         }
         // Of an empty slot the game draws only its grey outline and the drag-split preview; the theme draws the outline.

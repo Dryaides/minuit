@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Mesh3D;
-import dev.dryaides.minuit.Scene3DComponent;
+import dev.dryaides.minuit.draw.Mesh3D;
+import dev.dryaides.minuit.widget.Scene3DComponent;
 import dev.dryaides.minuit.internal.showcase.KitScenes;
 
 /** Scene3DComponent's 2.2 parts: a textured globe lit by a sun, an orbit, a marker, a grid, picking. */

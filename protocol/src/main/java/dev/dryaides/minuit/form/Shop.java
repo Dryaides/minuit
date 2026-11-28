@@ -11,7 +11,8 @@ import java.util.function.Function;
  * The server side of a shop screen: a {@link FormHandler} that keeps the cart and charges for it.
  * The client only shows the catalogue and sends the player's cart; on the cart's checkout the shop
  * reads every line again from the catalogue, checks stock and balance, and only then calls
- * {@link Till#pay}. A press on a product card adds one to the cart.
+ * {@link Till#pay}. A press on a product card adds one to the cart; with no cart node on the screen
+ * the press is ignored, since nothing is charged without a total the player confirmed.
  *
  * <pre>{@code
  * Shop shop = new Shop(catalogue::get, till, "coins", "cart", null);
@@ -161,6 +162,11 @@ public final class Shop implements FormHandler {
 
     /** Adds one of {@code offer} to the cart, up to its stock. */
     public void add(FormSession session, Offer offer) {
+        if (!"cart".equals(session.kind(this.cartId))) {
+            System.getLogger("minuit").log(System.Logger.Level.DEBUG,
+                    "product " + offer.id() + " pressed in " + session.form().screenId() + ", which has no cart " + this.cartId);
+            return;
+        }
         String line = LINE + offer.id();
         List<String> ids = session.childIds(this.cartId);
         if (ids.contains(line)) {

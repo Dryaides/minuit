@@ -4,15 +4,15 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BenchAccess;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.HoverCardComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.HoverCardComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SurfaceSide;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.SurfaceSide;
 import java.util.List;
 
 /** The hover card, driven by a scripted pointer on simulated time. */
@@ -34,7 +34,7 @@ public final class HoverCardDemo implements Demo {
         }
 
         void rest() {
-            s.move(anchor.x + 5, anchor.y + 5);
+            s.move(anchor.x() + 5, anchor.y() + 5);
             s.waitMs(REST);
         }
     }
@@ -179,7 +179,7 @@ public final class HoverCardDemo implements Demo {
         stage.state("hidden anchor closes", W, H, s -> {
             Rig r = new Rig(s, near(8, 8));
             r.rest();
-            r.anchor.visible = false;
+            r.anchor.visible(false);
             s.waitMs(16);
         });
 

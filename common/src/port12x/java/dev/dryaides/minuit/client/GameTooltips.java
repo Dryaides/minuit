@@ -1,8 +1,8 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemTipLook;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.internal.ItemTipLook;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.mixin.client.GuiGraphicsAccessor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -12,8 +12,6 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 /**
  * The game's tooltip box in the player's theme on 1.20.1 and 1.21.1, for the hooks: the {@code TooltipRenderUtil}
  * mixin on Fabric (and for mods that draw the game's box themselves), the tooltip colour event on Forge and NeoForge.
- *
- * <p>Client only.
  */
 @Internal
 public final class GameTooltips {

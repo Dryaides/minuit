@@ -16,7 +16,6 @@ import java.util.List;
  * the textures the game binds itself ({@link PartTable#WIDGETS}), cut in nine, so resource packs still
  * restyle them. Map markers have neither their atlas nor their own files (both came with 1.20.5): they
  * come from the one sheet {@code map_icons.png}. Any other atlas goes through {@code ModelManager.getAtlas}.
- * Client only, not API.
  */
 public final class GameSprites {
 

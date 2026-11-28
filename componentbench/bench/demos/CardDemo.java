@@ -3,15 +3,15 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CardComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CardComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.ItemView;
 import java.util.List;
 
 /** Cards, alone and in a grid, driven by scripted input. */
@@ -46,12 +46,12 @@ public final class CardDemo implements Demo {
         stage.state("reward cards: claimed, claimable, locked", 456, 92, s -> {
             Box[] at = CardComponent.grid(new Box("p", 8, 8, 440, 0), 3, 8, 76, 3);
             s.add(new CardComponent(at[0]).title("Tier 4").subtitle("Claimed").icon(s.theme().icon(Icon.CHECK))
-                    .footerButton("Claimed", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { })
+                    .footerButton("Claimed", dev.dryaides.minuit.widget.ButtonComponent.Role.PRIMARY, () -> { })
                     .footerButtonActive(0, false).active(false));
             s.add(new CardComponent(at[1]).title("Tier 5").subtitle("300 coins")
-                    .footerButton("Claim", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { }).claimable(true));
+                    .footerButton("Claim", dev.dryaides.minuit.widget.ButtonComponent.Role.PRIMARY, () -> { }).claimable(true));
             s.add(new CardComponent(at[2]).title("Tier 6").subtitle("Locked").icon(s.theme().icon(Icon.LOCK))
-                    .footerButton("Tier 6", dev.dryaides.minuit.ButtonComponent.Role.PRIMARY, () -> { })
+                    .footerButton("Tier 6", dev.dryaides.minuit.widget.ButtonComponent.Role.PRIMARY, () -> { })
                     .footerButtonActive(0, false).active(false));
         });
 
@@ -126,7 +126,7 @@ public final class CardDemo implements Demo {
             s.move(40, 30);
             s.waitMs(200);
             ButtonComponent b = c.buttons().get(0);
-            s.click(b.x + 4, b.y + 4);
+            s.click(b.x() + 4, b.y() + 4);
         });
 
         stage.state("tab goes card then button", W, 80, s -> {
@@ -178,7 +178,7 @@ public final class CardDemo implements Demo {
         stage.state("hidden", W, 40, s -> {
             int[] clicks = new int[1];
             CardComponent c = s.add(new CardComponent(new Box("c", 8, 8, 184, 24)).title("Hidden").onClick(() -> clicks[0]++));
-            c.visible = false;
+            c.visible(false);
             s.click(40, 16);
             s.key(InputKey.TAB);
         });

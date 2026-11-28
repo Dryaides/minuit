@@ -1,8 +1,8 @@
 package bench.ingame;
 
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.PictureBytes;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.draw.PictureBytes;
 import dev.dryaides.minuit.client.AsyncImages;
 import java.io.IOException;
 import java.nio.file.Files;

@@ -10,6 +10,13 @@ public interface FormHandler {
     default void changed(FormSession session, String id, Value value) {
     }
 
+    /**
+     * A piece the player dropped on a {@code footprints} grid. Nothing is stored: the handler answers with
+     * {@link FormSession#pieces}, the old pieces when it refuses the move.
+     */
+    default void moved(FormSession session, String id, dev.dryaides.minuit.wire.FootprintWire.Move move) {
+    }
+
     default void pressed(FormSession session, String id) {
     }
 

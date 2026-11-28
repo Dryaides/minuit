@@ -1,10 +1,10 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.EntityView;
+import dev.dryaides.minuit.draw.EntityView;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
-/** Game entities as the kit's {@link EntityView}; {@code GuiDraw} draws them. Client only. */
+/** Game entities as the kit's {@link EntityView}; {@code GuiDraw} draws them. */
 public final class MinuitEntities {
 
     private MinuitEntities() {

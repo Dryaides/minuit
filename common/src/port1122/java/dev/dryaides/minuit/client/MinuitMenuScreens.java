@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  * MinuitMenuScreens.over((menu, vanilla) -> menu instanceof ContainerMerchant ? new TradeScreen((ContainerMerchant) menu, vanilla) : null);
  * }</pre>
  *
- * <p>Client only. Register from the client entry point.
+ * <p>Register from the client entry point.
  */
 public final class MinuitMenuScreens {
 

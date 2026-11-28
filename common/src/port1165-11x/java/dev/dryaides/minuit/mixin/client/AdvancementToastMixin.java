@@ -1,0 +1,74 @@
+package dev.dryaides.minuit.mixin.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.dryaides.minuit.widget.ToastSpec;
+import dev.dryaides.minuit.client.GuiDraw;
+import dev.dryaides.minuit.client.MinuitClient;
+import dev.dryaides.minuit.internal.GameToasts;
+import dev.dryaides.minuit.port.mc.AdvancementToasts;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.advancements.FrameType;
+import net.minecraft.client.gui.components.toasts.AdvancementToast;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * The game's advancement toast in the theme of minuit's own page when the player chose so
+ * ({@link GameToasts#THEMED}), 1.16.5 to 1.19.2. The toast stays the game's in the game's stack. One method draws,
+ * plays the challenge sound and answers the time, so the themed path keeps the last two as the game does; these
+ * versions have no Notification Time setting, so the card leaves at the game's 5 seconds.
+ */
+@Mixin(AdvancementToast.class)
+public abstract class AdvancementToastMixin {
+
+    @Shadow
+    @Final
+    private Advancement advancement;
+
+    @Shadow
+    private boolean playedSound;
+
+    @Unique
+    private ToastSpec minuit$spec;
+
+    @Unique
+    private GameToasts.Kind minuit$kind;
+
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void minuit$themed(PoseStack pose, ToastComponent toasts, long visibleForMs,
+                              CallbackInfoReturnable<Toast.Visibility> cir) {
+        if (MinuitClient.gameToasts() != GameToasts.THEMED) {
+            return;
+        }
+        DisplayInfo display = this.advancement.getDisplay();
+        if (display == null) {
+            return;
+        }
+        if (this.minuit$spec == null) {
+            FrameType type = display.getFrame();
+            this.minuit$kind = type == FrameType.CHALLENGE ? GameToasts.Kind.CHALLENGE
+                    : type == FrameType.GOAL ? GameToasts.Kind.GOAL : GameToasts.Kind.TASK;
+            this.minuit$spec = AdvancementToasts.spec(type.getDisplayName(), display.getTitle(), this.minuit$kind,
+                    display.getIcon());
+        }
+        GameToasts.drawAdvancement(new GuiDraw(pose), null, this.minuit$spec, this.minuit$kind, 0, 0, visibleForMs, 1.0);
+        if (!this.playedSound && visibleForMs > 0L) {
+            this.playedSound = true;
+            if (this.minuit$kind == GameToasts.Kind.CHALLENGE) {
+                toasts.getMinecraft().getSoundManager().play(
+                        SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 1.0F));
+            }
+        }
+        cir.setReturnValue(visibleForMs >= 5000L ? Toast.Visibility.HIDE : Toast.Visibility.SHOW);
+    }
+}

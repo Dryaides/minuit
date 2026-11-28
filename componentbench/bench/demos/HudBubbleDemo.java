@@ -2,8 +2,8 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BubbleStyle;
-import dev.dryaides.minuit.HudBubble;
+import dev.dryaides.minuit.theme.BubbleStyle;
+import dev.dryaides.minuit.widget.HudBubble;
 import dev.dryaides.minuit.client.WorldBubbles;
 import dev.dryaides.minuit.internal.BubbleFrame;
 

@@ -113,7 +113,6 @@ public final class WorldAnchor {
         }
     }
 
-    /** Writes the anchor point into {@code out}; false when its entity is gone. */
     boolean resolve(WorldView view, float partial, double[] out) {
         switch (this.kind) {
             case FACE -> {
@@ -143,7 +142,6 @@ public final class WorldAnchor {
         }
     }
 
-    /** False when the eye is behind the face's plane; true for point and entity anchors. */
     boolean seenFrom(double ex, double ey, double ez) {
         if (this.kind != Kind.FACE) {
             return true;

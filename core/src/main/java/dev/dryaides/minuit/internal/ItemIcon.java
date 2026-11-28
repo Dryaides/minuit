@@ -1,27 +1,17 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.internal.ImageSource;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * An item's icon off-game, from the textures {@link Draw#texels} reads: the item texture, else a block's
- * cube as the game's GUI shows it, else the block's flat texture. One path for every renderer without the
- * game (the site's live canvas, the bench's still renders), so both draw the same pixels.
- */
 public final class ItemIcon {
 
     private ItemIcon() {
     }
 
-    /** Built cubes by texture base and device size, kept with the faces they were built from so a late face rebuilds them. */
     private static final Map<String, Object[]> CUBES = new ConcurrentHashMap<>();
 
-    /**
-     * The icon of {@code itemId} at {@code n} device pixels a side when it is a cube, else its flat texture at
-     * the texture's own size (the caller stretches it to the 16 GUI pixels); null when {@code d} has no texture.
-     */
     public static ImageSource.Pixels of(Draw d, String itemId, int n) {
         String[] parts = itemId.split(":", 2);
         if (parts.length < 2) {
@@ -130,7 +120,6 @@ public final class ItemIcon {
             double x1 = x0 + w, y1 = y0 + h, z1 = z0 + dd;
             int u = (int) b[6], v = (int) b[7];
             int iw = (int) w, ih = (int) h, id = (int) dd;
-            // Each face: origin corner, the corners its texture u and v run to, its texture rectangle.
             face(out, depth, n, rot, tex, new double[]{x0, y0, z0}, new double[]{x1, y0, z0}, new double[]{x0, y1, z0}, u + id, v + id, iw, ih);
             face(out, depth, n, rot, tex, new double[]{x1, y0, z1}, new double[]{x0, y0, z1}, new double[]{x1, y1, z1}, u + 2 * id + iw, v + id, iw, ih);
             face(out, depth, n, rot, tex, new double[]{x0, y0, z1}, new double[]{x0, y0, z0}, new double[]{x0, y1, z1}, u, v + id, id, ih);
@@ -152,7 +141,6 @@ public final class ItemIcon {
             -cx * sy * cz + sx * sz, cx * sy * sz + sx * cz, cx * cy};
     }
 
-    /** A model point (entity pixels) to GUI space: x and y in GUI pixels from the slot's top left, z toward the viewer. */
     private static double[] gui(double[] r, double[] p) {
         double x = p[0] / 16 - 0.5, y = -p[1] / 16 - 0.5, z = -p[2] / 16 - 0.5;
         double s = 0.65;
@@ -162,7 +150,6 @@ public final class ItemIcon {
         return new double[]{8 + 16 * rx, 8 - 16 * ry, 16 * rz};
     }
 
-    /** Rasterises one textured face, kept where it is nearer the viewer than what is drawn; faces turned away are skipped. */
     private static void face(int[] out, double[] depth, int n, double[] r, ImageSource.Pixels tex,
             double[] o, double[] pu, double[] pv, int tu, int tv, int tw, int th) {
         if (tw == 0 || th == 0) {
@@ -214,7 +201,6 @@ public final class ItemIcon {
         }
     }
 
-    /** The texel at (u, v) of the texture's first square frame, its colour scaled by light/255. */
     private static int texel(ImageSource.Pixels src, double u, double v, int light) {
         int size = Math.min(src.w(), src.h());
         int argb = src.argb()[Math.min(size - 1, (int) (v * size)) * src.w() + Math.min(size - 1, (int) (u * size))];

@@ -1,36 +1,36 @@
-import dev.dryaides.minuit.BadgeComponent;
+import dev.dryaides.minuit.widget.BadgeComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CardComponent;
-import dev.dryaides.minuit.ChecklistComponent;
-import dev.dryaides.minuit.Currency;
-import dev.dryaides.minuit.DialogueComponent;
-import dev.dryaides.minuit.DividerComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PagerComponent;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PartyListComponent;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.Rarity;
-import dev.dryaides.minuit.RewardStripComponent;
-import dev.dryaides.minuit.SlotComponent;
-import dev.dryaides.minuit.SlotGridComponent;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.SurfaceSide;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.Tip;
-import dev.dryaides.minuit.TipCardComponent;
-import dev.dryaides.minuit.TreeComponent;
-import dev.dryaides.minuit.UnitFrameComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CardComponent;
+import dev.dryaides.minuit.widget.ChecklistComponent;
+import dev.dryaides.minuit.widget.Currency;
+import dev.dryaides.minuit.widget.DialogueComponent;
+import dev.dryaides.minuit.widget.DividerComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PagerComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PartyListComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.Rarity;
+import dev.dryaides.minuit.widget.RewardStripComponent;
+import dev.dryaides.minuit.widget.SlotComponent;
+import dev.dryaides.minuit.widget.SlotGridComponent;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.SurfaceSide;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.Tip;
+import dev.dryaides.minuit.widget.TipCardComponent;
+import dev.dryaides.minuit.widget.TreeComponent;
+import dev.dryaides.minuit.widget.UnitFrameComponent;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import dev.dryaides.minuit.internal.showcase.McScenes;
@@ -42,7 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The first parts of the RPG kit, one scene each, and the quest book of _temp/mockups/7-questlog.html rebuilt from
+ * The first parts of the RPG kit, one scene each, and the quest book mockup rebuilt from
  * real components, in the mockup's three looks (vanilla light, bedrock light, slate teal dark).
  *
  * <pre>
@@ -80,7 +80,7 @@ public final class RpgBench {
         dir.mkdirs();
         List<String> problems = new ArrayList<>();
         Themes.load(ThemeFiles.assemble(ThemeFiles.fromDirectory(WidgetBench.THEMES, "minuit"), problems::add));
-        dev.dryaides.minuit.ItemLookup.plugIn(McScenes.LOOKUP);
+        dev.dryaides.minuit.widget.ItemLookup.plugIn(McScenes.LOOKUP);
         HostState.clock(() -> now);
         BenchDraw.McFont font = new BenchDraw.McFont();
         int shots = 0;
@@ -256,11 +256,11 @@ public final class RpgBench {
         private int layout(Draw d) {
             int loreLines = d.wrapAll(LORE, RIGHT_W).size();
             int row = LORE_Y + loreLines * LORE_PITCH - 1 + RHYTHM;
-            giver.y = top + row + 1;
-            hide.y = top + row;
-            untrack.y = top + row;
+            giver.y(top + row + 1);
+            hide.y(top + row);
+            untrack.y(top + row);
             int heading = row + 13 + RHYTHM;
-            goals.y = top + heading + 8 + 2;
+            goals.y(top + heading + 8 + 2);
             return heading;
         }
 
@@ -301,7 +301,7 @@ public final class RpgBench {
         ChecklistComponent off = s.put(new ChecklistComponent(s.place(184, 28, 104, 0),
                 List.of("Collect wool", "Dye it red")).active(false));
         off.progress(0, 3, 8);
-        s.h = 100 + tutorial.h + 10;
+        s.h = 100 + tutorial.h() + 10;
         return s;
     }
 
@@ -382,7 +382,7 @@ public final class RpgBench {
         int tallest = 0;
         for (CardComponent card : List.of(claimed, ready, locked)) {
             card.fit();
-            tallest = Math.max(tallest, card.h);
+            tallest = Math.max(tallest, card.h());
         }
         s.h = 28 + tallest + 10;
         return s;
@@ -442,7 +442,7 @@ public final class RpgBench {
                 .rarity(Rarity.EPIC, 0xFFB84DFF));
         SlotComponent off = s.put(new SlotComponent(s.place(12 + 5 * 22 + 64, 28, 18, 18))
                 .item(ItemView.of("minecraft:trident")).rarity(Rarity.RARE));
-        off.active = false;
+        off.active(false);
         SlotGridComponent grid = s.put(new SlotGridComponent(s.place(12, 60, 4 * 18, 3 * 18), 3, 4));
         String[] loot = {"minecraft:bread", "minecraft:iron_sword", "minecraft:diamond", "minecraft:emerald",
                 "minecraft:golden_carrot", "minecraft:bow", "minecraft:totem_of_undying", "minecraft:ender_pearl",
@@ -548,7 +548,7 @@ public final class RpgBench {
         pets.add(new UnitFrameComponent(new Box("horse", 0, 0, 0, 0), "Bolt").picture(ItemView.of("minecraft:saddle"))
                 .bar(0, 0.2F));
         pets.select(0);
-        s.h = 28 + party.h + 10;
+        s.h = 28 + party.h() + 10;
         return s;
     }
 }

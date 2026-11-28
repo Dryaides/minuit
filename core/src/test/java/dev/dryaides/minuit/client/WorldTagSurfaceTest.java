@@ -34,7 +34,7 @@ class WorldTagSurfaceTest {
 
         @Override public boolean inWorld() { return true; }
         @Override public Speaker speaker(int entityId, float partial) { return null; }
-        @Override public CameraPose camera(float partial) { return new CameraPose(this.x, 64.5, this.z, this.yaw, 0F, 70, 320, 180); }
+        @Override public CameraPose camera(float partial) { return new CameraPose(this.x, 64.5, this.z, this.yaw, 0F, 0F, 70, 320, 180); }
         @Override public boolean firstPerson() { return true; }
         @Override public int guiScale() { return 2; }
         @Override public double crosshairHitDistance() { return this.hit; }

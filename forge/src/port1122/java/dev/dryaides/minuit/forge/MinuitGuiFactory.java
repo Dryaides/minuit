@@ -8,7 +8,7 @@ import net.minecraftforge.fml.client.IModGuiFactory;
 
 import java.util.Set;
 
-/** The Config button of the mods list: minuit's theme page. Client only; FML loads it by name. */
+/** The Config button of the mods list: minuit's theme page. FML loads it by name. */
 public final class MinuitGuiFactory implements IModGuiFactory {
 
     @Override

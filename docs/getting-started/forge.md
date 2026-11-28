@@ -29,7 +29,7 @@ Declare it in `mods.toml`:
 [[dependencies.mymod]]
 modId = "minuit"
 mandatory = true
-versionRange = "[2.0,3.0)"
+versionRange = "[3.0,4.0)"
 ordering = "NONE"
 side = "BOTH"
 ```

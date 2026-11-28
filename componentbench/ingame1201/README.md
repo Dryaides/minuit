@@ -8,36 +8,20 @@ per frame (fills, text, blits, images, game GUI parts, items, scissors, pushes).
 rounds per state, scale and theme, writes `[bench] DONE` and closes its screen. Keys and defaults: FrameBenchMod's
 javadoc.
 
-## Run (one client session)
+## Run
 
-1. Build the minuit 1.20.1 Fabric jar and the bench on the mini-PC, in one call:
+1. Build the minuit 1.20.1 Fabric jar and the bench:
 
-       python D:/CODE_PROJECTS/KNOWLEDGE_BASE/tools/minipc/remotebuild.py --project minuit --tree D:/CODE_PROJECTS/minecraft_mods/minuit/mod/wt-v2 --mc 1.20.1 --tasks ":fabric:build :ingameBench:build -Pingame_bench" --fetch
+       ./gradlew -Pmc_version=1.20.1 -Pingame_bench :fabric:build :ingameBench:build
 
-   `-Pingame_bench` includes this folder as `:ingameBench` (the repo's settings.gradle, 1.20.1 only); it compiles
-   against `:fabric`'s jar and writes `minuit-frame-bench-1.20.1-0.jar` into fabric/build/libs, so `--fetch` brings
-   it to `minuit/_temp/remotebuild/jars/1.20.1/` beside `minuit-fabric-1.20.1-<version>.jar`. Builds without the
-   property never see the bench.
-2. (Alone, without the repo build: in mod/wt-v2/componentbench, `python build.py ingame1201 build`, with
-   `-PminuitJar=<jar>` naming a minuit 1.20.1 Fabric jar; the jar lands in ingame1201/build/libs and the host's
-   `jars` must then point there.)
-3. Run it through the shared tool, from D:/CODE_PROJECTS/minecraft_mods/minuit:
+   Both jars land in fabric/build/libs. Builds without `-Pingame_bench` never see the bench.
+2. Put both jars in a 1.20.1 Fabric client with `config/minuit_bench.properties`, and enter a world.
 
-       python D:/CODE_PROJECTS/_mc-capture/tools/run.py prep-host _temp/mctest/hosts/fb1.20.1-fabric/host.toml
-       python D:/CODE_PROJECTS/_mc-capture/tools/run.py check _temp/mctest/hosts/fb1.20.1-fabric/host.toml _temp/mctest/scripts/framebench-1.20.1-fabric.txt
-       python D:/CODE_PROJECTS/_mc-capture/tools/run.py launch _temp/mctest/hosts/fb1.20.1-fabric/host.toml _temp/mctest/scripts/framebench-1.20.1-fabric.txt --dry-run
-       python D:/CODE_PROJECTS/_mc-capture/tools/run.py launch _temp/mctest/hosts/fb1.20.1-fabric/host.toml _temp/mctest/scripts/framebench-1.20.1-fabric.txt
-
-   The host sets the cases in its `[config]` block (Dialog, Accordion, Card, FormField, Table; bubbly then bedrock;
-   3 rounds; GUI scale 2 then 3). The script sizes the window to 1920 x 1080, waits for the bench screen to open and
-   close, then quits.
-
-To compare a patch (fold3/rounded-rows.patch, grad/gradient-runs.patch): run once, apply the patch, redo steps 1
-and 3, run again. Only compare runs made on the same machine state.
+To compare a patch: run once, apply it, redo both steps. Only compare runs made on the same machine state.
 
 ## Read the result
 
-In `minuit/_temp/mctest/runs/<tag>/latest.log`:
+In the client's `logs/latest.log`:
 
     grep "\[bench\] MEDIAN" latest.log
 

@@ -1,7 +1,5 @@
-// MinecraftForge build for MC 1.16.5, used instead of build.gradle when gradle/versions/<mc>.properties sets
-// forge_loom=true (settings.gradle). ModDevGradle cannot set up a Forge whose MCP config predates the Mojang
-// names, so Architectury Loom in its Forge mode does: Mojang names in the sources, the jar remapped to SRG
-// with the mixin refmap. Same entry points (src/port<dir>) and mods.toml as build.gradle.
+// Forge 1.16.5: ModDevGradle cannot set up a Forge whose MCP config predates the Mojang
+// names, so Architectury Loom builds it and remaps the jar to SRG.
 
 plugins {
     id 'multiloader-loader'
@@ -31,7 +29,6 @@ jar {
     manifest.attributes(['MixinConfigs': "${mod_id}.mixins.json"])
 }
 
-// The published jar is the remapped one, as the game loads it.
 publishing.publications.named('mod', MavenPublication) {
     artifacts = [tasks.named('remapJar'), tasks.named('remapSourcesJar')]
 }

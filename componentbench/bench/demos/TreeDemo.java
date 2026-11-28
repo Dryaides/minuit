@@ -4,11 +4,11 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TreeComponent;
+import dev.dryaides.minuit.widget.TreeComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -55,16 +55,16 @@ public final class TreeDemo implements Demo {
     public void states(Stage stage) {
 
         stage.state("items", 180, 88, s -> {
-            dev.dryaides.minuit.TreeComponent<String> t = s.add(new dev.dryaides.minuit.TreeComponent<String>(new Box("t", 6, 6, 168, 76),
+            dev.dryaides.minuit.widget.TreeComponent<String> t = s.add(new dev.dryaides.minuit.widget.TreeComponent<String>(new Box("t", 6, 6, 168, 76),
                     java.util.List.of("minecraft:bundle"), n -> n.equals("minecraft:bundle") ? java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple") : java.util.List.of(), Mc::name)
-                    .iconArt(n -> dev.dryaides.minuit.ItemView.of(n)));
+                    .iconArt(n -> dev.dryaides.minuit.draw.ItemView.of(n)));
             t.expand("minecraft:bundle");
             s.move(80, 26);
         });
         stage.state("items disabled", 180, 64, s -> {
-            dev.dryaides.minuit.TreeComponent<String> t = s.add(new dev.dryaides.minuit.TreeComponent<String>(new Box("t", 6, 6, 168, 52),
+            dev.dryaides.minuit.widget.TreeComponent<String> t = s.add(new dev.dryaides.minuit.widget.TreeComponent<String>(new Box("t", 6, 6, 168, 52),
                     java.util.List.of("minecraft:bundle"), n -> n.equals("minecraft:bundle") ? java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple") : java.util.List.of(), Mc::name)
-                    .iconArt(n -> dev.dryaides.minuit.ItemView.of(n)).active(false));
+                    .iconArt(n -> dev.dryaides.minuit.draw.ItemView.of(n)).active(false));
             t.expand("minecraft:bundle");
         });
         stage.state("default", 150, 76, s -> {
@@ -249,7 +249,7 @@ public final class TreeDemo implements Demo {
         stage.state("hidden takes no input", 190, 40, s -> {
             Log log = new Log();
             TreeComponent<String> t = s.add(logged(new Box("t", 6, 6, 178, 12), log));
-            t.visible = false;
+            t.visible(false);
             s.click(13, 12);
             s.click(60, 12);
         });

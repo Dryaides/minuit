@@ -7,6 +7,7 @@ import dev.dryaides.minuit.port.mc.GameIds;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Internal;
 import dev.dryaides.minuit.internal.ThemeFiles;
+import dev.dryaides.minuit.internal.WholeGame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
@@ -38,7 +39,7 @@ import java.util.zip.ZipFile;
  * Reads the theme files of every mod and selected resource pack on each resource reload and hands the
  * entries to {@link ThemeFiles#reload}. 1.12.2's resource manager cannot list a folder, so the files are
  * found in the packs' own jars, zips and folders: mods first, then the selected packs in the order the game stacks
- * them, so a later entry (a higher pack) wins as it does with the game's listing. Client only.
+ * them, so a later entry (a higher pack) wins as it does with the game's listing.
  */
 @Internal
 public final class ThemeReload implements IResourceManagerReloadListener {
@@ -57,7 +58,7 @@ public final class ThemeReload implements IResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
         TEXTURES.clear();
-        HostState.language(Minecraft.getMinecraft().getLanguageManager().getCurrentLanguage().getLanguageCode());
+        HostState.feed(Minecraft.getMinecraft().getLanguageManager().getCurrentLanguage().getLanguageCode(), () -> Minecraft.getMinecraft().isGamePaused());
         List<ThemeFiles.Entry> entries = new ArrayList<>();
         for (File source : sources()) {
             try {
@@ -71,6 +72,8 @@ public final class ThemeReload implements IResourceManagerReloadListener {
             }
         }
         LOG.info(ThemeFiles.reload(entries, LOG::warn));
+        WholeGame.reloaded(manager);
+        dev.dryaides.minuit.internal.MenuLook.checkContrast(t -> manager.getResource(GameIds.id(t)).getInputStream(), LOG::warn);
     }
 
     private static Set<File> sources() {

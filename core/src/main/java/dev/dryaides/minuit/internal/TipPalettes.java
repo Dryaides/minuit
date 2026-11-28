@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.GlassPalette;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.internal.GlassPalette;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.theme.Theme;
 
 import java.util.function.Function;
 
@@ -27,7 +27,6 @@ public final class TipPalettes {
 
     private static volatile java.util.function.Supplier<Palette> gameKeysBase;
 
-    /** The dark palette the key caps on the game's own tooltip box start from; null until Themes has loaded. */
     public static Palette gameKeysBase() {
         java.util.function.Supplier<Palette> base = gameKeysBase;
         return base == null ? null : base.get();

@@ -4,7 +4,7 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.StepsComponent;
+import dev.dryaides.minuit.widget.StepsComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,7 +46,7 @@ public final class StepsDemo implements Demo {
 
         stage.state("all done", W, H, s -> {
             StepsComponent c = s.add(row().current(4));
-            s.add(row().current(99)).visible = false;
+            s.add(row().current(99)).visible(false);
         });
 
         stage.state("error with its tooltip", W, 70, s -> {
@@ -177,7 +177,7 @@ public final class StepsDemo implements Demo {
         stage.state("beside a hidden one", W, H, s -> {
             List<Integer> heard = new ArrayList<>();
             StepsComponent c = s.add(row().current(2).onStep(heard::add));
-            c.visible = false;
+            c.visible(false);
             clickStep(s, c, 1);
         });
 

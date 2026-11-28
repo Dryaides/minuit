@@ -40,6 +40,19 @@ public final class Limits {
     /** The most one cart line holds, as the kit's {@code Cart} caps it. */
     public static final int QUANTITY = 999;
 
+    /** Bytes in one {@code minuit:hud} message; a server splits its values over several messages. */
+    public static final int HUD_BYTES = 64 * 1024;
+    /** Header lines of the player list card, and footer lines, each. */
+    public static final int HUD_LINES = 16;
+    /** Texts and images in one line of the card. */
+    public static final int LINE_PARTS = 16;
+    /** Columns of the player list card after the head and name. */
+    public static final int HUD_COLUMNS = 8;
+    /** Characters of a column id. */
+    public static final int COLUMN_ID = 32;
+    /** Values in one {@code values} message. */
+    public static final int HUD_VALUES = 1024;
+
     private Limits() {
     }
 }

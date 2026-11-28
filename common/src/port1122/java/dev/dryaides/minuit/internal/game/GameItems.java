@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal.game;
 
-import dev.dryaides.minuit.ItemLookup;
+import dev.dryaides.minuit.widget.ItemLookup;
 import dev.dryaides.minuit.port.mc.GameIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.creativetab.CreativeTabs;
@@ -22,7 +22,7 @@ import java.util.Set;
  * The item registry as the kit's {@link ItemLookup}, one id per sub-item the creative search tab shows
  * ({@code namespace:path@meta}, see {@link GameIds}). Lists are built once, on first use, after every mod
  * has registered. Tags are the ore dictionary's: a {@code c:ingots/iron} style tag reads as
- * {@code ingotIron}. Client only, not API.
+ * {@code ingotIron}.
  */
 public final class GameItems implements ItemLookup {
 
@@ -131,7 +131,7 @@ public final class GameItems implements ItemLookup {
     }
 
     @Override
-    public Wear wear(dev.dryaides.minuit.ItemView item) {
+    public Wear wear(dev.dryaides.minuit.draw.ItemView item) {
         if (!(item.stack() instanceof ItemStack)) {
             return null;
         }

@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.mixin.client;
 
-import dev.dryaides.minuit.SlotPlacement;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.widget.SlotPlacement;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitContainerScreen;
 import dev.dryaides.minuit.client.GuiDraw;
@@ -17,6 +17,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Final;
+import dev.dryaides.minuit.internal.MenuLook;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -93,7 +94,7 @@ public abstract class AbstractContainerScreenMixin {
     private void minuit$hiddenSlot(GuiGraphics graphics, Slot slot, CallbackInfo ci) {
         this.minuit$slotMoved = false;
         if ((Object) this instanceof MinuitContainerScreen<?> screen) {
-            if (!screen.showsSlot(slot)) {
+            if (!screen.showsSlot(slot) || !screen.placement().drawsItem(slot.index)) {
                 ci.cancel();
                 return;
             }
@@ -191,6 +192,22 @@ public abstract class AbstractContainerScreenMixin {
     private void minuit$backFromThemePage(CallbackInfo ci) {
         if (ContainerTab.leaving(this)) {
             ci.cancel();
+        }
+    }
+
+    @Shadow
+    protected int imageWidth;
+
+    @Shadow
+    protected int imageHeight;
+
+    /** The modpack's pictures around the panel ({@link MenuLook#containerDecor}); minuit's own screens draw their own. */
+    @Inject(method = "render", at = @At("TAIL"))
+    private void minuit$packDecor(GuiGraphics graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
+        if (!((Object) this instanceof MinuitContainerScreen<?>)) {
+            net.minecraft.client.gui.screens.Screen screen = (net.minecraft.client.gui.screens.Screen) (Object) this;
+            MenuLook.containerDecor(new GuiDraw(graphics), screen.width, screen.height, this.leftPos, this.topPos,
+                    this.imageWidth, this.imageHeight);
         }
     }
 }

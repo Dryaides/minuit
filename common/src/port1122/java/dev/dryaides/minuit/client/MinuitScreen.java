@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemDropTarget;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.ItemDropTarget;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.Slide;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ScreenLogic;
@@ -29,8 +29,6 @@ import java.util.List;
  * <p>1.12.2 hands a key and its char in one {@code keyTyped} call and the wheel through
  * {@code handleMouseInput}; this class splits them into the key press, typed char and wheel notches the
  * panel takes. Escape goes through {@link #onClose}, which a screen overrides to go back somewhere.
- *
- * <p>Client only.
  */
 public abstract class MinuitScreen extends GuiScreen {
 
@@ -242,6 +240,11 @@ public abstract class MinuitScreen extends GuiScreen {
 
     @Override
     public boolean doesGuiPauseGame() {
+        return pauses();
+    }
+
+    /** True pauses a single player game while the screen is open; false by default. */
+    protected boolean pauses() {
         return false;
     }
 

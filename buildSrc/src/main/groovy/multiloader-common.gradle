@@ -1,13 +1,10 @@
-// Shared conventions for the :common, :fabric and :neoforge subprojects.
-// Mirrors the ml26 multiloader-common convention.
 
 plugins {
     id 'java-library'
     id 'maven-publish'
 }
 
-// Multi-version selector: -Pmc_version=26.2|... (default from root gradle.properties) picks a
-// gradle/versions/<mc_version>.properties file holding the version-specific keys.
+// -Pmc_version picks gradle/versions/<mc_version>.properties.
 def mcv = (project.findProperty('mc_version') ?: '26.1.2').toString()
 def versionFile = rootProject.file("gradle/versions/${mcv}.properties")
 if (!versionFile.exists()) {
@@ -35,7 +32,6 @@ repositories {
         name = 'NeoForge'
         url = 'https://maven.neoforged.net/releases'
     }
-    // Recipe viewers, compile only: JEI and REI find minuit's plugins themselves, so neither is needed at runtime.
     maven {
         name = 'BlameJared'
         url = 'https://maven.blamejared.com/'
@@ -50,7 +46,6 @@ repositories {
 
 dependencies {
     implementation 'org.jetbrains:annotations:24.1.0'
-    // jei_api in gradle/versions/<mc>.properties: the versions whose port dirs hold MinuitJeiPlugin.
     if (project.findProperty('jei_api')) {
         compileOnly(project.jei_api.toString()) { transitive = false }
     }
@@ -105,4 +100,41 @@ processResources {
         expand expandProps
     }
     inputs.properties(expandProps)
+}
+
+// Spans an older version shares with 26.x are written in 26.x names. For that version (port_renames and
+// port_renamed_dirs), portJava(dir) returns a renamed copy with the same line numbers;
+// for every other dir, src/port<dir>/java.
+def renameTable = project.findProperty('port_renames') ? rootProject.file(port_renames.toString()) : null
+def renamedDirs = (project.findProperty('port_renamed_dirs') ?: '').toString().split(',')*.trim().findAll()
+project.ext.portRenameTasks = [:]
+if (renameTable != null && project.path == ':common') {
+    tasks.register('checkPortRenames') {
+        def dirs = ['common', 'fabric', 'neoforge'].collectMany { root ->
+            renamedDirs.collect { rootProject.file("${root}/src/port${it}/java") }
+        }
+        inputs.file(renameTable)
+        dirs.findAll { it.isDirectory() }.each { inputs.dir(it) }
+        doLast {
+            PortRenames.load(renameTable).check(renameTable, dirs)
+        }
+    }
+}
+project.ext.portJava = { String dir ->
+    def src = file("src/port${dir}/java")
+    if (renameTable == null || !renamedDirs.contains(dir) || !src.isDirectory()) {
+        return src
+    }
+    def out = layout.buildDirectory.dir("renamed/port${dir}/java").get().asFile
+    def rename = tasks.register("renamePort${dir.replaceAll('[^A-Za-z0-9]', '_')}", Sync) {
+        dependsOn ':common:checkPortRenames'
+        from src
+        into out
+        inputs.file(renameTable)
+        filteringCharset = 'UTF-8'
+        def renames = PortRenames.load(renameTable)
+        filter { String line -> renames.apply(line) }
+    }
+    portRenameTasks[out] = rename
+    files(out).builtBy(rename)
 }

@@ -1,11 +1,11 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.ThemeTab;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.TipDelay;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.Feature;
+import dev.dryaides.minuit.internal.ThemeTab;
+import dev.dryaides.minuit.internal.TipDelay;
 import dev.dryaides.minuit.client.MinuitClient;
 import dev.dryaides.minuit.internal.port.Platform;
 
@@ -13,17 +13,22 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * The theme tab on the game's own container screens (inventory, chests, furnaces, other mods' menus):
- * the way to the theme page when no minuit screen is open. It sits on the container's top edge at the
- * left, where the recipe book, JEI and EMI side panels, Curios' inventory button and Inventory Profiles
- * Next's top right buttons leave room, and follows the container when the recipe book moves it. It
- * restyles nothing: the screen keeps its own look. {@code containerTab} in {@code minuit-client.json}
- * hides it or moves it. Not API; the per-version mixins call it.
- */
 public final class ContainerTab {
 
-    /** The id the theme page sets: minuit's own, which its "every mod" pick extends to all. */
+    public static final ClientKey<ClientConfigFile.TabPlace> KEY = new ClientKey<>("containerTab",
+            ClientConfigFile.TabPlace.DEFAULT, true,
+            v -> v instanceof java.util.Map<?, ?> ? new ClientConfigFile.TabPlace(
+                    !(ClientKey.field(v, "shown") instanceof Boolean shown) || shown,
+                    ClientKey.field(v, "offsetX") instanceof Number x ? x.intValue() : 0,
+                    ClientKey.field(v, "offsetY") instanceof Number y ? y.intValue() : 0) : null,
+            t -> {
+                java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+                o.put("shown", t.shown());
+                o.put("offsetX", t.offsetX());
+                o.put("offsetY", t.offsetY());
+                return o;
+            }).askedAs(Feature.THEME_TAB, new ClientConfigFile.TabPlace(true, 0, 0));
+
     public static final String THEME_ID = "minuit";
     /** A click counts only on a tab drawn this recently: a screen that skipped its frame (the recipe book over a narrow inventory) shows no tab. */
     static final long DRAWN_MS = 250;
@@ -63,7 +68,6 @@ public final class ContainerTab {
         return false;
     }
 
-    /** The tab of a container whose corner is at {@code left}, {@code top}, or null when the player hid it or the screen leaves no room above. */
     public static Box at(ClientConfigFile.TabPlace place, int left, int top) {
         if (!place.shown()) {
             return null;
@@ -72,29 +76,29 @@ public final class ContainerTab {
         return tab.y() < 0 ? null : tab;
     }
 
-    /**
-     * Draws the tab of {@code screen}, its container's corner at {@code left}, {@code top}, the mouse at
-     * {@code mx}, {@code my}; {@code d} draws with its origin at {@code originX}, {@code originY}.
-     */
     public static void draw(Object screen, Draw d, int originX, int originY, int left, int top, int mx, int my) {
+        if (!MinuitClient.on(Feature.THEME_TAB)) {
+            return;
+        }
         Box tab = hiddenOn(screen) ? null : at(MinuitClient.containerTab(), left, top);
         if (tab == null) {
             return;
         }
         drawnOn = new WeakReference<>(screen);
         drawnAt = BaseComponent.clock().getAsLong();
-        ThemeTab.drawOnEdge(d, Themes.byId(THEME_ID),
+        ThemeTab.drawOnEdge(d, GameArea.INVENTORIES.look(),
                 new Box(tab.name(), tab.x() - originX, tab.y() - originY, tab.w(), tab.h()), tab.contains(mx, my));
     }
 
-    /** Draws the tab's tip; after the screen, with {@code d}'s origin at the screen's corner. */
     public static void drawTip(Object screen, Draw d, int left, int top, int mx, int my) {
+        if (!MinuitClient.on(Feature.THEME_TAB)) {
+            return;
+        }
         TIP.draw(d, over(screen, left, top, mx, my) ? List.of(Platform.words().get("minuit.picker.title")) : null, mx, my);
     }
 
-    /** Opens the theme page on a click on the tab; true when it took the click. */
     public static boolean click(Object screen, int left, int top, double mx, double my) {
-        if (!over(screen, left, top, mx, my)) {
+        if (!MinuitClient.on(Feature.THEME_TAB) || !over(screen, left, top, mx, my)) {
             return false;
         }
         BaseComponent.click();

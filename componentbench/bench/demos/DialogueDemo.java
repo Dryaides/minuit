@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DialogueComponent;
+import dev.dryaides.minuit.widget.DialogueComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.ItemView;
 
 /** An NPC talking: the text typing in, then answers to pick, one seen, one locked. */
 public final class DialogueDemo implements Demo {

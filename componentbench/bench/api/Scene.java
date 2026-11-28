@@ -1,12 +1,12 @@
 package bench.api;
 
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.draw.Draw;
 import dev.dryaides.minuit.HeldKeys;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.Words;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
@@ -86,7 +86,7 @@ public final class Scene {
     public static final int CAPTION_BAND = 16;
 
     /** The caption band in {@code frame}: a thick bottom lip (vanilla, thick-lip) widens it so the line clears the rim by 2. */
-    static int captionBand(dev.dryaides.minuit.FrameStyle frame) {
+    static int captionBand(dev.dryaides.minuit.theme.FrameStyle frame) {
         return Math.max(CAPTION_BAND, 9 + frame.panelInsets().bottom() + frame.panelShadow() + 2);
     }
 
@@ -97,8 +97,8 @@ public final class Scene {
             int left = Math.max(6, t.frame().panelInsets().left() + 4);
             int widgets = Integer.MAX_VALUE;
             for (BaseComponent w : panel.widgets()) {
-                if (w.visible && w.w > 0 && w.w < panel.width() && w.x >= left) {
-                    widgets = Math.min(widgets, w.x);
+                if (w.visible() && w.w() > 0 && w.w() < panel.width() && w.x() >= left) {
+                    widgets = Math.min(widgets, w.x());
                 }
             }
             if (widgets <= 12) {
@@ -126,25 +126,25 @@ public final class Scene {
         }
         int top = Integer.MAX_VALUE;
         int bottom = 0;
-        for (dev.dryaides.minuit.BaseComponent w : panel.widgets()) {
+        for (dev.dryaides.minuit.widget.BaseComponent w : panel.widgets()) {
             String kind = w.getClass().getSimpleName();
-            if (w instanceof dev.dryaides.minuit.LightboxComponent lb && !lb.isOpen()) {
+            if (w instanceof dev.dryaides.minuit.widget.LightboxComponent lb && !lb.isOpen()) {
                 continue; // a closed viewer waits for a click; the grid under it sets the height
             }
             if ((kind.equals("DialogComponent") || kind.equals("DrawerComponent") || kind.equals("LightboxComponent")
                     || kind.equals("CommandPaletteComponent"))) {
                 return -1;
             }
-            if (!w.visible || w.w <= 0 || w.h <= 0 || (w.x <= 0 && w.y <= 0 && w.w >= panel.width() && w.h >= panel.height())) {
+            if (!w.visible() || w.w() <= 0 || w.h() <= 0 || (w.x() <= 0 && w.y() <= 0 && w.w() >= panel.width() && w.h() >= panel.height())) {
                 continue;
             }
-            top = Math.min(top, w.y);
-            bottom = Math.max(bottom, w.y + w.h);
+            top = Math.min(top, w.y());
+            bottom = Math.max(bottom, w.y() + w.h());
         }
         if (top < 4 || top == Integer.MAX_VALUE) {
             return -1;
         }
-        dev.dryaides.minuit.FrameStyle frame = theme.frame();
+        dev.dryaides.minuit.theme.FrameStyle frame = theme.frame();
         int margin = Math.max(Math.min(top, 8), frame.panelInsets().bottom() + frame.panelShadow() + 2);
         return hasCaption ? bottom + 4 + captionBand(frame) : bottom + margin;
     }

@@ -1,12 +1,12 @@
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.GridComponent;
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.ReelComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.GridComponent;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.ReelComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.UiSound;
 
 import java.awt.Color;

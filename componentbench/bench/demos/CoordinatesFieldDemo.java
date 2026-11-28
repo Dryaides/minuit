@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CoordinatesFieldComponent;
+import dev.dryaides.minuit.widget.CoordinatesFieldComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 
 /** Three number fields for a position: paste, nudge, relative, Here, a Y range. */
 public final class CoordinatesFieldDemo implements Demo {
@@ -42,7 +42,7 @@ public final class CoordinatesFieldDemo implements Demo {
             s.key(InputKey.UP, true);
         });
         stage.state("pasted \"10, 500, -20\": Y held at 320", W, 32, s -> {
-            TextFieldComponent.clipboard.set("10, 500, -20");
+            TextFieldComponent.clipboard().set("10, 500, -20");
             s.add(field());
             s.key(InputKey.TAB);
             s.key(InputKey.PASTE);

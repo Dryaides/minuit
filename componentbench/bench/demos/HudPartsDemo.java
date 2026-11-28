@@ -2,17 +2,17 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.HudAnchor;
-import dev.dryaides.minuit.HudCountdown;
-import dev.dryaides.minuit.HudKeyHints;
-import dev.dryaides.minuit.HudLayer;
-import dev.dryaides.minuit.HudMode;
-import dev.dryaides.minuit.HudPanel;
-import dev.dryaides.minuit.HudPart;
-import dev.dryaides.minuit.HudScoreBar;
-import dev.dryaides.minuit.HudTitle;
-import dev.dryaides.minuit.VanillaHud;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.HudAnchor;
+import dev.dryaides.minuit.widget.HudCountdown;
+import dev.dryaides.minuit.widget.HudKeyHints;
+import dev.dryaides.minuit.widget.HudLayer;
+import dev.dryaides.minuit.widget.HudMode;
+import dev.dryaides.minuit.widget.HudPanel;
+import dev.dryaides.minuit.widget.HudPart;
+import dev.dryaides.minuit.widget.HudScoreBar;
+import dev.dryaides.minuit.widget.HudTitle;
+import dev.dryaides.minuit.widget.VanillaHud;
 import dev.dryaides.minuit.internal.HostState;
 import java.util.List;
 import java.util.function.Supplier;
@@ -24,10 +24,14 @@ public final class HudPartsDemo implements Demo {
 
     @Override
     public void states(Stage stage) {
-        frame(stage, "panel with head and stripe", () -> new HudPart[] {
-                new HudPanel("demo", "p", HudAnchor.TOP_LEFT, 3).title("Arena").head(Mc.skin("Alex")).stripe(0xFFC0443C)
+        frame(stage, "panel with head and tint", () -> new HudPart[] {
+                new HudPanel("demo", "p", HudAnchor.TOP_LEFT, 3).title("Arena").head(Mc.skin("Alex")).tint(0xFFC0443C)
                         .line(0, "Wave 3 of 5").line(1, "12 players left").line(2, "A very long status line that must be cut"),
-                new HudPanel("demo", "q", HudAnchor.BOTTOM_RIGHT, 1).title("Plain").line(0, "No head, no stripe")});
+                new HudPanel("demo", "q", HudAnchor.BOTTOM_RIGHT, 1).title("Plain").line(0, "No head, no tint")});
+        frame(stage, "panel with title colour and icon", () -> new HudPart[] {
+                new HudPanel("demo", "t", HudAnchor.TOP_LEFT, 2).title("Hunters").titleColour(0xFF3F6FD9)
+                        .icon(dev.dryaides.minuit.draw.IconArt.item("minecraft:iron_sword")).tint(0xFF3F6FD9)
+                        .line(0, "4 alive").line(1, "Next wave in 0:20")});
         frame(stage, "score bar", () -> new HudPart[] {
                 new HudScoreBar("demo", "s", HudAnchor.TOP_CENTER, 2, 140).team(0, 0xFFC0443C).team(1, 0xFF3F6FD9)
                         .head(0, Mc.skin("Steve")).head(1, Mc.skin("Alex")).score(0, 12).score(1, 7).timer("04:32")});
@@ -56,7 +60,7 @@ public final class HudPartsDemo implements Demo {
                         .roster(1, List.of(new HudScoreBar.Member(Mc.skin("Steve"), 0xFFC0443C),
                                 new HudScoreBar.Member(Mc.skin("Alex"), 0xFFC0443C)))});
         frame(stage, "panel line colours", () -> new HudPart[] {
-                new HudPanel("demo", "l", HudAnchor.TOP_LEFT, 3).title("Hunter").stripe(0xFFC0443C)
+                new HudPanel("demo", "l", HudAnchor.TOP_LEFT, 3).title("Hunter").tint(0xFFC0443C)
                         .line(0, "Points: 240").lineColor(0, 0xFFE0B030)
                         .line(1, "Role: Hunter").lineColor(1, 0xFFC0443C)
                         .line(2, "12 players left")});
@@ -93,10 +97,10 @@ public final class HudPartsDemo implements Demo {
         stage.state(name, W, H, s -> {
             s.noSurface();
             VanillaHud hud = new VanillaHud();
-            hud.guiWidth = W;
-            hud.guiHeight = H;
-            hud.offhand = -1;
-            hud.hidden = mode == HudMode.HIDDEN;
+            hud.guiWidth(W);
+            hud.guiHeight(H);
+            hud.offhand(-1);
+            hud.hidden(mode == HudMode.HIDDEN);
             HudLayer layer = new HudLayer();
             for (HudPart part : parts.get()) {
                 layer.add(part);

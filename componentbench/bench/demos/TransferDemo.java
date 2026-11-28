@@ -4,7 +4,7 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TransferComponent;
+import dev.dryaides.minuit.widget.TransferComponent;
 import java.util.List;
 
 /** Two lists, moving rows across. */

@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.StatComponent;
+import dev.dryaides.minuit.widget.StatComponent;
 
 /** StatComponent's unit and fixed-point decimals, for a speed, a distance or a balance. */
 public final class StatUnitDemo implements Demo {

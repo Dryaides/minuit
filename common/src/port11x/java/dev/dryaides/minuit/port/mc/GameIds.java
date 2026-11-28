@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
-/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.19.2 and 1.18.2). Not API. */
+/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.19.2 and 1.18.2). */
 public final class GameIds {
 
     /** The item registry, typed as the {@code Registry} every generation has, so shared code can iterate and key it. */

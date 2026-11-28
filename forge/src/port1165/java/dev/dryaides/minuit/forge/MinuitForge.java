@@ -37,16 +37,21 @@ public final class MinuitForge {
 
     static final EventNetworkChannel HELLO = channel(WirePayload.HELLO);
     static final EventNetworkChannel SCREEN = channel(WirePayload.SCREEN);
+    static final EventNetworkChannel HUD = channel(WirePayload.HUD);
     static final EventNetworkChannel INPUT = channel(WirePayload.INPUT);
 
     public MinuitForge() {
+        ForgeAsks.read();
         // Present on one side only: a vanilla client or server shows no mismatch in the server list.
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.DISPLAYTEST,
                 () -> Pair.of(() -> FMLNetworkConstants.IGNORESERVERONLY, (remote, server) -> true));
         ServerForms.sender((player, bytes) -> player.connection.send(
                 new ClientboundCustomPayloadPacket(WirePayload.SCREEN, new WirePayload(WirePayload.SCREEN, bytes).buf())));
+        ServerForms.hudSender((player, bytes) -> player.connection.send(
+                new ClientboundCustomPayloadPacket(WirePayload.HUD, new WirePayload(WirePayload.HUD, bytes).buf())));
         HELLO.addListener(MinuitForge::hello);
         SCREEN.addListener(MinuitForge::screen);
+        HUD.addListener(MinuitForge::hud);
         INPUT.addListener(MinuitForge::input);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getPlayer() instanceof ServerPlayer) {
@@ -70,7 +75,10 @@ public final class MinuitForge {
         if (event instanceof NetworkEvent.ClientCustomPayloadEvent && context.getSender() != null) {
             ServerPlayer player = context.getSender();
             byte[] bytes = WirePayload.read(event.getPayload());
-            context.enqueueWork(() -> Handshakes.received(player.getUUID(), bytes, LOG::warn));
+            context.enqueueWork(() -> {
+                Handshakes.received(player.getUUID(), bytes, LOG::warn);
+                ServerForms.hello(player);
+            });
             context.setPacketHandled(true);
         } else if (event instanceof NetworkEvent.ServerCustomPayloadEvent) {
             context.enqueueWork(MinuitForgeClient::sendHello);
@@ -83,6 +91,15 @@ public final class MinuitForge {
             NetworkEvent.Context context = event.getSource().get();
             byte[] bytes = WirePayload.read(event.getPayload());
             context.enqueueWork(() -> ClientForms.screen(bytes));
+            context.setPacketHandled(true);
+        }
+    }
+
+    private static void hud(NetworkEvent event) {
+        if (event instanceof NetworkEvent.ServerCustomPayloadEvent) {
+            NetworkEvent.Context context = event.getSource().get();
+            byte[] bytes = WirePayload.read(event.getPayload());
+            context.enqueueWork(() -> ClientForms.hud(bytes));
             context.setPacketHandled(true);
         }
     }

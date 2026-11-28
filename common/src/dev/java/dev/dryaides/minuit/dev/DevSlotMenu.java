@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.dev;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SlotLayout;
+import dev.dryaides.minuit.widget.SlotLayout;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -11,11 +11,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Dev only, never in the shipped jar: a 2 by 9 chest vanilla lacks, laid out by {@link SlotLayout} on
- * both sides. The server keeps one container for the session, so closing and reopening shows what the
- * server holds.
- */
 public class DevSlotMenu extends AbstractContainerMenu {
 
     public static final int ROWS = 2;
@@ -23,12 +18,10 @@ public class DevSlotMenu extends AbstractContainerMenu {
     public static final Box INV = SlotLayout.playerInventory("inv", 8, SlotLayout.inventoryTop(18, ROWS));
     public static final int WIDTH = 176;
     public static final int HEIGHT = SlotLayout.inventoryTop(18, ROWS) + 76 + SlotLayout.EDGE;
-    /** Server side: the one dev chest. */
     public static final SimpleContainer SHARED = new SimpleContainer(ROWS * 9);
 
     private final Container container;
 
-    /** Client side, from the open packet. */
     public DevSlotMenu(MenuType<?> type, int id, Inventory inventory) {
         this(type, id, inventory, new SimpleContainer(ROWS * 9));
     }

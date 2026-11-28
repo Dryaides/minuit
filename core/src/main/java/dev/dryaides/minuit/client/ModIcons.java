@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.Picture;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.draw.Picture;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -23,7 +23,6 @@ import java.util.zip.ZipFile;
  */
 public final class ModIcons {
 
-    /** A declared icon is skipped past this size: a logo, not a photo album. */
     private static final int MOST_BYTES = 4 << 20;
 
     private static volatile Function<String, ModFile> source = id -> null;
@@ -103,6 +102,15 @@ public final class ModIcons {
         return image == null ? null : new Fitted(image, width, height);
     }
 
+    /** {@code modId}'s icon bytes from its loaded file, or null. */
+    public static byte[] png(String modId) {
+        try {
+            return find(modId, source.apply(modId));
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
     private static AsyncImage image(String modId) {
         if (modId == null || modId.isEmpty()) {
             return null;
@@ -111,12 +119,7 @@ public final class ModIcons {
             if (LOADED.containsKey(modId)) {
                 return LOADED.get(modId);
             }
-            byte[] png;
-            try {
-                png = find(modId, source.apply(modId));
-            } catch (RuntimeException | LinkageError e) {
-                png = null;
-            }
+            byte[] png = png(modId);
             AsyncImage image = null;
             if (png != null && png.length > 0) {
                 image = AsyncImage.pending();
@@ -175,10 +178,6 @@ public final class ModIcons {
         return out.toByteArray();
     }
 
-    /**
-     * An icon drawn inside a box, keeping its aspect: whole-pixel steps for small pixel art that fits, a smoothed
-     * shrink for a big picture. It reports the width it draws at, 0 until it is loaded.
-     */
     private static final class Fitted implements IconArt {
         private final AsyncImage image;
         private final int boxW;
@@ -194,7 +193,6 @@ public final class ModIcons {
             return this.image.state() == AsyncImage.State.READY && this.image.width() > 0 && this.image.height() > 0;
         }
 
-        /** The drawn size: whole-pixel steps for art that fits the box, else fitted in it keeping the aspect. */
         private int[] size() {
             int w = this.image.width();
             int h = this.image.height();

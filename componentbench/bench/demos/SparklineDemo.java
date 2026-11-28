@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SparklineComponent;
+import dev.dryaides.minuit.widget.SparklineComponent;
 import java.util.List;
 
 /** The sparkline, driven by scripted input. */
@@ -111,7 +111,7 @@ public final class SparklineDemo implements Demo {
 
         stage.state("hidden", W, H, s -> {
             SparklineComponent c = s.add(spark(new Box("a", 8, 8, 80, 18)).set(WAVE));
-            c.visible = false;
+            c.visible(false);
             s.move(40, 16);
         });
 

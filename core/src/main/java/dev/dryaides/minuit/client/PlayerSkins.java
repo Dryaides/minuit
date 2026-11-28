@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.internal.port.Platform;
 
 import java.util.Map;

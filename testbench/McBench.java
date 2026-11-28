@@ -1,15 +1,15 @@
 import dev.dryaides.minuit.internal.HostState;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.EntityPreviewComponent;
-import dev.dryaides.minuit.EntityView;
-import dev.dryaides.minuit.ItemPickerComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.EntityPreviewComponent;
+import dev.dryaides.minuit.draw.EntityView;
+import dev.dryaides.minuit.widget.ItemPickerComponent;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.KeybindFieldComponent;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.KeybindFieldComponent;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
@@ -34,7 +34,7 @@ public class McBench {
         out.mkdirs();
         BenchDraw.McFont font = new BenchDraw.McFont();
         HostState.clock(() -> WidgetBench.now);
-        dev.dryaides.minuit.ItemLookup.plugIn(McScenes.LOOKUP);
+        dev.dryaides.minuit.widget.ItemLookup.plugIn(McScenes.LOOKUP);
         McScenes.words = lang(java.nio.file.Path.of("common/src/main/resources/assets/minuit/lang/en_us.json"));
         Theme first = Themes.defaultTheme();
         checks(font, first);
@@ -92,7 +92,7 @@ public class McBench {
         picker.search("@demo");
         check(picker.shown().size() == 10, "picker @demo keeps 10, got " + picker.shown().size());
         picker.search("ore");
-        picker.focused = true;
+        picker.focused(true);
         picker.keyPressed(dev.dryaides.minuit.InputKey.DOWN, false);
         picker.keyPressed(dev.dryaides.minuit.InputKey.RIGHT, false);
         picker.keyPressed(dev.dryaides.minuit.InputKey.ENTER, false);
@@ -101,12 +101,12 @@ public class McBench {
         // Entity: 45 px of drag right is 90 degrees, 210 to 300.
         Scene es = new Scene(theme, "Entity");
         EntityPreviewComponent pig = es.put(new EntityPreviewComponent(es.place(12, 26, 80, 120), EntityView.of("minecraft:pig")));
-        int ex = pig.x + 40;
-        int ey = pig.y + 60;
+        int ex = pig.x() + 40;
+        int ey = pig.y() + 60;
         es.mouseClicked(ex, ey, 0);
         es.mouseDragged(ex + 45, ey, 0, 45, 0);
         es.mouseReleased(ex + 45, ey, 0);
-        check(Math.abs(pig.yaw - 300F) < 0.01F, "drag 45 px sets yaw 300, got " + pig.yaw);
+        check(Math.abs(pig.yaw() - 300F) < 0.01F, "drag 45 px sets yaw 300, got " + pig.yaw());
 
         // Key binding: click, R binds and onChange runs once; Escape while listening unbinds.
         Scene ks = new Scene(theme, "Keys");
@@ -116,18 +116,18 @@ public class McBench {
         KeybindFieldComponent field = ks.put(new KeybindFieldComponent(ks.place(12, 30, 130, 20), (k, a) -> k, bind)
                 .onChange(() -> changes[0]++));
         frame(font, ks);
-        ks.mouseClicked(field.x + 20, field.y + 10, 0);
-        check(field.listening && ks.capturing(), "a click starts listening");
+        ks.mouseClicked(field.x() + 20, field.y() + 10, 0);
+        check(field.listening() && ks.capturing(), "a click starts listening");
         ks.rawKey(KeyPress.key(82, 0));
-        check("R".equals(bind.keyName()) && changes[0] == 1 && !field.listening,
+        check("R".equals(bind.keyName()) && changes[0] == 1 && !field.listening(),
                 "R binds once: " + bind.keyName() + ", " + changes[0] + " changes");
-        ks.mouseClicked(field.x + 20, field.y + 10, 0);
+        ks.mouseClicked(field.x() + 20, field.y() + 10, 0);
         ks.rawKey(KeyPress.key(KeybindFieldComponent.ESCAPE, 0));
         check(bind.key == null, "Escape while listening unbinds");
         McScenes.DemoBinding other = new McScenes.DemoBinding("Zoom", KeyPress.key(82, 0), all);
         bind.key = KeyPress.key(82, 0);
         KeybindFieldComponent twin = ks.put(new KeybindFieldComponent(ks.place(12, 60, 130, 20), (k, a) -> a.length > 0 ? k + " " + a[0] : k, other));
-        List<String> tip = twin.tooltipAt(twin.x + 20, twin.y + 10);
+        List<String> tip = twin.tooltipAt(twin.x() + 20, twin.y() + 10);
         check(tip != null && tip.get(0).contains("Map"), "the field on the same key names the other: " + tip);
 
         // A link click opens its URL through the host's opener.
@@ -136,7 +136,7 @@ public class McBench {
         Scene rs = new Scene(theme, "Rich");
         RichTextComponent rich = rs.put(new RichTextComponent(rs.place(12, 26, 276, 20), "[wiki](https://minecraft.wiki)"));
         frame(font, rs);
-        rs.mouseClicked(rich.x + 2, rich.y + 4, 0);
+        rs.mouseClicked(rich.x() + 2, rich.y() + 4, 0);
         check(opened.equals(List.of("https://minecraft.wiki")), "a link click opens its URL, got " + opened);
         HostState.links(url -> { });
     }

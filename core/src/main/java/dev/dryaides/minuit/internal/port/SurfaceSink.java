@@ -7,12 +7,18 @@ package dev.dryaides.minuit.internal.port;
 @FunctionalInterface
 public interface SurfaceSink {
 
-    /**
-     * @param texture a texture id the installed image source baked ({@code namespace:path})
-     * @param argb    the vertex colour: white, its alpha the tag's fade
-     * @param corners twelve world coordinates, bottom-left, bottom-right, top-right, top-left as seen from the
-     *                front (counter-clockwise), with uv (0, 1), (1, 1), (1, 0), (0, 0); reused after the call,
-     *                so a port that draws later copies it
-     */
     void quad(String texture, int argb, double[] corners);
+
+    /**
+     * One string of a flat tag, drawn after its quad with the game's font, full bright, depth tested, polygon
+     * offset. The port translates to {@code origin} (world coordinates of the string's top-left, already lifted off
+     * the quad), rotates by {@code yaw} degrees about +Y then {@code pitch} degrees about +X (right-handed), scales
+     * by ({@code scale}, {@code -scale}, {@code scale}) and draws {@code text} at (0, 0) without shadow: font x then
+     * runs along the face left to right and font y down the face. A port without it draws no text.
+     *
+     * @param argb  the colour, its alpha the tag's fade times the text's own
+     * @param scale blocks per font pixel
+     */
+    default void text(String text, int argb, double[] origin, float yaw, float pitch, float scale) {
+    }
 }

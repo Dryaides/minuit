@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.StatComponent;
+import dev.dryaides.minuit.widget.StatComponent;
 
 /** Numbers under their labels. */
 public final class StatDemo implements Demo {

@@ -1,10 +1,10 @@
 package dev.dryaides.minuit.internal;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemLookup;
-import dev.dryaides.minuit.ItemTipRules;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.widget.ItemLookup;
+import dev.dryaides.minuit.widget.ItemTipRules;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.Tip;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,24 +17,17 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/**
- * The rules behind {@link ItemTipRules} and the pick for one stack. A port asks {@link #pick} from its tooltip hook,
- * with its own "is this stack in tag T" test when the item id is not enough (1.12.2 ore names depend on the damage).
- */
 @Internal
 public final class ItemTipTable {
 
-    /** The rules the game's ports read. */
     public static final ItemTipTable GAME = new ItemTipTable(GameLog::info, GameLog::info);
 
-    /** Order among rules of equal priority: an item rule before a tag rule before a test. */
     public enum Kind {
         ITEM,
         TAG,
         WHEN
     }
 
-    /** The tips for one stack: {@code replace} null leaves the game's lines; {@code append} goes under them. */
     public record Pick(Tip replace, List<Tip> append) {
 
         public static final Pick NONE = new Pick(null, List.of());
@@ -43,7 +36,6 @@ public final class ItemTipTable {
             return this.replace == null && this.append.isEmpty();
         }
 
-        /** One tip for a port that draws the whole box itself: the winner or the game's lines, the appends under. */
         public Tip whole(ItemView view) {
             return (this.replace != null ? this.replace : Tip.item(view)).under(this.append);
         }
@@ -60,7 +52,6 @@ public final class ItemTipTable {
         this(log, null);
     }
 
-    /** {@code hover}, when set, gets one line each time the stack asked about changes and a rule acts on it. */
     public ItemTipTable(Consumer<String> log, Consumer<String> hover) {
         this.log = log;
         this.hover = hover;
@@ -83,7 +74,6 @@ public final class ItemTipTable {
         return this.rules.isEmpty();
     }
 
-    /** As {@link #pick(ItemView, BiPredicate)}, tags read from the game's item registry. */
     public Pick pick(ItemView view) {
         return pick(view, (v, tag) -> ItemLookup.game().tagged(v.id(), tag));
     }

@@ -1,24 +1,26 @@
-import dev.dryaides.minuit.BreadcrumbComponent;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.FramedIcon;
-import dev.dryaides.minuit.Glyph;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.MenuComponent;
-import dev.dryaides.minuit.SideRailComponent;
-import dev.dryaides.minuit.SidebarComponent;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.Tip;
-import dev.dryaides.minuit.TipLayout;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.BreadcrumbComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.widget.EmptyStateComponent;
+import dev.dryaides.minuit.draw.FramedIcon;
+import dev.dryaides.minuit.draw.Glyph;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.widget.MenuComponent;
+import dev.dryaides.minuit.widget.SideRailComponent;
+import dev.dryaides.minuit.widget.SidebarComponent;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.Tip;
+import dev.dryaides.minuit.widget.TreeComponent;
+import dev.dryaides.minuit.internal.TipLayout;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.internal.showcase.SiteScenes.Scene;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
 import java.io.File;
@@ -76,6 +78,11 @@ public final class IconSheetBench {
                 Theme theme = new Theme(familyId, p, family.frame());
                 shots += WidgetBench.shot(font, slotsScene(theme), -1, -1, out, "icons16-slots-" + name);
                 shots += WidgetBench.shot(font, stripsScene(theme), -1, -1, out, "icons16-strips-" + name);
+                Theme old = Icon.withGlyphs9(theme);
+                shots += WidgetBench.shot(font, slotsScene(old), -1, -1, out, "icons16-slots-old-" + name);
+                shots += WidgetBench.shot(font, stripsScene(old), -1, -1, out, "icons16-strips-old-" + name);
+                shots += WidgetBench.shot(font, roomsScene(old, "9x9 set (2.x)"), -1, -1, out, "icons16-rooms-old-" + name);
+                shots += WidgetBench.shot(font, roomsScene(theme, "16x16 set (3.0 default)"), -1, -1, out, "icons16-rooms-" + name);
                 shots += WidgetBench.shot(font, dropdownScene(theme, false), -1, -1, out, "icons16-dropdown9-" + name);
                 shots += WidgetBench.shot(font, dropdownScene(theme, true), -1, -1, out, "icons16-dropdown16-" + name);
                 BenchDraw.MockDraw tips = new BenchDraw.MockDraw(font, 260, 70);
@@ -98,7 +105,7 @@ public final class IconSheetBench {
         for (int i = 0; i < RAIL.length; i++) {
             String label = RAIL[i].name().charAt(0) + RAIL[i].name().substring(1).toLowerCase();
             small[i] = SidebarComponent.Item.of(label).icon(RAIL[i]);
-            big[i] = SidebarComponent.Item.of(label).iconArt(RAIL[i].glyph16());
+            big[i] = SidebarComponent.Item.of(label).icon(RAIL[i].glyph16());
         }
         s.put(new SidebarComponent(s.place(12, 26, 130, 112), s).groups(SidebarComponent.Group.of("Default", small)));
         s.put(new SidebarComponent(s.place(150, 26, 130, 112), s).groups(SidebarComponent.Group.of("glyph16", big)));
@@ -140,14 +147,37 @@ public final class IconSheetBench {
         return s;
     }
 
+    /**
+     * Every place that draws a kit icon in a room the layout sets, built from the same calls: shot once with the 9x9
+     * set and once with the 16x16 default, the two pictures must line up pixel for pixel outside the icons.
+     */
+    static Scene roomsScene(Theme theme, String title) {
+        Scene s = new Scene(theme, title);
+        s.put(new SidebarComponent(s.place(12, 26, 130, 90), s).groups(SidebarComponent.Group.of("Rows",
+                SidebarComponent.Item.of("Settings").icon(Icon.SETTINGS),
+                SidebarComponent.Item.of("Files").icon(Icon.FOLDER).children(SidebarComponent.Item.of("Saves").icon(Icon.DOWNLOAD)),
+                SidebarComponent.Item.of("Stone").icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:stone")))));
+        s.put(new TreeComponent<>(s.place(150, 26, 138, 50), List.of("Saves", "Logs"), n -> List.of(), n -> n)
+                .icon(n -> Icon.FOLDER));
+        s.put(new ButtonComponent(s.place(150, 80, 64, 20), "Leave", () -> { }).icon(Icon.EXIT));
+        s.put(new ButtonComponent(s.place(218, 80, 20, 20), "", () -> { }).icon(Icon.SETTINGS));
+        s.put(new TextFieldComponent(s.place(150, 104, 138, 18), "stone", v -> { })).leadingIcon(Icon.SEARCH);
+        s.put(new BreadcrumbComponent(s.place(12, 122, 130, 14), s, i -> { })).crumbs(List.of(
+                BreadcrumbComponent.Crumb.of("Home").icon(Icon.FOLDER), BreadcrumbComponent.Crumb.of("Saves")));
+        s.put(new EmptyStateComponent(s.place(150, 126, 138, 48), "Nothing yet").icon(Icon.FOLDER));
+        SideRailComponent rail = s.put(new SideRailComponent(s.place(90, 140, 50, 44), SideRailComponent.Edge.LEFT));
+        rail.action(Icon.SETTINGS, "Settings", () -> { }).action(Icon.LOCK, "Lock", () -> { });
+        return s;
+    }
+
     /** An open dropdown, with option icons at 16 px when {@code icons}, without (today's 12 px rows) otherwise. */
     static Scene dropdownScene(Theme theme, boolean icons) {
         Scene s = new Scene(theme, icons ? "Dropdown 16" : "Dropdown");
         DropdownComponent mode = s.put(new DropdownComponent(s.place(12, 28, 130, 20), "Normal", (WidgetBench.W - 300) / 2 + 12,
                 200, s::show));
-        mode.lines = List.of(new DropdownComponent.Header("Difficulty"),
+        mode.lines(List.of(new DropdownComponent.Header("Difficulty"),
                 entry("Peaceful", DropdownComponent.State.SELECTABLE), entry("Normal", DropdownComponent.State.SELECTED),
-                entry("Hard", DropdownComponent.State.DISABLED));
+                entry("Hard", DropdownComponent.State.DISABLED)));
         if (icons) {
             mode.icon(1, Icon.SUN.glyph16()).icon(2, Icon.SETTINGS.glyph16()).icon(3, Icon.FLAME.glyph16());
         }

@@ -2,7 +2,7 @@ package dev.dryaides.minuit.port.mc;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.MinecraftProfileTexture;
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.internal.port.SkinBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/** Player skins as {@link AsyncImage}s, for {@link dev.dryaides.minuit.client.PlayerSkins}. Client only. */
+/** Player skins as {@link AsyncImage}s, for {@link dev.dryaides.minuit.client.PlayerSkins}. */
 public final class GameSkins implements SkinBridge {
 
     private static final int SIZE = 64;

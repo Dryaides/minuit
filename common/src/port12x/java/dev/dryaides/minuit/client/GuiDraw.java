@@ -2,14 +2,14 @@ package dev.dryaides.minuit.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.EntityView;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.RichText;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.SpriteIcon;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.EntityView;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.RichText;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.draw.SpriteIcon;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.Tip;
 import dev.dryaides.minuit.internal.GuiPart;
 import dev.dryaides.minuit.internal.ItemTipLines;
 import dev.dryaides.minuit.internal.NineSlice;
@@ -38,7 +38,7 @@ import java.util.List;
  * class of the kit that calls it. Everything lands in call order and in depth: the game draws an item
  * about 150 deep, so a later fill under it stays hidden until {@link #nextLayer} lifts the pose.
  *
- * <p>Client only. Never reachable from a class a dedicated server loads.
+ * <p>Never reachable from a class a dedicated server loads.
  */
 public final class GuiDraw extends Draw {
 
@@ -225,22 +225,6 @@ public final class GuiDraw extends Draw {
     }
 
     @Override
-    protected void shaded(int x0, int y0, int x1, int y1, int topLeft, int topRight, int bottomLeft,
-                          int bottomRight) {
-        if (topLeft != bottomLeft || topRight != bottomRight) {
-            // a two-triangle quad is not bilinear across four corners: keep core's column bands
-            super.shaded(x0, y0, x1, y1, topLeft, topRight, bottomLeft, bottomRight);
-            return;
-        }
-        // fillGradient only blends top to bottom; a quarter turn lays its top along the left edge
-        this.g.pose().pushPose();
-        this.g.pose().translate(x0, y1, 0F);
-        this.g.pose().mulPose(new Quaternionf().rotateZ((float) (-Math.PI / 2)));
-        this.g.fillGradient(0, 0, y1 - y0, x1 - x0, topLeft, topRight);
-        this.g.pose().popPose();
-    }
-
-    @Override
     protected void vertical(int x0, int y0, int x1, int y1, int top, int bottom) {
         this.g.fillGradient(x0, y0, x1, y1, top, bottom);
     }
@@ -346,6 +330,20 @@ public final class GuiDraw extends Draw {
     @Override
     protected void popPose() {
         this.g.pose().popPose();
+    }
+
+    @Override
+    public boolean drawsSegments() {
+        return true;
+    }
+
+    @Override
+    protected boolean pushTurned(float x, float y, float radians, float sx, float sy) {
+        this.g.pose().pushPose();
+        this.g.pose().translate(x, y, 0F);
+        this.g.pose().mulPose(new Quaternionf().rotateZ(radians));
+        this.g.pose().scale(sx, sy, 1F);
+        return true;
     }
 
     @Override

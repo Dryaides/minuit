@@ -1,6 +1,6 @@
 """Design-time contrast check of every shipped chroma x variant, with the floors the runtime used to enforce
 through Ink.readable / Shapes.textOn (4.5:1 for text, 3:1 for a mark). Official palettes are no longer
-shifted at runtime (RULES.md), so a failure here is fixed in the chroma file.
+shifted at runtime, so a failure here is fixed in the chroma file.
 
     python tools/palette_contrast.py      # lists failures, exits 1 when there are any
 
@@ -20,7 +20,7 @@ DARK_FIELD = 0xFF16161C
 # (ink role, face, floor, where the component draws it). A face is a palette role, or one of the faces the
 # code derives: fieldFace (FieldInk.face), darkField (FormLook.fieldBack, dark for every family's light field
 # text). Marks that land on the surface are covered by the 4.5:1 text rule of the same ink.
-# Variants whose values were set by eye in the palette review, the c51bda32 values kept over
+# Variants whose values set by eye in the palette review, the c51bda32 values kept over
 # the contrast fixes: the check does not hold them.
 BY_EYE = {"vanilla/light", "vanilla/dark", "bedrock/light", "bedrock/dark", "wiki/dark", "teal/dark"}
 

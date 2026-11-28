@@ -4,7 +4,7 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SliderComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
 
 /** The library's slider, moved by scripted input. */
 public final class SliderDemo implements Demo {
@@ -33,7 +33,7 @@ public final class SliderDemo implements Demo {
                         .origin(0).defaultValue(0).markChanged(true)));
         stage.state("disabled", 180, 36, s -> {
             SliderComponent slider = s.add(new SliderComponent(new Box("v", 8, 10, 164, 16), 0, 100, 50, v -> { }));
-            slider.active = false;
+            slider.active(false);
         });
         stage.state("arrow keys", 180, 36, s -> {
             SliderComponent slider = s.add(new SliderComponent(new Box("v", 8, 10, 164, 16), 0, 100, 40, v -> { })

@@ -1,9 +1,9 @@
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
+import dev.dryaides.minuit.widget.ToastSpec;
 import dev.dryaides.minuit.internal.GameToasts;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ThemeFiles;
@@ -35,7 +35,7 @@ public final class GameToastBench {
         dir.mkdirs();
         List<String> problems = new ArrayList<>();
         Themes.load(ThemeFiles.assemble(ThemeFiles.fromDirectory(WidgetBench.THEMES, "minuit"), problems::add));
-        dev.dryaides.minuit.ItemLookup.plugIn(McScenes.LOOKUP);
+        dev.dryaides.minuit.widget.ItemLookup.plugIn(McScenes.LOOKUP);
         HostState.clock(() -> 100_000L);
         BenchDraw.McFont font = new BenchDraw.McFont();
 

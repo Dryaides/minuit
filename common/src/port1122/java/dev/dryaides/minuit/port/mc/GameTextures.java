@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.port.mc;
 
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.internal.ImageSource;
 import dev.dryaides.minuit.internal.port.TextureBridge;
 import net.minecraft.client.Minecraft;
@@ -14,7 +14,7 @@ import java.io.ByteArrayInputStream;
 import java.util.HashSet;
 import java.util.Set;
 
-/** PNG bytes to a game texture, for {@link dev.dryaides.minuit.client.AsyncImages}. Client only. */
+/** PNG bytes to a game texture, for {@link dev.dryaides.minuit.client.AsyncImages}. */
 public final class GameTextures implements TextureBridge, ImageSource {
 
     private final Set<ResourceLocation> baked = new HashSet<>();

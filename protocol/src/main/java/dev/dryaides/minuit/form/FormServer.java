@@ -31,6 +31,7 @@ public final class FormServer<P> {
     private Function<P, ?> key = p -> p;
     private Fallback.Dialogs<P> dialogs;
     private Predicate<P> required;
+    private Predicate<P> shop;
     private IntSupplier ids = new IntSupplier() {
         private int next = 1;
 
@@ -64,6 +65,15 @@ public final class FormServer<P> {
      */
     public FormServer<P> requireForms(Predicate<P> hasForms) {
         this.required = hasForms;
+        return this;
+    }
+
+    /**
+     * Rewrites shop products into fallback text and a button for every player {@code hasShop} turns
+     * down: a client with {@code form/1} but without {@code form.shop}.
+     */
+    public FormServer<P> shopFallback(Predicate<P> hasShop) {
+        this.shop = hasShop;
         return this;
     }
 
@@ -110,10 +120,15 @@ public final class FormServer<P> {
             return refused;
         }
         boolean vanilla = this.dialogs != null && !this.dialogs.hasForms(player);
+        boolean noShop = !vanilla && this.shop != null && !this.shop.test(player);
         byte[] opening = vanilla ? null : encodeOpen(form, id);
+        if (noShop) {
+            opening = ShopDowngrade.message(opening, nodeId -> null);
+        }
         Open<P> mine = new Open<>(player, vanilla);
         FormSession session = new FormSession(id, form, handler, vanilla
                 ? bytes -> toDialog(mine.player, bytes)
+                : noShop ? bytes -> this.send.accept(mine.player, ShopDowngrade.message(bytes, nodeId -> mine.session.kind(nodeId)))
                 : bytes -> this.send.accept(mine.player, bytes));
         mine.session = session;
         Object k = this.key.apply(player);

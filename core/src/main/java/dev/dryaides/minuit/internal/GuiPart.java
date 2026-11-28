@@ -1,6 +1,5 @@
 package dev.dryaides.minuit.internal;
 
-/** The game's GUI parts the vanilla family draws from the game's own art, through {@link PartTable}. Not API. */
 public enum GuiPart {
     BUTTON, BUTTON_HIGHLIGHTED, BUTTON_DISABLED,
     SLOT,

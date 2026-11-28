@@ -3,10 +3,10 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.MapComponent;
-import dev.dryaides.minuit.MapMarker;
-import dev.dryaides.minuit.MapSource;
-import dev.dryaides.minuit.MapWaypoint;
+import dev.dryaides.minuit.widget.MapComponent;
+import dev.dryaides.minuit.widget.MapMarker;
+import dev.dryaides.minuit.widget.MapSource;
+import dev.dryaides.minuit.widget.MapWaypoint;
 import java.util.List;
 
 /** A generated map (fake terrain in the vanilla palette, a few markers): sizes, paper, zoom, states. */

@@ -1,12 +1,14 @@
 # file	allowed Minecraft names (imports and FQN classes); only goes down
+client/ChatBubbleHook	3
 client/DemoScreen	1
 client/MinuitEntities	2
 client/MinuitItems	1
 client/MinuitKeys	4
 client/MinuitMenuScreens	7
-client/ThemeKey	2
+client/ThemeKey	1
 client/ThemeScreen	2
 internal/game/GameItems	5
 internal/game/ServerForms	1
 mixin/client/MinecraftMixin	2
+server/FootprintMenus	3
 server/MinuitServer	1

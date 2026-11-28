@@ -1,10 +1,11 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemDropTarget;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.ItemDropTarget;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.Slide;
+import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ScreenLogic;
 import dev.dryaides.minuit.mixin.client.GuiSubtitlesAccessor;
 import dev.dryaides.minuit.port.mc.GameInput;
@@ -93,6 +94,7 @@ abstract class MinuitScreenBody extends Screen {
     protected void init() {
         super.init();
         this.host.init();
+        HostState.framebuffer(this.minecraft.getWindow().getWidth(), this.minecraft.getWindow().getHeight());
         this.logic.scale(usesUiScale(), (int) this.minecraft.getWindow().getGuiScale(), this.width, this.height);
         this.panel = build(this.logic.logical(this.width), this.logic.logical(this.height));
     }
@@ -203,6 +205,11 @@ abstract class MinuitScreenBody extends Screen {
 
     @Override
     public boolean isPauseScreen() {
+        return pauses();
+    }
+
+    /** True pauses a single player game while the screen is open; false by default. */
+    protected boolean pauses() {
         return false;
     }
 }

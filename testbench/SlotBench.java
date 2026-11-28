@@ -1,12 +1,12 @@
 import dev.dryaides.minuit.internal.HostState;
 import java.io.IOException;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.ItemSource;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.ItemSource;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import dev.dryaides.minuit.internal.showcase.McScenes;
 import dev.dryaides.minuit.internal.showcase.SlotScenes;
@@ -28,7 +28,7 @@ public class SlotBench {
         out.mkdirs();
         BenchDraw.McFont font = new BenchDraw.McFont();
         HostState.clock(() -> WidgetBench.now);
-        dev.dryaides.minuit.ItemLookup.plugIn(McScenes.LOOKUP);
+        dev.dryaides.minuit.widget.ItemLookup.plugIn(McScenes.LOOKUP);
         int shots = 0;
         String looks = args.length > 1 ? args[1] : "bedrock/bedrock,slate/teal";
         for (String look : looks.split(",")) {

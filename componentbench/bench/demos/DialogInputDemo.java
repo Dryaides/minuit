@@ -4,8 +4,8 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DialogComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DialogComponent;
 import dev.dryaides.minuit.InputKey;
 
 /** DialogComponent.input (a field checked on Enter) and holdToConfirm (an action that needs a hold). */

@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.port.mc;
 
 import dev.dryaides.minuit.HeldKeys;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.ItemLookup;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.widget.ItemLookup;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import dev.dryaides.minuit.UiSound;
 import dev.dryaides.minuit.Words;
 import dev.dryaides.minuit.internal.ImageFamily;
@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.util.function.ToIntFunction;
 
 /**
- * Hands core the 1.12.2 game: the client proxy calls {@link #install} first. Client only, not API.
+ * Hands core the 1.12.2 game: the client proxy calls {@link #install} first.
  */
 public final class Bridges {
 
@@ -36,6 +36,7 @@ public final class Bridges {
     }
 
     public static void install() {
+        dev.dryaides.minuit.internal.ItemTipLook.hook();
         ImageFamily.install(TEXTURES);
         Platform.install(new GamePlatform() {
             @Override
@@ -103,11 +104,13 @@ public final class Bridges {
                 return GameInput::width;
             }
 
-            /** Fresh on each screen init, as the lists were before the cut. */
+            /** Fresh on each screen init. */
             @Override
             public ItemLookup items() {
                 return new GameItems();
             }
         });
+        WholeGamePacks.install();
+        dev.dryaides.minuit.internal.GameToasts.serve();
     }
 }

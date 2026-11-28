@@ -1,5 +1,7 @@
 package dev.dryaides.minuit;
 
+import dev.dryaides.minuit.widget.KbdComponent;
+import dev.dryaides.minuit.widget.MouseGlyph;
 import java.util.List;
 
 /** One key binding of the game or a mod, as a key binding field shows and changes it. */

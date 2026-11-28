@@ -3,7 +3,7 @@ package dev.dryaides.minuit.mixin.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
-import dev.dryaides.minuit.ItemTipLook;
+import dev.dryaides.minuit.internal.ItemTipLook;
 import dev.dryaides.minuit.client.GameTooltips;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
@@ -59,7 +59,7 @@ public abstract class ScreenTooltipMixin {
             this.minuit$x = x0 + 3;
             this.minuit$y = y0 + 4;
             this.minuit$w = x1 - x0 - 6;
-            this.minuit$h = GameTooltips.height(this.minuit$lines);
+            this.minuit$h = minuit$height(this.minuit$lines);
             this.minuit$look = GameTooltips.open(this.minuit$x, this.minuit$y, this.minuit$w, this.minuit$h,
                     from == GameTooltips.GAME_BACKGROUND && to == GameTooltips.GAME_BACKGROUND);
         }
@@ -83,5 +83,15 @@ public abstract class ScreenTooltipMixin {
         this.minuit$lines = null;
         this.minuit$pose = null;
         this.minuit$look = null;
+    }
+
+    /** The height of tooltip lines, as the game measures them for its box: a lone line drops its 2 pixels of gap. */
+    @Unique
+    private static int minuit$height(List<ClientTooltipComponent> lines) {
+        int h = lines.size() == 1 ? -2 : 0;
+        for (ClientTooltipComponent line : lines) {
+            h += line.getHeight();
+        }
+        return h;
     }
 }

@@ -1,11 +1,11 @@
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.IconArt;
-import dev.dryaides.minuit.MapViewComponent;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.widget.MapViewComponent;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.internal.ThemeFiles;
 

@@ -1,6 +1,4 @@
-// Plain Java: no Minecraft, no voice chat API on the classpath, so a net.minecraft import cannot
-// compile here. Built for Java 21 (1.21.1's level) while the rest of the tree stays on java_version.
-// The loader modules recompile these sources into the one mod jar, as for :common.
+// No Minecraft on the classpath, so a net.minecraft import cannot compile here.
 
 plugins {
     id 'java-library'
@@ -59,8 +57,7 @@ artifacts {
     commonResources sourceSets.main.resources.sourceDirectories.singleFile
 }
 
-// The pure sections of the testbench, run as JUnit. Like the testbench, they run only when asked
-// (`:core:test`), never as part of an ordinary build.
+// Runs only when asked (`:core:test`).
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -74,13 +71,12 @@ tasks.named('test', Test) {
     testLogging { events 'failed'; exceptionFormat 'full' }
 }
 
-// The component bench's draw-cost count (componentbench/bench/render/PerfBench) as a Gradle task, for a machine
-// with no Python bench setup: `:core:perfBench -PperfArgs="--frames 200 --themes bubbly:lilac:light,bedrock:bedrock:light"`.
-// Runs only when asked. Without a game jar (-PbenchMcJar, else the largest Loom jar holding the font) the bench
-// measures text with stand-in widths: counts shift a little, the ratio between families in one run still holds.
+// Counts the draw calls of the component bench.
+// Without a game jar (-PbenchMcJar) text widths are stand-ins: compare families within one run only.
 sourceSets {
     bench {
-        java.srcDirs = [rootProject.file('componentbench/bench')]
+        // studio-core is plain Java over core: the creator's demo draws its panels
+        java.srcDirs = [rootProject.file('componentbench/bench'), rootProject.file('studio-core/src/main/java')]
         java.exclude 'images/**'
         resources.srcDirs = []
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -103,8 +99,7 @@ def benchAssets = tasks.register('benchAssets', Sync) {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-// perfHash: the same run with one frame per state, printing a digest of every state's picture in every family as
-// `HASH <state> <digest>` lines, so a remote build's log carries the before/after pixel proof.
+// Prints a digest of every picture: `HASH <state> <digest>`.
 def benchRun = { JavaExec t, String defaultArgs ->
     t.group = 'verification'
     t.dependsOn benchAssets, tasks.named('benchClasses')
@@ -140,9 +135,7 @@ tasks.register('perfBench', JavaExec) { t ->
     benchRun(t, '--frames 200 --themes bubbly:lilac:light,bubbly:lilac:dark,bedrock:bedrock:light,bedrock:bedrock:dark')
 }
 
-// bedrockArt: every family x chroma x variant's form pieces (panel, buttons, field, toggle, slider) as nine-slice
-// PNGs drawn by the FrameStyle code, for mod-bedrock/tools/gen_theme.py --art. bedrockArtJar zips them into
-// build/libs/minuit-bedrockart-<mc>-art.jar, so remotebuild --fetch brings them back with the loader jars.
+// Nine-slice PNGs of every theme, for the Bedrock pack.
 def bedrockArtDir = layout.buildDirectory.dir('bedrock-art')
 def bedrockArt = tasks.register('bedrockArt', JavaExec) { t ->
     t.description = 'Form pieces of every look as nine-slice PNGs for the Bedrock resource pack, headless.'

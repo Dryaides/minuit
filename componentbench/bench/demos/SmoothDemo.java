@@ -3,11 +3,11 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ChartComponent;
-import dev.dryaides.minuit.GaugeComponent;
-import dev.dryaides.minuit.SparklineComponent;
-import dev.dryaides.minuit.ModelPreviewComponent;
-import dev.dryaides.minuit.Scene3DComponent;
+import dev.dryaides.minuit.widget.ChartComponent;
+import dev.dryaides.minuit.widget.GaugeComponent;
+import dev.dryaides.minuit.widget.SparklineComponent;
+import dev.dryaides.minuit.widget.ModelPreviewComponent;
+import dev.dryaides.minuit.widget.Scene3DComponent;
 
 /** smooth(false) on the left, smooth(true) on the right, for the 3D views and the charts. */
 public final class SmoothDemo implements Demo {

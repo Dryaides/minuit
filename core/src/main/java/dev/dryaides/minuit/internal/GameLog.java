@@ -14,7 +14,6 @@ public final class GameLog {
     private GameLog() {
     }
 
-    /** Where {@link #info} writes from now on; a port calls it once, with its own logger. */
     public static void to(Consumer<String> to) {
         sink = to;
     }

@@ -1,6 +1,7 @@
 {
   "style": "bedrock",
   "order": 10,
+  "titleFont": true,
   "chromas": [
     "bedrock",
     "wiki"

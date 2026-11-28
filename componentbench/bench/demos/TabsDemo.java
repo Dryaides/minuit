@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.PressStyle;
-import dev.dryaides.minuit.TabsComponent;
+import dev.dryaides.minuit.theme.PressStyle;
+import dev.dryaides.minuit.widget.TabsComponent;
 import java.util.List;
 
 /** A row of tabs: at rest, hovered, and after a click picked another tab through its hit box. */

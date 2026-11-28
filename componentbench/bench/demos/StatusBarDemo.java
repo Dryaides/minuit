@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.StatusBarComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.StatusBarComponent;
 
 /** StatusBarComponent in theme ink: icons and a meter at both edges, a centred clock. */
 public final class StatusBarDemo implements Demo {

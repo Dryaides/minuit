@@ -2,8 +2,8 @@ package dev.dryaides.minuit.mixin.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.dryaides.minuit.SlotPlacement;
-import dev.dryaides.minuit.SpriteIcon;
+import dev.dryaides.minuit.widget.SlotPlacement;
+import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitContainerScreen;
 import dev.dryaides.minuit.client.GuiDraw;
@@ -98,7 +98,7 @@ public abstract class AbstractContainerScreenMixin {
         this.minuit$slotMoved = false;
         if ((Object) this instanceof MinuitContainerScreen<?>) {
             MinuitContainerScreen<?> screen = (MinuitContainerScreen<?>) (Object) this;
-            if (!screen.showsSlot(slot)) {
+            if (!screen.showsSlot(slot) || !screen.placement().drawsItem(slot.index)) {
                 ci.cancel();
                 return;
             }

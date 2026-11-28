@@ -1,0 +1,51 @@
+// Test mod, not shipped: server commands that open minuit forms (-PtestmodForms).
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+
+def versions = new Properties()
+rootProject.file("gradle/versions/${(findProperty('mc_version') ?: '26.1.2')}.properties").withInputStream { versions.load(it) }
+
+group = "dev.dryaides.minuit.testmod"
+version = rootProject.version
+
+evaluationDependsOn(':neoforge')
+
+base {
+    archivesName = "minuit-testmod-forms-neoforge-${versions.minecraft_version}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of((versions.java_version ?: project.java_version) as int)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories { mavenCentral() }
+
+neoForge {
+    version = versions.neoforge_version
+}
+
+dependencies {
+    compileOnly files(rootProject.project(':neoforge').tasks.named('jar'))
+}
+
+tasks.named('jar', Jar) {
+    archiveVersion = ''
+}
+
+processResources {
+    def props = [
+            "version"               : project.version,
+            "minuit_version"        : rootProject.version,
+            "minecraft_version_range": versions.minecraft_version_range.replaceAll('\s', ''),
+            "neoforge_version_range": versions.neoforge_version_range.replaceAll('\s', ''),
+    ]
+    inputs.properties(props)
+    filesMatching("META-INF/neoforge.mods.toml") { expand props }
+}

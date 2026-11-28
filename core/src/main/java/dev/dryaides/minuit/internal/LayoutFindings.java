@@ -1,20 +1,12 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * The layout problems found while the last root panel drew, for a dev, the Inspector's red outlines and the bench
- * (and later the editor). The only kind today is a text cut with an ellipsis; overlap and off-panel come later.
- * On with {@code -Dminuit.layoutCheck=true} or with the Inspector ({@code -Dminuit.inspect=true}), or by
- * {@link #enable} for a bench; off, every entry point returns on one boolean read and nothing is allocated.
- * Boxes are in the root panel's coordinates, except findings from a draw outside any panel ({@link #inPanel}
- * false), which are in the draw's own. Not API.
- */
 public final class LayoutFindings {
     public static final int CUT = 0;
 
@@ -40,30 +32,25 @@ public final class LayoutFindings {
         return on;
     }
 
-    /** Turns the check on or off; a bench or a test does, a player cannot. */
     public static void enable(boolean now) {
         on = now;
     }
 
-    /** Where the one-line-per-case dev log goes; the game's log by default. */
     public static void logTo(Consumer<String> to) {
         sink = to;
     }
 
-    /** Forgets the session's logged cases, so a bench run logs each again. */
     public static void forgetLogged() {
         synchronized (logged) {
             logged.clear();
         }
     }
 
-    /** Starts a frame: drops the last frame's findings. */
     public static synchronized void begin() {
         Arrays.fill(components, 0, count, null);
         count = 0;
     }
 
-    /** A text cut to {@code shown} from {@code full} in a box of {@code w} by {@code h} at ({@code x}, {@code y}). */
     public static void cut(BaseComponent component, boolean inPanel, float x, float y, float w, float h,
                            String shown, String full) {
         if (!on) {
@@ -142,7 +129,6 @@ public final class LayoutFindings {
         return components[i];
     }
 
-    /** x, y, width, height of finding {@code i}. */
     public static synchronized float box(int i, int part) {
         return boxes[i * 4 + part];
     }

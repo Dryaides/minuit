@@ -4,15 +4,15 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.TextAreaComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.TextAreaComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,14 +61,14 @@ public final class TextAreaDemo implements Demo {
         });
         stage.state("disabled, click and type ignored", W, STATE_H, s -> {
             TextAreaComponent a = area(s, PROSE);
-            a.active = false;
+            a.active(false);
             s.click(50, 13);
             s.type("x");
             readout(s, a);
         });
         stage.state("disabled placeholder", W, 74, s -> {
             TextAreaComponent a = s.add(new TextAreaComponent(new Box("a", 8, 8, W - 16, AREA_H), "", v -> { }).placeholder("Nothing yet"));
-            a.active = false;
+            a.active(false);
         });
         stage.state("typed with enter", W, STATE_H, s -> {
             TextAreaComponent a = area(s, "");
@@ -125,8 +125,8 @@ public final class TextAreaDemo implements Demo {
             readout(s, a);
         });
         stage.state("clipboard: cut then paste", W, STATE_H, s -> {
-            TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard;
-            TextFieldComponent.clipboard = new Fake();
+            TextFieldComponent.Clipboard saved = TextFieldComponent.clipboard();
+            TextFieldComponent.clipboard(new Fake());
             try {
                 TextAreaComponent a = area(s, WORDS);
                 s.focus(a);
@@ -137,7 +137,7 @@ public final class TextAreaDemo implements Demo {
                 s.settle(CARET_ON);
                 readout(s, a);
             } finally {
-                TextFieldComponent.clipboard = saved;
+                TextFieldComponent.clipboard(saved);
             }
         });
         stage.state("undo brings back a delete", W, STATE_H, s -> {
@@ -199,7 +199,7 @@ public final class TextAreaDemo implements Demo {
             s.key(InputKey.TAB);
             s.settle(CARET_ON);
             s.paint((d, t) -> {
-                d.text("first " + first.focused + ", second " + second.focused, 8, 80, t.palette().textSoft());
+                d.text("first " + first.focused() + ", second " + second.focused(), 8, 80, t.palette().textSoft());
                 d.text(first.text() + " / " + second.text(), 8, 92, t.palette().textSoft());
             });
         });
@@ -207,7 +207,7 @@ public final class TextAreaDemo implements Demo {
             TextFieldComponent field = s.add(new TextFieldComponent(new Box("f", 8, 8, W - 16, 16), "alpha beta", v -> { }));
             s.add(new TextFieldComponent(new Box("f2", 8, 28, W - 16, 16), "", v -> { }).placeholder("Search..."));
             TextFieldComponent off = s.add(new TextFieldComponent(new Box("f3", 8, 48, W - 16, 16), "disabled", v -> { }));
-            off.active = false;
+            off.active(false);
             s.add(new TextAreaComponent(new Box("a", 8, 68, W - 16, 36), "alpha beta", v -> { }));
             s.focus(field);
             field.moveCursor(0, false);

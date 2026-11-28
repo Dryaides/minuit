@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.LabeledButtonRowComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.LabeledButtonRowComponent;
 
 /** A label and buttons of one width filling the line; rows sharing one label column; wrapping when narrow. */
 public final class LabeledButtonRowDemo implements Demo {

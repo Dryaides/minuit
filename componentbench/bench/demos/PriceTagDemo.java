@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Currency;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.PriceTagComponent;
+import dev.dryaides.minuit.widget.Currency;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.PriceTagComponent;
 
 public final class PriceTagDemo implements Demo {
     private static final Currency EMERALDS = Currency.of("Emeralds", ItemView.of("minecraft:emerald"));

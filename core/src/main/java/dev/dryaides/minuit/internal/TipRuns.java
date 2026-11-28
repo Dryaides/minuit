@@ -1,21 +1,16 @@
 package dev.dryaides.minuit.internal;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.Tip;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A tip cut at its item parts, for the ports that hand it to the game's tooltip pipeline: the game builds each item's
- * lines and images, minuit draws each run of its own parts as one tooltip part. The header rides with the first run.
- */
 @Internal
 public final class TipRuns {
 
-    /** Either a run of minuit parts as a card of its own, or one item. */
     public record Run(Tip own, ItemView item) {
     }
 
@@ -45,7 +40,6 @@ public final class TipRuns {
         return List.copyOf(runs);
     }
 
-    /** {@code tip} without its item parts: what a single tooltip part can draw. */
     public static Tip withoutItems(Tip tip) {
         if (!tip.hasGameContent()) {
             return tip;

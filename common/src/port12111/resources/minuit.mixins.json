@@ -1,0 +1,42 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.dryaides.minuit.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "minuit.refmap.json",
+  "mixins": [
+    "ServerCommonPacketListenerImplMixin"
+  ],
+  "client": [
+    "client.AbstractContainerScreenItemTipMixin",
+    "client.AbstractContainerScreenMixin",
+    "client.AdvancementToastMixin",
+    "client.ChatComponentMixin",
+    "client.ChatScreenMixin",
+    "client.ClientTextTooltipMixin",
+    "client.ContextualBarBedrockHotbarMixin",
+    "client.CursorTypeMixin",
+    "client.GameRendererInvoker",
+    "client.GuiGraphicsExtractorInvoker",
+    "client.GuiGraphicsExtractorItemTipMixin",
+    "client.GuiGraphicsExtractorMixin",
+    "client.GuiGraphicsStateAccessor",
+    "client.HudBedrockHotbarMixin",
+    "client.HudHeldNameMixin",
+    "client.LogoRendererMixin",
+    "client.MenuLookScreenMixin",
+    "client.MinecraftMixin",
+    "client.MinecraftWorldTagMixin",
+    "client.WorldTagScrollMixin",
+    "client.PackRepositoryMixin",
+    "client.PanelTextMixin",
+    "client.PlayerTabOverlayMixin",
+    "client.SplashRendererMixin",
+    "client.TooltipRenderUtilMixin",
+    "client.WidgetLabelInkMixin",
+    "client.WidgetLabelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

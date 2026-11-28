@@ -1,6 +1,3 @@
-// NeoForge build for MC 26.x. Same mod as the Fabric jar: the code comes from :core and :common,
-// this module only carries the entry point and the metadata.
-// 26.x ships unobfuscated, so ModDevGradle needs no mappings configuration either.
 
 plugins {
     id 'multiloader-loader'
@@ -53,9 +50,13 @@ processResources {
     ]
     inputs.properties(props)
     filesMatching("META-INF/neoforge.mods.toml") { expand props }
+    // NeoForge before 20.5 reads only META-INF/mods.toml.
+    def tomlName = project.findProperty('neoforge_mods_toml')
+    if (tomlName) {
+        rename(/neoforge\.mods\.toml/, tomlName.toString())
+    }
 }
 
-// REI's loader jar, compile only: REI finds MinuitReiPlugin by its @REIPluginClient annotation.
 if (project.findProperty('rei_neoforge')) {
     dependencies {
         compileOnly(project.rei_neoforge.toString()) { transitive = false }

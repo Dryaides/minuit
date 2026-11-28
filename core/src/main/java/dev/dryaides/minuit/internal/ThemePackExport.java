@@ -1,11 +1,11 @@
 package dev.dryaides.minuit.internal;
 
 import com.google.gson.JsonObject;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -20,51 +20,44 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * A player's theme written as a resource pack, to share: one family named after the export, drawn in the picked
- * family's style, whose only chroma is the picked chroma with the picked accent laid in. A light or dark pick ships
- * that half alone, so {@code auto} lands on it; glass and auto ship both halves (glass derives from the dark one).
- * {@link ThemeFiles} reads the pack back as any pack theme. Not API.
- */
 public final class ThemePackExport {
 
-    /** The namespace the exported files sit under, apart from the kit's own {@code minuit}. */
     public static final String NAMESPACE = "minuit_export";
     /**
-     * Pack formats the pack declares: the oldest and newest the mod's targets use (gradle/versions/*.properties),
-     * so every supported game version lists it without the "made for another version" mark.
+     * Pack formats the pack declares. A game from 1.20.2 on rejects a range whose bottom is under 15 ("Multi-version
+     * packs cannot support minimum version of less than 15"), and games before 1.20.2 read only {@code pack_format},
+     * so 15 is the lowest value valid everywhere: 1.20.1 to the newest target list it as made for them, the
+     * 1.16.5 to 1.19.2 ports still load it under the "made for a newer version" mark.
      */
-    static final int MIN_FORMAT = 6;
+    static final int MIN_FORMAT = 15;
     static final int MAX_FORMAT = 121;
     private static final Set<String> OPTIONAL = Set.of("link", "backdrop", "line", "mark");
 
     private ThemePackExport() {
     }
 
-    /** {@code name} as a resource id: lower case, a to z, 0 to 9 and underscores; "theme" when nothing is left. */
     public static String id(String name) {
         String id = name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_")
                 .replaceAll("^_+|_+$", "");
         return id.isEmpty() ? "theme" : id;
     }
 
-    /** The name the family's style goes by in a family file, or null for a style no file can name. */
     static String styleName(FrameStyle frame) {
         for (String name : FrameStyles.names()) {
-            if (FrameStyles.byName(name) == frame) {
+            if (FrameStyles.byName(name) == FrameStyles.untitled(frame)) {
                 return name;
             }
         }
         return null;
     }
 
-    /**
-     * The pack's files by path inside it.
-     *
-     * @throws IllegalArgumentException when the family's style has no name a file can use
-     */
     public static Map<String, String> files(String name, ThemeFamily family, ThemeFamily.Chroma chroma,
                                             ThemeChoice choice) {
+        return files(name, family, chroma, choice, p -> p);
+    }
+
+    public static Map<String, String> files(String name, ThemeFamily family, ThemeFamily.Chroma chroma,
+                                            ThemeChoice choice, java.util.function.UnaryOperator<Palette> extra) {
         String style = styleName(family.frame());
         if (style == null) {
             throw new IllegalArgumentException("family " + family.id() + " has no named style");
@@ -75,10 +68,10 @@ public final class ThemePackExport {
         Palette dark = v == ThemeChoice.Variant.LIGHT && chroma.light() != null ? null : chroma.dark();
         JsonObject halves = new JsonObject();
         if (light != null) {
-            halves.add("light", palette(Accent.apply(light, choice.accent())));
+            halves.add("light", palette(extra.apply(Accent.apply(light, choice.accent()))));
         }
         if (dark != null) {
-            halves.add("dark", palette(Accent.apply(dark, choice.accent())));
+            halves.add("dark", palette(extra.apply(Accent.apply(dark, choice.accent()))));
         }
         JsonObject chromaFile = new JsonObject();
         chromaFile.addProperty("order", 0);
@@ -86,6 +79,9 @@ public final class ThemePackExport {
         JsonObject familyFile = new JsonObject();
         familyFile.addProperty("style", style);
         familyFile.addProperty("order", 5);
+        if (family.frame().titleFont() != null) {
+            familyFile.addProperty("titleFont", true);
+        }
         com.google.gson.JsonArray chromas = new com.google.gson.JsonArray();
         chromas.add(id);
         familyFile.add("chromas", chromas);
@@ -102,16 +98,11 @@ public final class ThemePackExport {
         return files;
     }
 
-    /** A {@code pack.mcmeta} every supported game version lists as made for it. */
-    static String mcmeta(String description) {
+    public static String mcmeta(String description) {
         return mcmeta(description, MIN_FORMAT);
     }
 
-    /**
-     * Same, with the main {@code pack_format} given. A game from 1.20.2 on warns "Multi-version packs cannot
-     * support minimum version of less than 15" when the main format is under 15 and a range is declared, so a pack
-     * that only loads on such games passes 15 or more (it must stay inside the range).
-     */
+    /** Same, with the main {@code pack_format} given; it must stay inside the declared range. */
     static String mcmeta(String description, int packFormat) {
         JsonObject pack = new JsonObject();
         pack.addProperty("description", description);
@@ -144,13 +135,20 @@ public final class ThemePackExport {
         return out;
     }
 
-    /**
-     * Writes the pack as {@code minuit-<id>.zip} in {@code resourcepacks}, replacing an older export of that name,
-     * and returns its path.
-     */
     public static Path write(Path resourcepacks, String name, ThemeFamily family, ThemeFamily.Chroma chroma,
                              ThemeChoice choice) throws IOException {
-        Map<String, String> files = files(name, family, chroma, choice);
+        return write(resourcepacks, name, family, chroma, choice, p -> p);
+    }
+
+    public static Path write(Path resourcepacks, String name, ThemeFamily family, ThemeFamily.Chroma chroma,
+                             ThemeChoice choice, ColorProfiles colors) throws IOException {
+        return write(resourcepacks, name, family, chroma, choice,
+                p -> ColorProfiles.apply(p, colors.globalEntries(Accent.dark(p))));
+    }
+
+    private static Path write(Path resourcepacks, String name, ThemeFamily family, ThemeFamily.Chroma chroma,
+                              ThemeChoice choice, java.util.function.UnaryOperator<Palette> extra) throws IOException {
+        Map<String, String> files = files(name, family, chroma, choice, extra);
         Files.createDirectories(resourcepacks);
         Path zip = resourcepacks.resolve("minuit-" + id(name) + ".zip");
         try (OutputStream raw = Files.newOutputStream(zip); ZipOutputStream out = new ZipOutputStream(raw)) {

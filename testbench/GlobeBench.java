@@ -1,9 +1,9 @@
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Hit3D;
-import dev.dryaides.minuit.Mesh3D;
-import dev.dryaides.minuit.Scene3DComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Hit3D;
+import dev.dryaides.minuit.draw.Mesh3D;
+import dev.dryaides.minuit.widget.Scene3DComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ImageFamily;
 import dev.dryaides.minuit.internal.ImageSource;
 

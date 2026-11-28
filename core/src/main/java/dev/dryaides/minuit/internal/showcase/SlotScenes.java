@@ -1,31 +1,25 @@
 package dev.dryaides.minuit.internal.showcase;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.EquipmentComponent;
-import dev.dryaides.minuit.HotbarComponent;
-import dev.dryaides.minuit.SpriteIcon;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PlayerInventoryComponent;
-import dev.dryaides.minuit.SlotComponent;
-import dev.dryaides.minuit.SlotGridComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.StackHand;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.EquipmentComponent;
+import dev.dryaides.minuit.widget.HotbarComponent;
+import dev.dryaides.minuit.draw.SpriteIcon;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PlayerInventoryComponent;
+import dev.dryaides.minuit.widget.SlotComponent;
+import dev.dryaides.minuit.widget.SlotGridComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.widget.StackHand;
+import dev.dryaides.minuit.theme.Theme;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The inventory parts: a 2 by 9 grid and the player inventory with its hotbar and label, played with the mouse,
- * and single slots (a storage count drawn short, an empty armour ghost). Same 300 by 180 frame as
- * {@link SiteScenes.Scene}; the inventory label sits over its box, so the scene lists it as a text box.
- */
 public final class SlotScenes {
 
-    /** The mouse over chest cell 4 of {@link #slotsScene}, scene-local: the oak log. */
     public static final int MX = 13 + 4 * SlotLayout.PITCH + 8;
     public static final int MY = 27 + 8;
 
@@ -35,9 +29,7 @@ public final class SlotScenes {
     public static final class SlotScene extends PanelComponent {
         private final String title;
         private final List<Box> labels = new ArrayList<>();
-        /** Set when the scene's slots are played; its carried stack is drawn at the mouse. */
         StackHand hand;
-        /** The last mouse position over the canvas: the carried stack stays there while the pointer is away. */
         private int mx = -1000;
         private int my = -1000;
 
@@ -60,7 +52,7 @@ public final class SlotScenes {
             return at(relative);
         }
 
-        <T extends dev.dryaides.minuit.BaseComponent> T put(T widget) {
+        <T extends dev.dryaides.minuit.widget.BaseComponent> T put(T widget) {
             return add(widget);
         }
 
@@ -90,7 +82,6 @@ public final class SlotScenes {
             }
         }
 
-        /** No item tooltip while a stack is carried, as in the game. */
         @Override
         public List<String> tooltipAt(double mx, double my) {
             return this.hand != null && this.hand.carried() != null ? null : super.tooltipAt(mx, my);
@@ -129,11 +120,6 @@ public final class SlotScenes {
         }
     }
 
-    /**
-     * No cell marked, as in the game; counts 1, 16 and 64. The chest and the inventory are played as in the
-     * game ({@link StackHand}, wired as vanilla's chest menu): slots 0 to 17 the chest, 18 to 53 the inventory
-     * hotbar first; swords stack to 1, everything else to 64. Q throws into no world: the item is gone.
-     */
     public static SlotScene slotsScene(Theme theme) {
         SlotScene s = new SlotScene(theme, "Slots");
         StackHand hand = new StackHand(54, id -> id.endsWith("_sword") ? 1 : 64);
@@ -159,14 +145,10 @@ public final class SlotScenes {
         s.put(new SlotComponent(s.place(new Box("bulk", 222, 26, 18, 18)))
                 .item(ItemView.of("minecraft:dirt"), 34_000_000));
         SlotComponent ghost = s.put(new SlotComponent(s.place(new Box("helmet", 244, 26, 18, 18))));
-        ghost.empty = SpriteIcon.gui("minecraft:container/slot/helmet", 16, 16);
+        ghost.empty(SpriteIcon.gui("minecraft:container/slot/helmet", 16, 16));
         return s;
     }
 
-    /**
-     * {@link EquipmentComponent} both ways: a column with the 2x2 craft grid (chestplate worn, the rest empty
-     * with the game's outlines in the theme's ghost) and a row without it (shield in the offhand).
-     */
     public static SlotScene equipmentScene(Theme theme) {
         SlotScene s = new SlotScene(theme, "Equipment");
         Box menu = s.place(new Box("menu", 0, 0, 0, 0));
@@ -197,10 +179,6 @@ public final class SlotScenes {
                 SpriteIcon.gui("minecraft:container/slot/shield", 16, 16));
     }
 
-    /**
-     * One player inventory whose hotbar row is drawn as the game's HUD bar (slot 2 held): the bar under the three
-     * rows is the same hotbar the HUD shows, not a second one.
-     */
     public static SlotScene hudScene(Theme theme) {
         SlotScene s = new SlotScene(theme, "Inventory and its HUD hotbar");
         Box inv = SlotLayout.playerInventory("inv", 69, 50);
@@ -216,7 +194,7 @@ public final class SlotScenes {
         all.set(20, ItemView.of("mekanism:ingot_steel", 7));
         PlayerInventoryComponent inventory = s.put(new PlayerInventoryComponent(s.place(inv), true));
         inventory.items(all).label("Inventory");
-        inventory.hotbar.selected = 2;
+        inventory.hotbar.selected(2);
         s.labels.add(s.place(new Box("label", 69, 50 - SlotLayout.LABEL_GAP, 162, 9)));
         return s;
     }

@@ -4,10 +4,10 @@ import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ZoneGaugeComponent;
-import dev.dryaides.minuit.ZoneGaugeComponent.Role;
-import dev.dryaides.minuit.ZoneGaugeComponent.Sweep;
-import dev.dryaides.minuit.ZoneGaugeComponent.Zone;
+import dev.dryaides.minuit.widget.ZoneGaugeComponent;
+import dev.dryaides.minuit.widget.ZoneGaugeComponent.Role;
+import dev.dryaides.minuit.widget.ZoneGaugeComponent.Sweep;
+import dev.dryaides.minuit.widget.ZoneGaugeComponent.Zone;
 import java.util.List;
 
 /** The forging bar of Overgeared and other timing minigames: fill gauge, zoned strip, sweeping cursor. */
@@ -18,7 +18,7 @@ public final class ZoneGaugeDemo implements Demo {
     private static ZoneGaugeComponent forge(float fill) {
         ZoneGaugeComponent bar = new ZoneGaugeComponent(new Box("bar", 7, 7, 182, 28))
                 .zones(ZoneGaugeComponent.centred(0.30F, 0.10F)).speed(1000, Sweep.PING_PONG);
-        bar.fill = fill;
+        bar.fill(fill);
         return bar;
     }
 
@@ -68,7 +68,7 @@ public final class ZoneGaugeDemo implements Demo {
                     .zones(List.of(new Zone(0.10F, 0.30F, Role.GOOD), new Zone(0.30F, 0.36F, Role.PERFECT),
                             new Zone(0.70F, 0.90F, Role.GOOD), new Zone(0.80F, 0.84F, Role.PERFECT)))
                     .speed(800, Sweep.ONE_WAY));
-            bar.fill = -1;
+            bar.fill(-1);
             s.settle(0);
             bar.start();
             s.waitMs(660);
@@ -78,7 +78,7 @@ public final class ZoneGaugeDemo implements Demo {
             s.noSurface();
             ZoneGaugeComponent bar = s.add(new ZoneGaugeComponent(new Box("bar", 7, 7, 182, 34))
                     .zones(ZoneGaugeComponent.centred(0.5F, 0.16F)).speed(1000, Sweep.PING_PONG));
-            bar.fill = 1F;
+            bar.fill(1F);
             s.settle(0);
             bar.start();
             s.waitMs(300);

@@ -2,12 +2,12 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.AvatarGroupComponent;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.AvatarComponent;
-import dev.dryaides.minuit.AvatarComponent.Status;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.AvatarGroupComponent;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.AvatarComponent;
+import dev.dryaides.minuit.widget.AvatarComponent.Status;
 import dev.dryaides.minuit.Box;
 import java.util.List;
 
@@ -110,7 +110,7 @@ public final class AvatarDemo implements Demo {
             s.add(new AvatarComponent(new Box("a", 8, 8, 0, 0), "Alex"));
             s.add(new AvatarComponent(new Box("b", 16, 8, 4, 4), "Alex"));
             AvatarComponent h = s.add(new AvatarComponent(new Box("c", 30, 8, 16, 16), "Alex"));
-            h.visible = false;
+            h.visible(false);
             s.move(34, 12);
         });
         stage.state("long name in a small head", W, 40, s -> s.add(new AvatarComponent(new Box("a", 8, 8, 24, 24), "Wolfeschlegelsteinhausenbergerdorff the Very Long Named")));

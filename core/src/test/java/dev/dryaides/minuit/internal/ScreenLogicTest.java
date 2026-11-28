@@ -1,12 +1,12 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.Slide;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.theme.Themes;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ScreenLogicTest {
 
-    /** Draws nothing. */
     static final class Blank extends Draw {
         @Override
         protected void rect(int x0, int y0, int x1, int y1, int argb) {

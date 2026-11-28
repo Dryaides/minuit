@@ -4,10 +4,10 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SettingRowComponent;
-import dev.dryaides.minuit.SettingRowComponent.Shape;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.SettingRowComponent;
+import dev.dryaides.minuit.widget.SettingRowComponent.Shape;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
 
 /** The settings page row at the panel's 376 px width. */
 public final class SettingRowDemo implements Demo {
@@ -59,8 +59,8 @@ public final class SettingRowDemo implements Demo {
                 }
             }
             s.waitMs(16);
-            int y = dragged.y + dragged.h / 2;
-            s.hold(dragged.x + dragged.w * 6 / 10, y, dragged.x + dragged.w / 4, y);
+            int y = dragged.y() + dragged.h() / 2;
+            s.hold(dragged.x() + dragged.w() * 6 / 10, y, dragged.x() + dragged.w() / 4, y);
             s.waitMs(200);
         });
         stage.state("header", W, 42, s ->
@@ -68,7 +68,7 @@ public final class SettingRowDemo implements Demo {
                         "Sounds", "What the mod plays and when", null).shape(Shape.HEADER)));
         stage.state("greyed", W, 42, s -> {
             SettingRowComponent row = inline(s, "Needs sounds turned on", true);
-            row.active = false;
+            row.active(false);
         });
         stage.state("flash", W, 42, s -> inline(s, "Plays a click on every button", false).flash());
     }

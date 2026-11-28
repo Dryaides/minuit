@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.dryaides.minuit.HeldItemCard;
+import dev.dryaides.minuit.widget.HeldItemCard;
 import dev.dryaides.minuit.internal.ChatBubbles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;

@@ -3,24 +3,24 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CheckboxComponent;
-import dev.dryaides.minuit.DescriptionListComponent;
-import dev.dryaides.minuit.DrawerComponent;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.GridComponent;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.RichText;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.StackComponent;
-import dev.dryaides.minuit.SurfaceSide;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CheckboxComponent;
+import dev.dryaides.minuit.widget.DescriptionListComponent;
+import dev.dryaides.minuit.widget.DrawerComponent;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.widget.GridComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.RichText;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.StackComponent;
+import dev.dryaides.minuit.widget.SurfaceSide;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -178,8 +178,7 @@ public final class CatalogDemo implements Demo {
 
         void cards() {
             scroll = s.add(new ScrollComponent(new Box("worlds", PAD, LIST_TOP, INNER, H - PAD - LIST_TOP)));
-            scroll.bottomRoom = 4;
-            scroll.fit = false;
+            scroll.bottomRoom(4);
             int cols = 3;
             int gridW = INNER - ScrollComponent.BAR - 8;
             GridComponent.CellRenderer<World> thumbnails = GridComponent.thumbnails(Catalog::picture, w -> w.name);
@@ -221,13 +220,13 @@ public final class CatalogDemo implements Demo {
             sheet = s.add(new DrawerComponent(new Box("sheet", PAD, LIST_TOP, INNER, H - PAD - LIST_TOP), SurfaceSide.RIGHT, SHEET_W)
                     .modal(false).push(grid).footer(foot).onClose(() -> {
                 open = null;
-                grid.selected = null;
+                grid.selected(null);
             }));
         }
 
         void choose(World w) {
             open = w;
-            grid.selected = w;
+            grid.selected(w);
             sheet.push(null);
             s.panel().remove(sheet);
             sideSheet();
@@ -248,7 +247,7 @@ public final class CatalogDemo implements Demo {
                     .row("Players", w.minPlayers + " to " + w.maxPlayers)
                     .row("Size", w.dims)
                     .row("Class", new String[] {"Small", "Medium", "Large"}[w.size]);
-            facts.h = facts.naturalHeight();
+            facts.h(facts.naturalHeight());
             stack.add(facts);
             stack.add(new RichTextComponent(new Box("votes", 0, 0, 0, 9), w.up + " up, " + w.down + " down")
                     .color(s.palette().textSoft()));
@@ -292,7 +291,7 @@ public final class CatalogDemo implements Demo {
             if (w.installed) {
                 installBtn.done("Installed", 0);
             } else if (w.installing) {
-                installBtn.label = w.progress < 0F ? "Installing" : "Installing " + Math.round(w.progress * 100) + "%";
+                installBtn.label(w.progress < 0F ? "Installing" : "Installing " + Math.round(w.progress * 100) + "%");
                 if (w.progress < 0F) {
                     if (!installBtn.filling()) {
                         installBtn.busy(true);
@@ -302,7 +301,7 @@ public final class CatalogDemo implements Demo {
                 }
             } else {
                 installBtn.clearProgress();
-                installBtn.label = "Install";
+                installBtn.label("Install");
             }
             upBtn.selected(w.myVote == 1);
             downBtn.selected(w.myVote == -1);
@@ -358,7 +357,7 @@ public final class CatalogDemo implements Demo {
 
         void clickInstall() {
             s.move(0, 0);
-            s.click(installBtn.x + installBtn.w / 2, installBtn.y + installBtn.h / 2);
+            s.click(installBtn.x() + installBtn.w() / 2, installBtn.y() + installBtn.h() / 2);
         }
     }
 
@@ -380,7 +379,7 @@ public final class CatalogDemo implements Demo {
         stage.state("installed only", W, H, s -> {
             Catalog c = new Catalog(s);
             s.move(0, 0);
-            s.click(c.tabs.x + 20, c.tabs.y + c.tabs.h / 2);
+            s.click(c.tabs.x() + 20, c.tabs.y() + c.tabs.h() / 2);
         });
 
         stage.state("installing", W, H, s -> {

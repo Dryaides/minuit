@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.PanelComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
 import dev.dryaides.minuit.internal.GamepadInput;
 import org.lwjgl.sdl.SDLGamepad;
 import org.lwjgl.sdl.SDLInit;
@@ -12,8 +12,6 @@ import java.nio.IntBuffer;
 /**
  * 26.3 runs its window on SDL3 instead of GLFW: reads the first connected gamepad through SDL's gamepad
  * API and hands it to the screen's host in GLFW's button and axis order, which {@link GamepadInput} uses.
- *
- * <p>Client only.
  */
 @Internal
 public final class GamepadPoll {

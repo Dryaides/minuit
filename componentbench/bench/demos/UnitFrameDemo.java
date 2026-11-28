@@ -3,8 +3,8 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.UnitFrameComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.UnitFrameComponent;
 
 /** Party frames: leader, selected, hurt, down, offline, and a tamed wolf with a picture. */
 public final class UnitFrameDemo implements Demo {

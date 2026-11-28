@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.mixin.client;
 
-import dev.dryaides.minuit.ItemTipLook;
+import dev.dryaides.minuit.internal.ItemTipLook;
 import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

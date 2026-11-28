@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ToggleGroupComponent;
-import dev.dryaides.minuit.ToggleGroupComponent.Mode;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.ToggleGroupComponent.Mode;
 import java.util.List;
 import java.util.Set;
 

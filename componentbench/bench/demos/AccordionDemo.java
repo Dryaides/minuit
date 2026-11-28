@@ -4,15 +4,15 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AccordionComponent;
-import dev.dryaides.minuit.AccordionComponent.Mode;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.AccordionComponent;
+import dev.dryaides.minuit.widget.AccordionComponent.Mode;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TextMeasure;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
+import dev.dryaides.minuit.widget.ToggleComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -206,7 +206,7 @@ public final class AccordionDemo implements Demo {
             c.setOpen(0, true);
             c.setOpen(1, true);
             s.waitMs(16);
-            s.click(button.x + 4, button.y + 4);
+            s.click(button.x() + 4, button.y() + 4);
             s.key(InputKey.TAB);
         });
 
@@ -216,7 +216,7 @@ public final class AccordionDemo implements Demo {
             ButtonComponent button = c.item("Closed", "").add(new ButtonComponent(new Box("b", 0, 0, 80, 16), "Press", () -> pressed[0]++), 14, 2);
             c.item("Below", "Next block.");
             s.waitMs(16);
-            s.click(button.x + 4, button.y + 4);
+            s.click(button.x() + 4, button.y() + 4);
         });
 
         stage.state("fit follows what is open", W, 100, s -> {
@@ -251,7 +251,7 @@ public final class AccordionDemo implements Demo {
         stage.state("hidden", W, 40, s -> {
             AccordionComponent c = s.add(new AccordionComponent(new Box("a", 8, 8, W - 16, 24), Mode.SINGLE));
             c.item("Hidden", "");
-            c.visible = false;
+            c.visible(false);
             s.click(50, 12);
         });
     }

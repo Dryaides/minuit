@@ -34,7 +34,6 @@ public final class GamepadInput {
     public static final long REPEAT_DELAY_MS = 500;
     public static final long REPEAT_INTERVAL_MS = 50;
 
-    /** One key for the focused panel; {@code shift} is set for Shift+Tab. */
     public record Event(InputKey key, boolean shift) {
     }
 
@@ -44,7 +43,6 @@ public final class GamepadInput {
     private InputKey arrow;
     private long nextRepeat;
 
-    /** The key a single button press gives, or null for a button the kit leaves to the game. */
     public static Event button(int id) {
         return switch (id) {
             case BUTTON_A, BUTTON_START -> new Event(InputKey.ENTER, false);
@@ -59,7 +57,6 @@ public final class GamepadInput {
         };
     }
 
-    /** The arrow the left stick points at, the larger axis winning, or null inside the dead zone. */
     public static InputKey stick(float x, float y) {
         if (Math.abs(x) < DEAD_ZONE && Math.abs(y) < DEAD_ZONE) {
             return null;
@@ -70,10 +67,6 @@ public final class GamepadInput {
         return y > 0 ? InputKey.DOWN : InputKey.UP;
     }
 
-    /**
-     * The keys this frame gives: one per newly pressed button, and the held arrow (D-pad first, then
-     * stick) when it starts and at each repeat. {@code buttons} and {@code axes} are GLFWgamepadstate's arrays.
-     */
     public List<Event> update(long nowMs, boolean[] buttons, float[] axes) {
         List<Event> out = new ArrayList<>();
         for (int id = 0; id < BUTTON_COUNT; id++) {

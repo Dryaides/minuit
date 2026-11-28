@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
-/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.20.1 and 1.21.1). Not API. */
+/** Ids from text with the generation's id type ({@code ResourceLocation} on 1.20.1 and 1.21.1), and the window handle under its getter name. */
 public final class GameIds {
 
     /** The item registry, typed as the {@code Registry} every generation has, so shared code can iterate and key it. */
@@ -43,5 +43,9 @@ public final class GameIds {
     public static TagKey<Item> itemTag(String tag) {
         ResourceLocation parsed = id(tag);
         return parsed == null ? null : TagKey.create(Registries.ITEM, parsed);
+    }
+
+    public static long window() {
+        return net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
     }
 }

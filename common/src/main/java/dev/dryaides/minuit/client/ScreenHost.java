@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.internal.HostCore;
 import dev.dryaides.minuit.internal.port.KeyStroke;
 import dev.dryaides.minuit.internal.port.Platform;
@@ -12,8 +12,6 @@ import dev.dryaides.minuit.internal.port.Platform;
  * What a game screen drawing the kit takes from the game: the sound cues and the clipboard, the
  * frame time, and the theme tab. {@link MinuitScreen} holds one; a container screen that draws a kit
  * panel holds its own and calls it from the same places.
- *
- * <p>Client only.
  */
 public final class ScreenHost extends HostCore {
 

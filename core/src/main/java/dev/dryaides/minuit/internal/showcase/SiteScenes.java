@@ -1,42 +1,42 @@
 package dev.dryaides.minuit.internal.showcase;
 
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ColorPickerComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.EmptyStateComponent;
-import dev.dryaides.minuit.MultiStopToggleComponent;
-import dev.dryaides.minuit.GridComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ColorPickerComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.EmptyStateComponent;
+import dev.dryaides.minuit.widget.MultiStopToggleComponent;
+import dev.dryaides.minuit.widget.GridComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.ListComponent;
-import dev.dryaides.minuit.MeterComponent;
-import dev.dryaides.minuit.OverlayLayer;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.PlayerHeadComponent;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.RadialComponent;
-import dev.dryaides.minuit.ReelComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SectionComponent;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.SpinnerComponent;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.widget.MeterComponent;
+import dev.dryaides.minuit.widget.OverlayLayer;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.PlayerHeadComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.RadialComponent;
+import dev.dryaides.minuit.widget.ReelComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SectionComponent;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.SpinnerComponent;
 import dev.dryaides.minuit.MotionStyle;
-import dev.dryaides.minuit.StepperComponent;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.ToggleGroupComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.WaveComponent;
-import dev.dryaides.minuit.WindowComponent;
+import dev.dryaides.minuit.widget.StepperComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.ToggleGroupComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.WaveComponent;
+import dev.dryaides.minuit.widget.WindowComponent;
 import dev.dryaides.minuit.Words;
 
 import java.util.ArrayList;
@@ -51,7 +51,6 @@ import java.util.List;
  */
 public final class SiteScenes {
 
-    /** The radial demos' quick menu: each name says what its icon shows. */
     private static final java.util.Map<String, Icon> QUICK = java.util.Map.ofEntries(
             java.util.Map.entry("Delete", Icon.TRASH), java.util.Map.entry("Lock", Icon.LOCK),
             java.util.Map.entry("Back", Icon.BACK), java.util.Map.entry("Warn", Icon.WARN),
@@ -65,10 +64,6 @@ public final class SiteScenes {
     public static final int H = 240;
     public static final int PAD = 6;
     public static final Words WORDS = (key, args) -> key;
-    /**
-     * The scenes of {@link #GALLERY}, which replay the component bench's demos: the site and the bench plug them in,
-     * the mod has none (null answers).
-     */
     public static volatile java.util.function.BiFunction<String, Theme, Stage> gallery = (id, t) -> null;
 
     /**
@@ -91,7 +86,6 @@ public final class SiteScenes {
 
     public static final List<String> MAPS = List.of("Baroque Palace", "Dome of Islands", "Polaroid", "Circus", "Galleon", "Gluttonary", "Trainstation", "Spaceship");
 
-    /** The 1.1.0 components: one state each of the component bench's demos (componentbench/bench/demos). */
     public static final List<String> GALLERY = List.of("accordion/closed", "accordion/open", "alert/variants", "avatar/initials", "avatar/sizes",
             "avatargroup/fit", "avatargroup/more", "badge/variants", "badge/counts", "breadcrumb/fits",
             "breadcrumb/folded", "calendar/month", "calendar/range", "card/full", "carousel/slides",
@@ -106,13 +100,11 @@ public final class SiteScenes {
             "table/rows", "taginput/chips", "textarea/text", "timeline/events", "tree/rows",
             "treetable/open", "wheel/items");
 
-    /** Every scene, in the order the site lists them: {@code component/variant}. */
     public static final List<String> ALL = List.of("button/roles", "button/tooltip", "toggle/states", "slider/values",
             "dropdown/open", "textfield/states", "tabs/rows", "toggle-group/rows", "list/rows", "progress/states",
             "meter/levels", "panel/sections", "scroll/rows", "grid/cards", "section/open-shut", "window/tools",
             "radial/wheel", "reel/cards", "colorpicker/alpha", "spinner/ring");
 
-    /** Every scene: the ones above, then the slots and the Minecraft components of {@link McScenes}. */
     public static final List<String> EVERY = java.util.stream.Stream.concat(java.util.stream.Stream.concat(
             java.util.stream.Stream.concat(ALL.stream(), java.util.stream.Stream.of("slots/display", "slots/hud")), McScenes.ALL.stream()),
             GALLERY.stream()).toList();
@@ -122,25 +114,18 @@ public final class SiteScenes {
     private SiteScenes() {
     }
 
-    /**
-     * What one scene draws on a canvas of {@code w} by {@code h} GUI pixels: panels (which route
-     * input and focus themselves) and bare components, moved by {@code dx, dy}. {@code mx, my} is
-     * where the static render puts the mouse, in canvas pixels.
-     */
     public static final class Stage {
         public final String id;
         public final int w;
         public final int h;
         public final int mx;
         public final int my;
-        /** Frames the static render draws before saving, so delays and blinks settle. */
         public final int frames;
         final int dx;
         final int dy;
         final Theme theme;
         final List<PanelComponent> panels = new ArrayList<>();
         final List<BaseComponent> parts = new ArrayList<>();
-        /** The popups of the stage's panels and parts while the stage is the root (a site canvas), in canvas pixels. */
         private final OverlayLayer layer = new OverlayLayer();
         private BaseComponent focus;
 
@@ -167,7 +152,6 @@ public final class SiteScenes {
             return this;
         }
 
-        /** One frame with the mouse at {@code mx, my} in canvas pixels. */
         public void draw(Draw d, int mx, int my) {
             drawBody(d, mx, my);
             List<String> popupTip = this.layer.tooltipAt(mx, my);
@@ -192,7 +176,6 @@ public final class SiteScenes {
             d.pop();
         }
 
-        /** The frame without tooltips, for a host that draws the tip itself (the game's demo screen scales the stage). */
         public void drawBody(Draw d, int mx, int my) {
             boolean root = this.layer.begin(d, true);
             int x = mx - this.dx;
@@ -210,7 +193,6 @@ public final class SiteScenes {
             }
         }
 
-        /** Hands the stage's widgets to the inspector, the canvas drawn at {@code left, top} and {@code scale}. */
         void inspect(dev.dryaides.minuit.internal.Inspector.Walk walk, float left, float top, float scale) {
             float ox = left + this.dx * scale;
             float oy = top + this.dy * scale;
@@ -220,7 +202,6 @@ public final class SiteScenes {
             walk.widgets(this.parts, ox, oy, scale);
         }
 
-        /** The tooltip at {@code mx, my} in canvas pixels, or null. */
         public List<String> tooltipAt(double mx, double my) {
             List<String> popupTip = this.layer.tooltipAt(mx, my);
             if (popupTip != null) {
@@ -235,7 +216,6 @@ public final class SiteScenes {
             return owner instanceof BaseComponent c ? c.tooltipAt(x, y) : null;
         }
 
-        /** The box the tip at {@code mx, my} must stay off, or with {@code room} the room it may fill, in canvas pixels, or null. */
         Box tooltipBox(double mx, double my, boolean room) {
             if (this.layer.tooltipAt(mx, my) != null) {
                 return null;
@@ -248,7 +228,6 @@ public final class SiteScenes {
             return avoid == null ? null : avoid.offset(this.dx, this.dy);
         }
 
-        /** The panel or part whose tip shows at {@code x, y} (stage pixels, past dx and dy), or null. */
         private Object tipOwner(double x, double y) {
             for (PanelComponent p : this.panels) {
                 List<String> tip = p.tooltipAt(x, y);
@@ -265,7 +244,6 @@ public final class SiteScenes {
             return null;
         }
 
-        /** True while a field of the stage waits for a raw key (a key binding field listening). */
         public boolean capturing() {
             for (PanelComponent p : this.panels) {
                 if (p.capturing()) {
@@ -275,7 +253,6 @@ public final class SiteScenes {
             return false;
         }
 
-        /** {@code s} with the mouse resting outside, so no item tooltip shows before the visitor points at one. */
         public Stage away() {
             Stage out = new Stage(this.id, this.theme, this.w, this.h, this.dx, this.dy, -100, -100, this.frames);
             out.panels.addAll(this.panels);
@@ -283,7 +260,6 @@ public final class SiteScenes {
             return out;
         }
 
-        /** A game tick, 20 a second. */
         public void tick() {
             this.panels.forEach(PanelComponent::tickAll);
             this.parts.forEach(BaseComponent::tick);
@@ -296,14 +272,14 @@ public final class SiteScenes {
             double x = mx - this.dx;
             double y = my - this.dy;
             if (this.focus != null) {
-                this.focus.focused = false;
+                this.focus.focused(false);
             }
             this.focus = null;
             for (int i = this.parts.size() - 1; i >= 0; i--) {
                 BaseComponent c = this.parts.get(i);
                 if (c.mouseClicked(x, y, button)) {
                     this.focus = c;
-                    c.focused = true;
+                    c.focused(true);
                     return true;
                 }
             }
@@ -315,7 +291,6 @@ public final class SiteScenes {
             return false;
         }
 
-        /** A key or button for the widget that is capturing one (a keybind field). */
         public boolean rawKey(KeyPress k) {
             for (PanelComponent p : this.panels) {
                 if (p.rawKey(k)) {
@@ -358,7 +333,6 @@ public final class SiteScenes {
             return false;
         }
 
-        /** What the visitor set on each widget, by its place in the scene, to carry over a rebuild. */
         public java.util.Map<String, String> values() {
             java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
             List<BaseComponent> all = widgets();
@@ -379,7 +353,6 @@ public final class SiteScenes {
                     try {
                         set(all.get(i), v);
                     } catch (RuntimeException ignored) {
-                        // a scene changed since the value was kept
                     }
                 }
             }
@@ -403,13 +376,13 @@ public final class SiteScenes {
 
         private static String value(BaseComponent w) {
             if (w instanceof ToggleComponent t) {
-                return Boolean.toString(t.value);
+                return Boolean.toString(t.value());
             } else if (w instanceof SliderComponent s) {
-                return Integer.toString(s.value);
+                return Integer.toString(s.value());
             } else if (w instanceof StepperComponent s) {
-                return Integer.toString(s.value);
+                return Integer.toString(s.value());
             } else if (w instanceof DropdownComponent d) {
-                return d.label;
+                return d.label();
             } else if (w instanceof TextFieldComponent f) {
                 return f.text();
             } else if (w instanceof ToggleGroupComponent g) {
@@ -424,11 +397,11 @@ public final class SiteScenes {
 
         private static void set(BaseComponent w, String v) {
             if (w instanceof ToggleComponent t) {
-                t.value = Boolean.parseBoolean(v);
+                t.value(Boolean.parseBoolean(v));
             } else if (w instanceof SliderComponent s) {
-                s.value = Integer.parseInt(v);
+                s.value(Integer.parseInt(v));
             } else if (w instanceof StepperComponent s) {
-                s.value = Integer.parseInt(v);
+                s.value(Integer.parseInt(v));
             } else if (w instanceof DropdownComponent d) {
                 choose(d, v);
             } else if (w instanceof TextFieldComponent f) {
@@ -468,11 +441,6 @@ public final class SiteScenes {
             return key == InputKey.ESCAPE && this.layer.closeTop();
         }
 
-        /**
-         * Tab or Shift+Tab: the panel steps to its next stop and the key is used; on the last stop (first, for
-         * Shift+Tab) or with no stop it is left unused, so the browser moves focus out of the canvas.
-         * The panel itself wraps around, which would trap the keyboard.
-         */
         public boolean tab(boolean shift) {
             if (this.layer.takesKeys()) {
                 return this.layer.keyPressed(InputKey.TAB, shift);
@@ -491,7 +459,6 @@ public final class SiteScenes {
             return false;
         }
 
-        /** The canvas gained focus from Tab: the panel's cursor goes to its first stop, or its last for Shift+Tab. */
         public void enter(boolean fromEnd) {
             for (PanelComponent p : this.panels) {
                 List<BaseComponent> stops = p.stops();
@@ -518,7 +485,6 @@ public final class SiteScenes {
         }
     }
 
-    /** A framed panel of the given size at the canvas padding, holding what a scene adds. */
     public static class Card extends PanelComponent {
         final int cw;
         final int ch;
@@ -558,7 +524,6 @@ public final class SiteScenes {
         }
     }
 
-    /** A panel framed only when it has a title, as the window bench draws one. */
     public static class Plain extends PanelComponent {
         final int pw;
         final int ph;
@@ -595,7 +560,6 @@ public final class SiteScenes {
         return new Stage(id, t, c.cw + 2 * PAD, c.ch + 2 * PAD, 0, 0, -100, -100, 6).panel(c);
     }
 
-    /** A 300 by 180 scene, its canvas cut to it; {@code mxRel < 0} leaves the mouse out. */
     private static Stage bench(String id, Theme t, PanelComponent scene, int mxRel, int myRel) {
         int left = (W - 300) / 2 - PAD;
         int top = (H - 180) / 2 - PAD;
@@ -606,8 +570,11 @@ public final class SiteScenes {
 
 
 
-    /** The scene {@code id} ({@code component/variant}) in {@code t}, new and at rest; null if unknown. */
     public static Stage stage(String id, Theme t) {
+        return stage(id, t, true);
+    }
+
+    public static Stage stage(String id, Theme t, boolean standInWorld) {
         switch (id) {
             case "button/roles": return bench(id, t, rolesScene(t), 60, 34);
             case ScreenScenes.BUTTONS: return ScreenScenes.buttons(id, t);
@@ -620,7 +587,7 @@ public final class SiteScenes {
                 c.put(new ToggleComponent(c.place(10, 10, 160, 12), "Notifications", true, v -> { }));
                 c.put(new ToggleComponent(c.place(10, 28, 160, 12), "Show coordinates", false, v -> { }));
                 ToggleComponent off = c.put(new ToggleComponent(c.place(10, 44, 160, 12), "Auto-save", true, v -> { }));
-                off.active = false;
+                off.active(false);
                 return card(id, t, c);
             }
             case "multistop/states": {
@@ -631,7 +598,7 @@ public final class SiteScenes {
                         .icons(Icon.CLOSE, Icon.REFRESH, Icon.CHECK));
                 c.put(new MultiStopToggleComponent(c.place(10, 40, 160, 12), "Render distance", 5, 2, v -> { }));
                 MultiStopToggleComponent off = c.put(new MultiStopToggleComponent(c.place(10, 55, 160, 12), "Sync", 2, 1, v -> { }));
-                off.active = false;
+                off.active(false);
                 return card(id, t, c);
             }
             case "slider/values": {
@@ -641,7 +608,6 @@ public final class SiteScenes {
                 return card(id, t, c);
             }
             case "dropdown/open": {
-                // The card grows to the open list in this family, plus room for the family's band under the box.
                 Card c = new Card(t, 180, 10 + 14 + 1 + 4 + DropdownComponent.listHeight(t.frame(), DROPDOWN_LINES) + 8);
                 DropdownComponent dd = dropdown(c, 180);
                 dd.open();
@@ -661,15 +627,15 @@ public final class SiteScenes {
                 Card c = new Card(t, 180, 100);
                 ListComponent<String> list = c.put(new ListComponent<String>(c.place(8, 8, 164, 84), 14, SiteScenes::row, s -> { }));
                 list.setItems(List.of("Alex", "Steve", "Zuri", "Makena", "Kai", "Noor", "Sunny", "Ari"));
-                list.selected = "Zuri";
+                list.selected("Zuri");
                 return card(id, t, c);
             }
             case "progress/states": {
                 Card c = new Card(t, 180, 52);
                 ProgressComponent a = c.put(new ProgressComponent(c.place(10, 10, 160, 8)));
-                a.fraction = 0.3F;
+                a.fraction(0.3F);
                 ProgressComponent b = c.put(new ProgressComponent(c.place(10, 22, 160, 8)));
-                b.fraction = 0.8F;
+                b.fraction(0.8F);
                 c.put(new ProgressComponent(c.place(10, 34, 160, 8)));
                 return card(id, t, c);
             }
@@ -689,11 +655,10 @@ public final class SiteScenes {
                 c.put(new SpinnerComponent(c.place(10, 8, 24, 24)));
                 c.put(new SpinnerComponent(c.place(46, 12, 16, 16)));
                 SpinnerComponent still = c.put(new SpinnerComponent(c.place(70, 14, 12, 12)));
-                still.motionStyle = MotionStyle.NONE;
+                still.motionStyle(MotionStyle.NONE);
                 return card(id, t, c);
             }
             case "meter/levels": {
-                // A voice-like level driven by the clock: syllables inside a burst, then a pause, crossing the gate.
                 MeterComponent[] meter = new MeterComponent[1];
                 WaveComponent[] wave = new WaveComponent[1];
                 Card c = new Card(t, 180, 40) {
@@ -707,9 +672,9 @@ public final class SiteScenes {
                     }
                 };
                 meter[0] = c.put(new MeterComponent(c.place(10, 10, 160, 8)));
-                meter[0].live = true;
+                meter[0].live(true);
                 wave[0] = c.put(new WaveComponent(c.place(10, 22, 160, 10)));
-                wave[0].live = true;
+                wave[0].live(true);
                 return card(id, t, c);
             }
             case "panel/sections": {
@@ -751,12 +716,9 @@ public final class SiteScenes {
                         .centerLabel(() -> "Cancel")
                         .dim(false)
                         .build();
-                // Radius 70 leaves the page chips 12 px off the stage edge and 8 px off the wheel.
-                // The page header sits above the screen box, so the stage starts 12 px higher than the wheel.
                 return new Stage(id, t, 330, 242, 0, 12, 165 + 40, 115 + 40 + 12, 1).part(wheel);
             }
             case "reel/cards": {
-                // A click on the reel or on Spin starts a spin; the live demo repeats it once it has landed.
                 ReelComponent<String> reel = new ReelComponent<>(new Box("reel", 6, 6, 288, 80), MAPS, s -> s) {
                     @Override
                     public boolean mouseClicked(double mx, double my, int button) {
@@ -790,31 +752,26 @@ public final class SiteScenes {
                 if (KitScenes.IDS.contains(id)) {
                     return KitScenes.stage(id, t);
                 }
+                if (AppScenes.IDS.contains(id)) {
+                    return AppScenes.stage(id, t, standInWorld);
+                }
                 Stage h = home(id, t);
                 return h != null ? h : McScenes.stage(id, t);
             }
         }
     }
 
-    // --- the home page mosaic: everyday screens, one card each --------------------------------
 
-    /** The mosaic cards of the home page; drawn live, and once in the default look as the fallback picture. */
     public static final List<String> HOME = List.of("home/settings", "home/notifications", "home/confirm", "home/create",
             "home/team", "home/tabs", "home/stepper", "home/view", "home/progress", "home/vote", "home/color",
             "home/radial", "home/window");
 
     public static final int HW = 160;
 
-    /**
-     * Faces for the team card: the default skins of {@link #PLAYERS}. The site points them at its own textures
-     * ({@link AsyncImage#ready}) to swap a face when the visitor renames a player.
-     */
     public static final List<AsyncImage> HEADS = List.of(skin("Alex"), skin("Noor"), skin("Kai"));
 
-    /** Names on the player card, one per face; the page swaps them as it swaps the faces. */
     public static final String[] PLAYERS = {"Alex", "Noor", "Kai"};
 
-    /** A mosaic card: the panel frame, a title, and lines of soft text under it. */
     public static class Titled extends Card {
         final String title;
         final List<String> lines;
@@ -839,17 +796,16 @@ public final class SiteScenes {
         }
     }
 
-    /** A bar that fills while the card is awake and starts over, for a loading row. */
     static final class Loading extends ProgressComponent {
         Loading(Box box, float from) {
             super(box);
-            this.fraction = from;
+            this.fraction(from);
         }
 
         @Override
         public void tick() {
             super.tick();
-            this.fraction = this.fraction >= 1F ? 0F : Math.min(1F, this.fraction + 0.02F);
+            this.fraction(this.fraction() >= 1F ? 0F : Math.min(1F, this.fraction() + 0.02F));
         }
     }
 
@@ -861,15 +817,14 @@ public final class SiteScenes {
             lines.add(new DropdownComponent.Entry(o, "", "", "", o.equals(label) ? DropdownComponent.State.SELECTED
                     : DropdownComponent.State.SELECTABLE, -1F, List.of(), () -> choose(dd, o)));
         }
-        dd.lines = lines;
+        dd.lines(lines);
         return dd;
     }
 
-    /** Shows {@code option} as the dropdown's pick and marks it selected in its list. */
     static void choose(DropdownComponent dd, String option) {
-        dd.label = option;
+        dd.label(option);
         List<DropdownComponent.Line> lines = new ArrayList<>();
-        for (DropdownComponent.Line l : dd.lines) {
+        for (DropdownComponent.Line l : dd.lines()) {
             if (l instanceof DropdownComponent.Entry e && (e.state() == DropdownComponent.State.SELECTED
                     || e.state() == DropdownComponent.State.SELECTABLE)) {
                 l = new DropdownComponent.Entry(e.name(), e.detail(), e.size(), e.ram(), e.name().equals(option)
@@ -877,10 +832,9 @@ public final class SiteScenes {
             }
             lines.add(l);
         }
-        dd.lines = lines;
+        dd.lines(lines);
     }
 
-    /** The home page mosaic's scenes only ({@code home/...}); null for any other id. */
     public static Stage home(String id, Theme t) {
         switch (id) {
             case "home/settings": {
@@ -898,7 +852,7 @@ public final class SiteScenes {
                 c.put(new ToggleComponent(c.place(10, 56, 140, 12), "Mentions", true, v -> { }));
                 c.put(new ToggleComponent(c.place(10, 72, 140, 12), "Updates", false, v -> { }));
                 ToggleComponent off = c.put(new ToggleComponent(c.place(10, 88, 140, 12), "Sounds", false, v -> { }));
-                off.active = false;
+                off.active(false);
                 return card(id, t, c);
             }
             case "home/confirm": {
@@ -988,7 +942,6 @@ public final class SiteScenes {
                 return new Stage(id, t, w, 160, 0, 0, w / 2 + 30, 50, 1).part(wheel);
             }
             case "home/window": {
-                // As wide as the other home cards (window frame 4 px a side), so the mosaic column lines up.
                 PanelComponent content = new Plain(t, 0, 0, HW - 8, 64, null) {
                     {
                         add(new ToggleGroupComponent(new Box("tools", 6, 6, HW - 20, 16), List.of("Pen", "Fill", "Pick"),
@@ -1007,7 +960,7 @@ public final class SiteScenes {
 
     static DropdownComponent dropdown(Card c, int width) {
         DropdownComponent dd = c.put(new DropdownComponent(c.place(10, 10, 160, 14), "Normal", PAD + 10, width - 20, c::show));
-        dd.lines = DROPDOWN_LINES;
+        dd.lines(DROPDOWN_LINES);
         return dd;
     }
 
@@ -1020,18 +973,14 @@ public final class SiteScenes {
     static void row(Draw d, Theme theme, String name, Box row, boolean hovered, boolean selected) {
         Palette p = theme.palette();
         if (selected) {
-            // The same plate the list draws for a selected row, in the family's corner mask.
             Shapes.rounded(d, row.x() - 2, row.y() + 1, row.w() + 4, row.h() - 2, Math.max(2, theme.frame().corner()), p.primary());
         }
         d.textFit(name, row.x() + 4, row.y() + 3, row.w() - 8, selected ? Shapes.textFor(p, p.primaryText(), p.primary()) : p.text());
     }
 
-    // --- the bench scenes, shared with WidgetBench --------------------------------------------
 
-    /** A plain framed panel 300 by 180 in the middle of the canvas, holding what a scene adds. */
     public static final class Scene extends PanelComponent {
         final String title;
-        /** The scene's height; a scene whose widgets end high cuts it down to them. */
         public int h = 180;
 
         public Scene(Theme theme, String title) {
@@ -1093,7 +1042,7 @@ public final class SiteScenes {
         Scene s = new Scene(theme, "Text field");
         s.put(new TextFieldComponent(s.place(12, 28, 276, 16), "", t -> { }).placeholder("Search..."));
         TextFieldComponent typed = s.put(new TextFieldComponent(s.place(12, 52, 276, 16), "", t -> { }));
-        s.mouseClicked(typed.x + 5, typed.y + 5, 0);
+        s.mouseClicked(typed.x() + 5, typed.y() + 5, 0);
         type(s, "Hello world");
         s.keyPressed(InputKey.LEFT, true);
         s.keyPressed(InputKey.LEFT, true);
@@ -1149,19 +1098,16 @@ public final class SiteScenes {
         SectionComponent open = s.put(new SectionComponent(s.place(12, 28, 276, 0), "Display", true));
         open.add(new ToggleComponent(s.place(20, 46, 250, 14), "Show coordinates", true, v -> { }));
         open.add(new ButtonComponent(s.place(20, 64, 120, 16), "Reset camera", () -> { }));
-        int below = 28 + open.h + 4;
+        int below = 28 + open.h() + 4;
         SectionComponent shut = s.put(new SectionComponent(s.place(12, below, 276, 0), "Advanced", false));
         shut.add(new ButtonComponent(s.place(20, below + SectionComponent.HEADER + 2, 120, 16), "Reset all", () -> { })
                 .role(ButtonComponent.Role.DESTRUCTIVE));
-        // Room for the shut section's button once the visitor opens it.
         s.h = below + SectionComponent.HEADER + 2 + 16 + 10;
         return s;
     }
 
-    /** The gate of the levels demo, on the 16 bit RMS scale. */
     static final double VOICE_GATE_RMS = 900;
 
-    /** A synthetic voice on the 16 bit RMS scale: 2.6 s of syllables, then a pause, every 4.2 s. */
     static double voiceRms(long ms) {
         double ph = Math.floorMod(ms, 4200L);
         if (ph >= 2600) {
@@ -1182,7 +1128,6 @@ public final class SiteScenes {
         return s;
     }
 
-    /** A card of the bench grid: a plate, the name, a selection ring in the accent. */
     public static void card(Draw d, Theme theme, String name, Box cell, boolean hovered, boolean selected) {
         Palette p = theme.palette();
         if (selected) {
@@ -1193,11 +1138,10 @@ public final class SiteScenes {
         if (hovered) {
             d.fill(cell.x() + 3, cell.y() + 3, cell.x() + 17, cell.y() + 17, p.raisedHover());
         }
-        dev.dryaides.minuit.PlayerHeadComponent.draw(d, p, skin(name), cell.x() + 4, cell.y() + 4, 12);
+        dev.dryaides.minuit.widget.PlayerHeadComponent.draw(d, p, skin(name), cell.x() + 4, cell.y() + 4, 12);
         d.textFit(name, cell.x() + 4, cell.y() + 22, cell.w() - 8, p.text());
     }
 
-    /** The game's default skin of {@code player}, one of its nine default names. */
     public static AsyncImage skin(String player) {
         return AsyncImage.of("minecraft:textures/entity/player/wide/" + player.toLowerCase(java.util.Locale.ROOT) + ".png", 64, 64);
     }

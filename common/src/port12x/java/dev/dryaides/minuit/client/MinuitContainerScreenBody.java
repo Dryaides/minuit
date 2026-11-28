@@ -1,12 +1,12 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ItemDropTarget;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.widget.ItemDropTarget;
+import dev.dryaides.minuit.draw.ItemView;
 import dev.dryaides.minuit.Incubating;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.SlotLayout;
-import dev.dryaides.minuit.SlotPlacement;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.SlotLayout;
+import dev.dryaides.minuit.widget.SlotPlacement;
 import dev.dryaides.minuit.internal.ContainerLogic;
 import dev.dryaides.minuit.port.mc.GameInput;
 import net.minecraft.client.gui.GuiGraphics;
@@ -65,8 +65,8 @@ abstract class MinuitContainerScreenBody<M extends AbstractContainerMenu> extend
         }
 
         @Override
-        public void click(int slot) {
-            slotClicked(menu.slots.get(slot), slot, 0, ClickType.PICKUP);
+        public void click(int slot, int button) {
+            slotClicked(menu.slots.get(slot), slot, button, ClickType.PICKUP);
         }
 
         @Override
@@ -178,7 +178,7 @@ abstract class MinuitContainerScreenBody<M extends AbstractContainerMenu> extend
 
     /** False hides the carried stack the game draws at the pointer, read on every frame. */
     public boolean drawsCarried() {
-        return true;
+        return !this.logic.carriesOverFootprint();
     }
 
     /**

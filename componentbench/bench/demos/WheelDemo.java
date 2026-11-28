@@ -3,14 +3,14 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AsyncImage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.draw.AsyncImage;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SpriteIcon;
-import dev.dryaides.minuit.WheelComponent;
-import dev.dryaides.minuit.WheelComponent.Segment;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.SpriteIcon;
+import dev.dryaides.minuit.widget.WheelComponent;
+import dev.dryaides.minuit.widget.WheelComponent.Segment;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -95,14 +95,14 @@ public final class WheelDemo implements Demo {
             WheelComponent w = s.add(items(box(), 8));
             // Segment 2 of 8 at rest: its middle is 2.5 eighths of a turn clockwise from the top.
             double a = 2D * Math.PI * 2.5D / 8D;
-            int r = Math.min(w.w, w.h) * 3 / 10;
-            s.move(w.x + w.w / 2 + (int) Math.round(Math.sin(a) * r), w.y + w.h / 2 - (int) Math.round(Math.cos(a) * r));
+            int r = Math.min(w.w(), w.h()) * 3 / 10;
+            s.move(w.x() + w.w() / 2 + (int) Math.round(Math.sin(a) * r), w.y() + w.h() / 2 - (int) Math.round(Math.cos(a) * r));
             s.settle(700);
         });
 
         stage.state("hub_hover", W, H, s -> {
             WheelComponent w = s.add(items(box(), 8));
-            s.move(w.x + w.w / 2, w.y + w.h / 2);
+            s.move(w.x() + w.w() / 2, w.y() + w.h() / 2);
         });
 
         stage.state("spinning_fast", W, H, s -> {

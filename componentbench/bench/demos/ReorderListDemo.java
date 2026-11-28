@@ -4,15 +4,15 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.ReorderListComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SliderComponent;
+import dev.dryaides.minuit.widget.ReorderListComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -96,14 +96,14 @@ public final class ReorderListDemo implements Demo {
 
     /** Left edge of the handle: one pixel of border, then one of padding. */
     private static int handleX(ReorderListComponent<?> c) {
-        return c.x + 1 + 1;
+        return c.x() + 1 + 1;
     }
 
     /** Left edge of the delete button: at the right of the rows, left of the scroll bar when the rows overflow. */
     private static int deleteX(ReorderListComponent<?> c) {
-        boolean overflows = c.items().size() * ROW > c.h - 2;
-        int viewW = Math.max(0, c.w - 2 - (overflows ? ScrollComponent.BAR : 0));
-        return c.x + 1 + viewW - ReorderListComponent.DELETE - 1;
+        boolean overflows = c.items().size() * ROW > c.h() - 2;
+        int viewW = Math.max(0, c.w() - 2 - (overflows ? ScrollComponent.BAR : 0));
+        return c.x() + 1 + viewW - ReorderListComponent.DELETE - 1;
     }
 
     private static int lineY(int shownRows) {
@@ -130,8 +130,8 @@ public final class ReorderListDemo implements Demo {
     public void states(Stage stage) {
 
         stage.state("items", 180, 100, s -> {
-            dev.dryaides.minuit.ReorderListComponent<String> c = s.add(new dev.dryaides.minuit.ReorderListComponent<String>(new Box("r", 6, 6, 168, 92),
-                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), Mc::name).iconArt(n -> dev.dryaides.minuit.ItemView.of(n)).deletable(true));
+            dev.dryaides.minuit.widget.ReorderListComponent<String> c = s.add(new dev.dryaides.minuit.widget.ReorderListComponent<String>(new Box("r", 6, 6, 168, 92),
+                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), Mc::name).iconArt(n -> dev.dryaides.minuit.draw.ItemView.of(n)).deletable(true));
             s.move(80, 30);
         });
         looks(stage);
@@ -244,7 +244,7 @@ public final class ReorderListDemo implements Demo {
         stage.state("hidden takes no input", W, 40, s -> {
             Rig r = new Rig(s, 16);
             r.list(1, BLOCKS);
-            r.c.visible = false;
+            r.c.visible(false);
             s.click(90, r.mid(0));
             r.lift(0, 10);
             r.drop();
@@ -876,8 +876,8 @@ public final class ReorderListDemo implements Demo {
                     .deletable(true));
             ReorderListComponent<String> wider = s.add(new ReorderListComponent<>(new Box("w", 40, LY, 64, 3 * ROW + 2), BLOCKS, n -> n)
                     .deletable(true));
-            s.click(deleteX(c) + 5, c.y + 1 + 7);
-            s.click(deleteX(wider) + 5, wider.y + 1 + 7);
+            s.click(deleteX(c) + 5, c.y() + 1 + 7);
+            s.click(deleteX(wider) + 5, wider.y() + 1 + 7);
             s.move(-100, -100);
         });
         stage.state("row taller than the box", W, 24, s -> {
@@ -918,17 +918,17 @@ public final class ReorderListDemo implements Demo {
         state(stage, "active field off during a drag", 5, r -> {
             r.list(5, BLOCKS);
             r.lift(1, 2 * ROW);
-            r.c.active = false;
+            r.c.active(false);
             r.s.waitMs(60);
             r.drop();
         });
         state(stage, "hidden during a drag", 5, r -> {
             r.list(5, BLOCKS);
             r.lift(1, 2 * ROW);
-            r.c.visible = false;
+            r.c.visible(false);
             r.s.waitMs(60);
             r.drop();
-            r.c.visible = true;
+            r.c.visible(true);
         });
         stage.state("inside a scrolled ScrollComponent", W, 100, s -> {
             List<String> events = new ArrayList<>();

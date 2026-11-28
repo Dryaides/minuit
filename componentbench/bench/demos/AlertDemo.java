@@ -3,14 +3,14 @@ package bench.demos;
 import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AlertComponent;
-import dev.dryaides.minuit.AlertComponent.Variant;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.BenchAccess;
+import dev.dryaides.minuit.widget.AlertComponent;
+import dev.dryaides.minuit.widget.AlertComponent.Variant;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.widget.BenchAccess;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.theme.Theme;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,19 +29,19 @@ public final class AlertDemo implements Demo {
             int y = 8;
             for (Variant v : Variant.values()) {
                 AlertComponent a = s.add(new AlertComponent(box(y), v, v.name().charAt(0) + v.name().substring(1).toLowerCase(), "A short line about it.").fit());
-                y += a.h + 3;
+                y += a.h() + 3;
             }
         });
 
         stage.state("minecraft item icon", W, 82, s -> {
             AlertComponent a = s.add(new AlertComponent(box(8), Variant.SUCCESS, "Diamond found", "Sixty-four of them.")
-                    .icon(dev.dryaides.minuit.ItemView.of("minecraft:diamond", 64)).fit());
-            s.add(new AlertComponent(box(8 + a.h + 4), Variant.WARNING, "", "One line, item box of 16.")
-                    .icon(dev.dryaides.minuit.ItemView.of("minecraft:torch")).fit());
+                    .icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond", 64)).fit());
+            s.add(new AlertComponent(box(8 + a.h() + 4), Variant.WARNING, "", "One line, item box of 16.")
+                    .icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:torch")).fit());
         });
         stage.state("title only and message only", W, 62, s -> {
             AlertComponent a = s.add(new AlertComponent(box(8), Variant.SUCCESS, "World saved", "").fit());
-            AlertComponent b = s.add(new AlertComponent(box(8 + a.h + 4), Variant.INFO, "", "Only a message, on one line.").fit());
+            AlertComponent b = s.add(new AlertComponent(box(8 + a.h() + 4), Variant.INFO, "", "Only a message, on one line.").fit());
         });
 
         stage.state("long text wraps", W, 56, s -> {
@@ -127,7 +127,7 @@ public final class AlertDemo implements Demo {
         stage.state("disabled", W, 76, s -> {
             int[] heard = new int[1];
             AlertComponent a = s.add(new AlertComponent(box(8), Variant.ERROR, "Disabled", "Fades, and its button is off.").dismissible(true).active(false).onDismiss(() -> heard[0]++).fit());
-            s.add(new AlertComponent(box(8 + a.h + 4), Variant.SUCCESS, "Disabled", "The same in another colour.").active(false).fit());
+            s.add(new AlertComponent(box(8 + a.h() + 4), Variant.SUCCESS, "Disabled", "The same in another colour.").active(false).fit());
             Box c = BenchAccess.closeBox(a);
             s.click(c.x() + 5, c.y() + 5);
         });
@@ -139,7 +139,7 @@ public final class AlertDemo implements Demo {
 
         stage.state("hidden", W, 44, s -> {
             AlertComponent a = s.add(new AlertComponent(new Box("a", 8, 8, W - 16, 28), Variant.ERROR, "Hidden", "Not drawn.").dismissible(true));
-            a.visible = false;
+            a.visible(false);
             Box c = BenchAccess.closeBox(a);
             s.click(c.x() + 5, c.y() + 5);
         });

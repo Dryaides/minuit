@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CountdownComponent;
+import dev.dryaides.minuit.widget.CountdownComponent;
 
 /** Round timers and cooldowns. */
 public final class CountdownDemo implements Demo {

@@ -1,7 +1,6 @@
 pluginManagement {
     repositories {
         exclusiveContent {
-            // RetroFuturaGradle, the 1.12.2 Forge toolchain (:forge1122).
             forRepository {
                 maven {
                     name = 'GTNH'
@@ -62,51 +61,48 @@ plugins {
 }
 
 rootProject.name = "minuit"
-// Pure Java widgets, themes and painters: no Minecraft on its classpath, built for Java 21.
 include("core")
-// The wire format of the data-driven screens and the hello, plain Java like core.
 include("protocol")
-// minuit studio (-Pstudio): the editor's plain Java model, then the in-game previewer mod further down.
-// Without the property neither module exists, so the minuit jars are built exactly as before.
+// Built only with -Pstudio.
 def studio = providers.gradleProperty('studio').isPresent()
 if (studio) {
     include("studio-core")
 }
-// Bench renders for the showcase site (SiteExport, in the site worktree): plain Java plus AWT, no Minecraft code.
+// The still renders of the site.
 if (providers.gradleProperty('site_dir').isPresent()) {
     include("testbench")
 }
 def mcVersion = providers.gradleProperty('mc_version').getOrElse('26.1.2')
 def versionProps = new Properties()
 file("gradle/versions/${mcVersion}.properties").withInputStream { versionProps.load(it) }
-// 1.12.2 has no Mojang names, so :common and the Loom/ModDevGradle modules cannot build it:
-// RetroFuturaGradle builds :forge1122 alone, on MCP names, over the Java 8 core.
+// 1.12.2 has no Mojang names: RetroFuturaGradle builds :forge1122 alone, over the Java 8 core.
 if (versionProps.getProperty('legacy_forge') == 'true') {
     include("core-java8")
     include("forge1122")
     return
 }
-// The Minecraft bridges (draw adapter, screen host, theme files and player choice).
 include("common")
-include("fabric")
-// The Java 8 core jar (JvmDowngrader), configured only when one of its tasks is asked or the version runs on Java 8.
+if (versionProps.containsKey('fabric_version')) {
+    include("fabric")
+}
 def java8 = versionProps.getProperty('java_version') == '8'
 if (java8 || gradle.startParameter.taskNames.any { it.contains("java8") }) {
     include("core-java8")
 }
-// 1.18.2 to 1.20.1 run MinecraftForge (their gradle/versions file names forge_version); every later version NeoForge.
 include(versionProps.containsKey('forge_version') ? "forge" : "neoforge")
 // Forge before 1.17 has no Mojang-named MCP config, which ModDevGradle needs: Architectury Loom builds that :forge.
 if (versionProps.getProperty('forge_loom') == 'true') {
     project(':forge').buildFileName = 'build-loom.gradle'
 }
-// The 1.20.1 Fabric frame bench (componentbench/ingame1201, dev only), built beside :fabric with -Pingame_bench
-// so one remote build returns both jars. Its own settings.gradle still builds it alone.
+if (versionProps.containsKey('forge_fg7_version')) {
+    include("forge")
+    project(':forge').buildFileName = 'build-fg7.gradle'
+}
+// 1.20.1 Fabric frame bench, dev only (-Pingame_bench).
 if (providers.gradleProperty('ingame_bench').isPresent() && mcVersion == '1.20.1') {
     include("ingameBench")
     project(':ingameBench').projectDir = file("componentbench/ingame1201")
 }
-// The minuit studio mods for this version's NeoForge and Fabric, once studio/common has a folder for one of its port_dirs.
 def studioPorted = versionProps.getProperty('port_dirs', '').split(',')*.trim().any {
     file("studio/common/src/port${it}").isDirectory()
 }
@@ -114,12 +110,22 @@ if (studio && studioPorted && !versionProps.containsKey('forge_version')) {
     include("studio-neoforge")
     project(':studio-neoforge').projectDir = file("studio/neoforge")
 }
+if (studio && studioPorted && versionProps.containsKey('forge_version')) {
+    include("studio-forge")
+    project(':studio-forge').projectDir = file("studio/forge")
+}
 if (studio && studioPorted && versionProps.containsKey('fabric_version')) {
     include("studio-fabric")
     project(':studio-fabric').projectDir = file("studio/fabric")
 }
-// The plugin side for Paper servers: the transport over Bukkit's Messenger and the dialog fallback.
-// Only for the Minecraft versions whose gradle/versions file names a Paper API (26.x).
+// Test mod, not shipped.
+if (providers.gradleProperty('testmodForms').isPresent() && !versionProps.containsKey('forge_version')) {
+    include("testmod-forms-neoforge")
+    project(':testmod-forms-neoforge').projectDir = file("testmod-forms/neoforge")
+}
+// 26.x only.
 if (versionProps.containsKey('paper_api_version')) {
     include("paper")
+    // Test plugin, not shipped.
+    include("testplugin-playerlist")
 }

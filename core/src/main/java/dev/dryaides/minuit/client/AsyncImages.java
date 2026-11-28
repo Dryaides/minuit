@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.internal.port.Platform;
 
 import java.util.Locale;
@@ -41,7 +41,6 @@ public final class AsyncImages {
         }
     }
 
-    /** A resource-path-safe form of {@code key}; the hash keeps two folded keys apart. */
     static String path(String key) {
         String low = key.toLowerCase(Locale.ROOT);
         String safe = low.replaceAll("[^a-z0-9_./-]", "_");

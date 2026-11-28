@@ -4,11 +4,11 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CardComponent;
-import dev.dryaides.minuit.Effects;
-import dev.dryaides.minuit.On;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.TextComponent;
+import dev.dryaides.minuit.widget.CardComponent;
+import dev.dryaides.minuit.widget.Effects;
+import dev.dryaides.minuit.widget.On;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.widget.TextComponent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,9 +39,9 @@ public final class FadeTimelineDemo implements Demo {
         for (int t : TIMES) {
             stage.state(String.format("disappear %03d ms", t), W, H, s -> {
                 s.keepHeight();
-                List<dev.dryaides.minuit.BaseComponent> fading = columns(s);
+                List<dev.dryaides.minuit.widget.BaseComponent> fading = columns(s);
                 s.waitMs(400);
-                for (dev.dryaides.minuit.BaseComponent f : fading) {
+                for (dev.dryaides.minuit.widget.BaseComponent f : fading) {
                     f.disappear();
                 }
                 s.waitExact(t);
@@ -50,8 +50,8 @@ public final class FadeTimelineDemo implements Demo {
         }
     }
 
-    private static List<dev.dryaides.minuit.BaseComponent> columns(Scene s) {
-        List<dev.dryaides.minuit.BaseComponent> fading = new ArrayList<>();
+    private static List<dev.dryaides.minuit.widget.BaseComponent> columns(Scene s) {
+        List<dev.dryaides.minuit.widget.BaseComponent> fading = new ArrayList<>();
         for (int i = 0; i < LENGTHS.length; i++) {
             int x = 8 + i * 80;
             int ms = LENGTHS[i];

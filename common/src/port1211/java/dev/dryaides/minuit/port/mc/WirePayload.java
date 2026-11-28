@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The body of a message on one of the three minuit channels, kept as raw bytes: the protocol
+ * The body of a message on one of the minuit channels, kept as raw bytes: the protocol
  * module decodes them, so this side holds no format.
  */
 public record WirePayload(Type<WirePayload> type, byte[] bytes) implements CustomPacketPayload {
@@ -15,6 +15,7 @@ public record WirePayload(Type<WirePayload> type, byte[] bytes) implements Custo
     public static final Type<WirePayload> HELLO = type(Channels.HELLO);
     public static final Type<WirePayload> SCREEN = type(Channels.SCREEN);
     public static final Type<WirePayload> INPUT = type(Channels.INPUT);
+    public static final Type<WirePayload> HUD = type(Channels.HUD);
 
     /** The payload of {@code bytes} on {@code channel}, one of {@code Channels}' paths. */
     public static WirePayload of(String channel, byte[] bytes) {

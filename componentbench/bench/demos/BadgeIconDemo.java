@@ -2,10 +2,10 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.BadgeComponent;
+import dev.dryaides.minuit.widget.BadgeComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.ItemView;
 
 /** BadgeComponent.icon: an item or a glyph fitted to the badge's height. */
 public final class BadgeIconDemo implements Demo {

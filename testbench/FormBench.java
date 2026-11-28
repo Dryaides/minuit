@@ -1,14 +1,14 @@
 import dev.dryaides.minuit.internal.HostState;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.ProgressComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.ProgressComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.form.CloseReason;
 import dev.dryaides.minuit.form.Form;
 import dev.dryaides.minuit.form.FormHandler;
@@ -169,7 +169,7 @@ public class FormBench {
         FormSession session = rig.server.open("p", shop(), rig.handler);
         FormPanel panel = rig.panel();
         BaseComponent field = panel.widget("name");
-        panel.mouseClicked(field.x + 5, field.y + 5, 0);
+        panel.mouseClicked(field.x() + 5, field.y() + 5, 0);
         panel.charTyped('Z');
         rig.shot(out, "resize-1-wide");
         panel.fit(theme, 216, H);
@@ -192,26 +192,26 @@ public class FormBench {
 
         // The slider: a drag on the 5 grid, one change at once, the next held 100 ms.
         SliderComponent slider = (SliderComponent) panel.widget("volume");
-        int tx = slider.x + 4;
-        int tw = slider.w - 32;
+        int tx = slider.x() + 4;
+        int tw = slider.w() - 32;
         int before = rig.inputs.size();
-        panel.mouseClicked(tx + tw * 0.31, slider.y + 5, 0);
+        panel.mouseClicked(tx + tw * 0.31, slider.y() + 5, 0);
         now += 30;
-        panel.mouseDragged(tx + tw * 0.52, slider.y + 5, 0, 0, 0);
-        panel.mouseReleased(tx + tw * 0.52, slider.y + 5, 0);
+        panel.mouseDragged(tx + tw * 0.52, slider.y() + 5, 0, 0, 0);
+        panel.mouseReleased(tx + tw * 0.52, slider.y() + 5, 0);
         check(rig.inputs.size() == before + 1, "drag holds the second change: " + (rig.inputs.size() - before));
         panel.tick();
         check(rig.inputs.size() == before + 1, "still held at 30 ms");
         now += 100;
         panel.tick();
         check(rig.inputs.size() == before + 2, "sent after 100 ms: " + (rig.inputs.size() - before));
-        check(slider.value % 5 == 0 && new Value.Num(slider.value).equals(session.value("volume")),
-                "slider on its step and the server agrees: " + slider.value + " vs " + session.value("volume"));
-        int volume = slider.value;
+        check(slider.value() % 5 == 0 && new Value.Num(slider.value()).equals(session.value("volume")),
+                "slider on its step and the server agrees: " + slider.value() + " vs " + session.value("volume"));
+        int volume = slider.value();
 
         // The field: two keys 50 ms apart give one change, the rest 200 ms after the first.
         BaseComponent field = panel.widget("name");
-        panel.mouseClicked(field.x + 5, field.y + 5, 0);
+        panel.mouseClicked(field.x() + 5, field.y() + 5, 0);
         before = rig.inputs.size();
         panel.charTyped('A');
         now += 50;
@@ -228,31 +228,31 @@ public class FormBench {
                 .mapToInt(InputMessage::seq).max().orElseThrow();
         panel.apply(new ScreenMessage.Patch(panel.session(), mine - 1,
                 List.of(new ScreenMessage.FieldSet("volume", Fields.VALUE, Fields.svarint(0)))));
-        check(slider.value == volume, "stale patch keeps the player's slider");
+        check(slider.value() == volume, "stale patch keeps the player's slider");
         panel.apply(new ScreenMessage.Patch(panel.session(), mine,
                 List.of(new ScreenMessage.FieldSet("volume", Fields.VALUE, Fields.svarint(volume)))));
 
         // The stock page, the section unfolded: the bar the volume patched while it was hidden.
         TabsComponent tabs = (TabsComponent) panel.widget("tabs");
-        panel.mouseClicked(tabs.x + tabs.w * 3 / 4, tabs.y + 4, 0);
+        panel.mouseClicked(tabs.x() + tabs.w() * 3 / 4, tabs.y() + 4, 0);
         check(new Value.Num(1).equals(session.value("tabs")), "tab index reaches the server");
         BaseComponent fold = panel.widget("advanced");
-        panel.mouseClicked(fold.x + 5, fold.y + 5, 0);
+        panel.mouseClicked(fold.x() + 5, fold.y() + 5, 0);
         BaseComponent bar = panel.widget("fill");
-        check(bar instanceof ProgressComponent p && Math.abs(p.fraction - volume / 100F) < 0.001F,
-                "fill follows the volume: " + (bar instanceof ProgressComponent p ? p.fraction : "absent"));
+        check(bar instanceof ProgressComponent p && Math.abs(p.fraction() - volume / 100F) < 0.001F,
+                "fill follows the volume: " + (bar instanceof ProgressComponent p ? p.fraction() : "absent"));
         rig.shot(out, "play-2-stock");
 
         // Live update while shown: a server patch moves the bar and disables Save.
         session.progress("fill", 0.9F);
-        check(((ProgressComponent) panel.widget("fill")).fraction == 0.9F, "patch moves the shown bar");
+        check(((ProgressComponent) panel.widget("fill")).fraction() == 0.9F, "patch moves the shown bar");
         BaseComponent save = panel.widget("save");
-        panel.mouseClicked(save.x + 5, save.y + 5, 0);
+        panel.mouseClicked(save.x() + 5, save.y() + 5, 0);
         check(rig.calls.contains("press save"), "save press reaches the handler");
         session.enabled("save", false);
-        check(!panel.widget("save").active, "patch disables save");
+        check(!panel.widget("save").active(), "patch disables save");
         session.text("cancel", Text.lit("Close"));
-        check("Close".equals(((ButtonComponent) panel.widget("cancel")).label), "patch renames cancel");
+        check("Close".equals(((ButtonComponent) panel.widget("cancel")).label()), "patch renames cancel");
         rig.shot(out, "play-3-patched");
 
         // The player closes: closed(player) reaches the handler.
@@ -291,7 +291,7 @@ public class FormBench {
 
     /** No two drawn widgets overlap, and each stays inside the panel. */
     static void noOverlap(FormPanel panel, String tag) {
-        List<BaseComponent> shown = panel.widgets().stream().filter(w -> w.visible).toList();
+        List<BaseComponent> shown = panel.widgets().stream().filter(w -> w.visible()).toList();
         Box bounds = panel.bounds();
         for (int i = 0; i < shown.size(); i++) {
             Box a = shown.get(i).box();

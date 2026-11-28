@@ -4,13 +4,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-/** Copies of the lists authors hand to components, made safe to draw: a null list is empty. */
 public final class Lists {
 
     private Lists() {
     }
 
-    /** An unmodifiable copy without the null entries. */
     public static <T> List<T> withoutNulls(Collection<? extends T> items) {
         if (items == null) {
             return List.of();
@@ -24,7 +22,6 @@ public final class Lists {
         return List.copyOf(out);
     }
 
-    /** An unmodifiable copy where a null name becomes "", so each label keeps its place. */
     public static List<String> labels(Collection<String> names) {
         if (names == null) {
             return List.of();

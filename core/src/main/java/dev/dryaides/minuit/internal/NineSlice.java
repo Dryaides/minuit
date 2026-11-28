@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,7 +18,7 @@ public final class NineSlice {
     private NineSlice() {
     }
 
-    /** The tinted tiles of one {@link #tile} call, sent as one {@link Draw#blitTintedTiles} group; reused per thread. */
+    // Reused per thread.
     private static final class Tiles {
         int[] boxes = new int[8 * 64];
         int count;
@@ -42,7 +42,6 @@ public final class NineSlice {
 
     private static final ThreadLocal<Tiles> TILES = ThreadLocal.withInitial(Tiles::new);
 
-    /** One drawn piece: its target box, then its source rectangle in the texture, always the same size. */
     public record Piece(int x, int y, int w, int h, int u, int v, int uw, int vh) {
     }
 
@@ -50,12 +49,10 @@ public final class NineSlice {
         blit(d, r, pieces(r, x, y, w, h), alpha);
     }
 
-    /** {@link #draw(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
     public static void draw(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
         blit(d, r, pieces(r, x, y, w, h), argb);
     }
 
-    /** What {@link #draw(Draw, PartTable.Region, int, int, int, int, float)} draws, without building the pieces. */
     public static void tile(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha) {
         if (d.tints()) {
             tile(d, r, x, y, w, h, white(alpha));
@@ -64,15 +61,10 @@ public final class NineSlice {
         tile(d, r, x, y, w, h, alpha, 0, false);
     }
 
-    /** {@link #tile(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
     public static void tile(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
         tile(d, r, x, y, w, h, 0F, argb, true);
     }
 
-    /**
-     * Corners at their size, edges stretched along their length only, the centre both ways: the stretched
-     * counterpart of {@link #tile(Draw, PartTable.Region, int, int, int, int, float)}.
-     */
     public static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h, float alpha) {
         if (d.tints()) {
             stretch(d, r, x, y, w, h, white(alpha));
@@ -81,7 +73,6 @@ public final class NineSlice {
         stretch(d, r, x, y, w, h, alpha, 0, false);
     }
 
-    /** {@link #stretch(Draw, PartTable.Region, int, int, int, int, float)} multiplied by {@code argb}. */
     public static void stretch(Draw d, PartTable.Region r, int x, int y, int w, int h, int argb) {
         stretch(d, r, x, y, w, h, 0F, argb, true);
     }
@@ -109,7 +100,6 @@ public final class NineSlice {
         }
     }
 
-    /** {@code alpha} (0 to 1) as an ARGB white. */
     public static int white(float alpha) {
         return Math.round(Math.max(0F, Math.min(1F, alpha)) * 255F) << 24 | 0x00FFFFFF;
     }
@@ -152,7 +142,6 @@ public final class NineSlice {
         }
     }
 
-    /** The {@code i}th of the four cuts {start, start + low, start + length - high, start + length}. */
     static int cut(int i, int start, int low, int high, int length) {
         return switch (i) {
             case 0 -> start;
@@ -162,7 +151,6 @@ public final class NineSlice {
         };
     }
 
-    /** The other {@code repeat}, blitted as it goes, or gathered into {@code tiles} when tinted. */
     private static void repeat(Draw d, PartTable.Region r, int x, int y, int w, int h, int u, int v, int uw, int vh,
                                float alpha, Tiles tiles) {
         if (w <= 0 || h <= 0 || uw <= 0 || vh <= 0) {
@@ -199,7 +187,6 @@ public final class NineSlice {
         }
     }
 
-    /** A {@link PartTable.Region} or {@link PartTable.Framed}; false for a sprite or no art, which the caller draws. */
     public static boolean draw(Draw d, PartTable.Art art, int x, int y, int w, int h, float alpha) {
         if (art instanceof PartTable.Region r) {
             draw(d, r, x, y, w, h, alpha);
@@ -212,10 +199,6 @@ public final class NineSlice {
         return false;
     }
 
-    /**
-     * The pieces of {@code f.frame()} but its centre, then the centre box tiled from {@code f.fill()}, the
-     * fill's own borders ignored.
-     */
     public static List<Piece> pieces(PartTable.Framed f, int x, int y, int w, int h) {
         PartTable.Region r = f.frame();
         int left = Math.min(r.left(), w / 2);

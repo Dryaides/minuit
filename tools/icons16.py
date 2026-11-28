@@ -1,8 +1,8 @@
 """Turns nikoichu "1-bit Pixel Icons" sprites (16x16, CC0) into minuit Glyph rows, one per built-in Icon.
 
 The sprites are already pixel art at 16 texels: nothing is resampled. The white fill becomes 'X' (the ink);
-transparent pixels and the black outline become '.', so the inner lines show as gaps in the ink (the white part alone
-reads better than with the outline).
+transparent pixels and the black outline become '.', so the inner lines show as gaps in the ink
+(the white part alone reads better than with the outline).
 
     python -I tools/icons16.py <Sprites dir> <out Java file> [<preview png>]
 
@@ -18,8 +18,7 @@ MAP = {
     "BACK": "Arrows_Go_Back_Return_Previous",
     "CHECK": "Software_Signs_Checkmark_Checkbox_Ticked_Todo",
     "WARN": "Software_Warning_Sign_Triangle_Exclaimation_Mark_Error",
-    "PREV": "Arrows_Media_Controls_Left_Previous",
-    "NEXT": "Arrows_Media_Controls_Right_Next",
+    "NEXT": "Arrows_Media_Controls_Play_Triangle",
     "LOCK": "Tools_Crafting_Padlock_Locked",
     "PLUS": "Software_Signs_Maths_Plus_Addition_Bonus_Add_New",
     "TRASH": "Software_Trashcan_Garbage_Bin_Rubbish_Delete_Erase_1",
@@ -82,10 +81,31 @@ MAP = {
     "BOOTS": "RPG_Stat_Dexterity_Agility_Boots_Movement_Speed_Small",
 }
 
+# Glyphs drawn as the left-right mirror of another one: icon name -> source icon name.
+# NEXT and PREV are the triangle alone, as their 9 px drawing; the pack's bar-and-triangle
+# "Right_Next" / "Left_Previous" sprites are not used: the media skip marks are SKIP_END and SKIP_START.
+MIRRORS = {"PREV": "NEXT"}
+
 # Rows redrawn by hand after reading the sprite: icon name -> {row index: row}.
-# COIN: the pack's coin carries a "1"; a plain bar takes its place.
+# COIN: the pack's coin carries a "1"; a plain bar is drawn in its place.
 EDITS = {
     "COIN": {7: "...X.XX..XX.X...", 9: "...X.XX..XX.X..."},
+}
+
+# Hand-drawn glyphs that belong to no Icon: constant name -> (doc, rows). Written into IconGlyphs16 as
+# package-private constants and exposed as Glyph constants. FLIGHT_PATH: candidate C,
+# the flight path marker (ring, three-pixel cross) and its retrograde twin (the same with an X inside the ring).
+HAND = {
+    "FLIGHT_PATH": ("The flight path marker: a ring with a stub left, right and up.", [
+        "................", "................", ".......X........", ".......X........",
+        "......XXX.......", ".....X...X......", "....X.....X.....", "..XXX.....XXX...",
+        "....X.....X.....", ".....X...X......", "......XXX.......", "................",
+        "................", "................", "................", "................"]),
+    "FLIGHT_PATH_RETRO": ("The retrograde marker: {@link #FLIGHT_PATH} with an X inside the ring.", [
+        "................", "................", ".......X........", ".......X........",
+        "......XXX.......", ".....X...X......", "....X.X.X.X.....", "..XXX..X..XXX...",
+        "....X.X.X.X.....", ".....X...X......", "......XXX.......", "................",
+        "................", "................", "................", "................"]),
 }
 
 
@@ -110,7 +130,7 @@ def read_rows(png, Image):
 
 def java(glyphs):
     out = [
-        "package dev.dryaides.minuit;",
+        "package dev.dryaides.minuit.draw;",
         "",
         "/**",
         " * The 16x16 drawings of the built-in icons, from nikoichu's \"1-bit Pixel Icons\" (CC0,",
@@ -122,6 +142,15 @@ def java(glyphs):
         "    private IconGlyphs16() {",
         "    }",
         "",
+    ]
+    for name, (doc, rows) in HAND.items():
+        out.append(f"    /** {doc} */")
+        out.append(f"    static final Glyph {name} = new Glyph(")
+        for i, row in enumerate(rows):
+            end = ");" if i == len(rows) - 1 else ","
+            out.append(f'            "{row}"{end}')
+        out.append("")
+    out += [
         "    /** The 16x16 glyph of {@code icon}, or null when the pack has no drawing for it. */",
         "    static Glyph of(Icon icon) {",
         "        return switch (icon) {",
@@ -175,6 +204,10 @@ def main():
         for index, row in EDITS.get(name, {}).items():
             rows[index] = row
         glyphs[name] = rows
+    for name, source in MIRRORS.items():
+        if source in glyphs:
+            glyphs = {**{n: r for n, r in glyphs.items() if n != name}, name: [row[::-1] for row in glyphs[source]]}
+    glyphs = {n: glyphs[n] for n in [*MAP, *MIRRORS] if n in glyphs}
     out.write_text(java(glyphs), encoding="utf-8", newline="\n")
     if len(sys.argv) > 3:
         preview(glyphs, sys.argv[3], Image, ImageDraw)

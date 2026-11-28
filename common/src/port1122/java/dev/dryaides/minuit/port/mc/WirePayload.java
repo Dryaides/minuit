@@ -7,7 +7,7 @@ import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
 
 /**
- * A message on one of the three minuit channels, kept as raw bytes: the protocol module decodes them, so
+ * A message on one of the minuit channels, kept as raw bytes: the protocol module decodes them, so
  * this side holds no format. Forge 1.12.2 names a channel by a plain string of at most 20 chars,
  * {@code minuit:screen} and the others fit.
  */
@@ -16,6 +16,7 @@ public final class WirePayload {
     public static final String HELLO = name(Channels.HELLO);
     public static final String SCREEN = name(Channels.SCREEN);
     public static final String INPUT = name(Channels.INPUT);
+    public static final String HUD = name(Channels.HUD);
 
     private WirePayload() {
     }

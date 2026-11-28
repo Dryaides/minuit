@@ -57,6 +57,17 @@ public final class ByteWriter {
         return this;
     }
 
+    /** 16 bytes, the most significant first, as the game writes a UUID. */
+    public ByteWriter uuid(java.util.UUID value) {
+        long[] halves = {value.getMostSignificantBits(), value.getLeastSignificantBits()};
+        for (long half : halves) {
+            for (int shift = 56; shift >= 0; shift -= 8) {
+                out.write((int) (half >>> shift) & 0xFF);
+            }
+        }
+        return this;
+    }
+
     /** Raw bytes, with no length in front. */
     public ByteWriter bytes(byte[] value) {
         out.write(value, 0, value.length);

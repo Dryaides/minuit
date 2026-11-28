@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.DividerComponent;
+import dev.dryaides.minuit.widget.DividerComponent;
 
 public final class DividerDemo implements Demo {
     @Override

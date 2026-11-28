@@ -1,6 +1,4 @@
-// Java 8 build of core (and protocol) for 1.16.5: the Java 17 class files are lowered by JvmDowngrader,
-// the core sources stay untouched. Included only when a java8 task is asked (see settings.gradle).
-// `:core-java8:test8` runs core's JUnit tests from the shaded jar on JDK 8.
+// Java 8 build of core and protocol, through JvmDowngrader. `:core-java8:test8` runs the core tests on JDK 8.
 
 plugins {
     id 'java'
@@ -38,7 +36,6 @@ def coreDowngraded = tasks.register('coreDowngraded', xyz.wagyourtail.jvmdg.grad
     inputFile = coreJar.flatMap { it.archiveFile }
     archiveClassifier = 'downgraded'
 }
-// The Java 8 core jar: JvmDowngrader's API stubs shaded under dev/dryaides/minuit/jvmdg.
 def java8CoreJar = tasks.register('java8CoreJar', xyz.wagyourtail.jvmdg.gradle.task.ShadeJar) {
     inputFile = coreDowngraded.flatMap { it.archiveFile }
     shadePath = ({ String name -> 'dev/dryaides/minuit/jvmdg/' } as kotlin.jvm.functions.Function1)
@@ -86,7 +83,6 @@ tasks.register('test8', Test) {
     useJUnitPlatform()
     testClassesDirs = files({ zipTree(testShaded.get().archiveFile) })
     classpath = files(testShaded.flatMap { it.archiveFile }) + configurations.test8Runtime
-    // The tests read core's resources by relative path, as under :core:test.
     workingDir = coreProject.projectDir
     maxHeapSize = '1G'
     testLogging { events 'failed'; exceptionFormat 'full' }

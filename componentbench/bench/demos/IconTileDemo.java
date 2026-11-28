@@ -3,9 +3,9 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.IconTileComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.IconTileComponent;
 
 /** Icon tiles at rest, under the mouse and held, and buttons with a face of their own. */
 public final class IconTileDemo implements Demo {

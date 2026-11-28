@@ -3,16 +3,16 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.AtlasIcon;
+import dev.dryaides.minuit.draw.AtlasIcon;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.Decor;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.PictureComponent;
-import dev.dryaides.minuit.Skin;
-import dev.dryaides.minuit.SlotComponent;
-import dev.dryaides.minuit.StackComponent;
-import dev.dryaides.minuit.TabsComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.theme.Decor;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.PictureComponent;
+import dev.dryaides.minuit.theme.Skin;
+import dev.dryaides.minuit.widget.SlotComponent;
+import dev.dryaides.minuit.widget.StackComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
 import dev.dryaides.minuit.internal.ImageFamily;
 import dev.dryaides.minuit.internal.ImageSource;
 import java.util.List;
@@ -141,7 +141,7 @@ public final class SkinDemo implements Demo {
     public void states(Stage stage) {
         stage.state("pixel-art buttons: rest and disabled", 168, 36, s -> {
             button(s, 8, 8, "Craft").skin(stoneButtons());
-            button(s, 88, 8, "Locked").skin(stoneButtons()).active = false;
+            button(s, 88, 8, "Locked").skin(stoneButtons()).active(false);
         });
         stage.state("pixel-art button hovered", 168, 36, s -> {
             button(s, 8, 8, "Craft").skin(stoneButtons());

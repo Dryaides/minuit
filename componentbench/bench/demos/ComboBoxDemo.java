@@ -4,13 +4,13 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ComboBoxComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.ComboBoxComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -117,16 +117,16 @@ public final class ComboBoxDemo implements Demo {
     public void states(Stage stage) {
 
         stage.state("items", 200, 150, s -> {
-            dev.dryaides.minuit.ComboBoxComponent<String> c = s.add(new dev.dryaides.minuit.ComboBoxComponent<String>(new Box("c", 8, 8, 150, 18), s.panel(),
-                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), Mc::name).iconArt(o -> dev.dryaides.minuit.ItemView.of(o)));
+            dev.dryaides.minuit.widget.ComboBoxComponent<String> c = s.add(new dev.dryaides.minuit.widget.ComboBoxComponent<String>(new Box("c", 8, 8, 150, 18), s.panel(),
+                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), Mc::name).icon(o -> dev.dryaides.minuit.draw.ItemView.of(o)));
             c.select("minecraft:diamond");
             c.open();
             s.keepHeight();
             s.waitMs(300);
         });
         stage.state("items field", 200, 40, s -> {
-            dev.dryaides.minuit.ComboBoxComponent<String> c = s.add(new dev.dryaides.minuit.ComboBoxComponent<String>(new Box("c", 8, 8, 150, 18), s.panel(),
-                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), o -> "").iconArt(o -> dev.dryaides.minuit.ItemView.of(o)));
+            dev.dryaides.minuit.widget.ComboBoxComponent<String> c = s.add(new dev.dryaides.minuit.widget.ComboBoxComponent<String>(new Box("c", 8, 8, 150, 18), s.panel(),
+                    java.util.List.of("minecraft:diamond", "minecraft:iron_pickaxe", "minecraft:oak_log", "minecraft:redstone", "minecraft:apple"), o -> "").icon(o -> dev.dryaides.minuit.draw.ItemView.of(o)));
             c.select("minecraft:iron_pickaxe");
         });
         looks(stage);
@@ -251,9 +251,9 @@ public final class ComboBoxDemo implements Demo {
             off.select("Stone");
             off.active(false);
             TextFieldComponent field = s.add(new TextFieldComponent(new Box("f", 104, 30, 88, FH), "Stone", v -> { }));
-            field.active = false;
+            field.active(false);
             ButtonComponent button = s.add(new ButtonComponent(new Box("b", FX, 52, 90, FH), "Button", () -> { }));
-            button.active = false;
+            button.active(false);
         });
 
         stage.state("disabling an open list closes it", W, H, s -> {
@@ -778,7 +778,7 @@ public final class ComboBoxDemo implements Demo {
             List<String> log = new ArrayList<>();
             ComboBoxComponent<String> c = s.add(new ComboBoxComponent<>(new Box("c", FX, FY, FW, FH), s.panel(), BLOCKS, o -> o)
                     .onSelect(v -> log.add("sel")));
-            c.visible = false;
+            c.visible(false);
             s.click(FX + 20, FY + 6);
             c.open();
             s.paint((d, t) -> d.textFit("hidden, nothing drawn", 6, 20, W - 12, t.palette().text()));
@@ -788,7 +788,7 @@ public final class ComboBoxDemo implements Demo {
             Rig r = new Rig(s);
             ComboBoxComponent<String> c = r.placed(r.combo());
             r.typed(c, "st");
-            c.visible = false;
+            c.visible(false);
             s.waitMs(60);
         });
 

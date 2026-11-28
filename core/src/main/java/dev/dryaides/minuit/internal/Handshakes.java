@@ -15,7 +15,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-/** Both halves of the hello, called by the loader entry points; mods read it through MinuitServer. Not API. */
 public final class Handshakes {
 
     private static final Map<UUID, ClientInfo> CLIENTS = new ConcurrentHashMap<>();
@@ -24,17 +23,15 @@ public final class Handshakes {
     private Handshakes() {
     }
 
-    /** The hello this client sends at join, when the server announces the channel, and to answer a server hello. */
     public static byte[] clientHello() {
         byte[] now = ownHello;
         if (now == null) {
-            now = new Hello(Hello.PROTOCOL, version(), List.of(Caps.HELLO_1, Caps.FORM_1, Caps.FORM_SHOP)).encode();
+            now = new Hello(Hello.PROTOCOL, version(), List.of(Caps.HELLO_1, Caps.FORM_1, Caps.FORM_SHOP, Caps.FORM_FOOTPRINT, Caps.PLAYERLIST_1)).encode();
             ownHello = now;
         }
         return now;
     }
 
-    /** A client hello reached the server: kept until {@link #left}. A broken one is dropped with a line to {@code warn}. */
     public static void received(UUID player, byte[] bytes, Consumer<String> warn) {
         try {
             Hello hello = Hello.decode(bytes);
@@ -52,9 +49,16 @@ public final class Handshakes {
         return Optional.ofNullable(CLIENTS.get(player));
     }
 
-    /** True when the player's client sent a hello with {@code form/1}. */
     public static boolean hasForms(UUID player) {
         return client(player).map(c -> c.caps().contains(Caps.FORM_1)).orElse(false);
+    }
+
+    public static boolean hasShop(UUID player) {
+        return client(player).map(c -> !c.has(Caps.FORM_1) || c.has(Caps.FORM_SHOP)).orElse(true);
+    }
+
+    public static boolean hasPlayerList(UUID player) {
+        return client(player).map(c -> c.caps().contains(Caps.PLAYERLIST_1)).orElse(false);
     }
 
     private static String version() {

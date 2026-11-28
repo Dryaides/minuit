@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.mixin.client;
 
 import com.mojang.math.Matrix4f;
-import dev.dryaides.minuit.ItemTipLook;
+import dev.dryaides.minuit.internal.ItemTipLook;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.renderer.MultiBufferSource;

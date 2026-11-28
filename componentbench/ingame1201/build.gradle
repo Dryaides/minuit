@@ -1,10 +1,4 @@
-// A dev mod for 1.20.1 Fabric: the frame bench (FrameBench), timing one demo state at a time in each theme.
-// Never in the minuit jar and outside common/. Two ways to build it:
-// - inside the repo build, as :ingameBench (-Pingame_bench -Pmc_version=1.20.1, see the repo's settings.gradle):
-//   it compiles against :fabric's own jar and writes its jar into fabric/build/libs, where remotebuild --fetch looks;
-// - alone, through ../build.py ingame1201 <tasks>, after building the minuit 1.20.1 Fabric jar from this branch
-//   (-PminuitJar=<that jar> if its name differs from the default below).
-// Same Loom jar and mode as the repo's fabric/ on obfuscated versions (fabric/build.gradle).
+// 1.20.1 Fabric frame bench, dev only; see README.md.
 plugins {
     id 'dev.architectury.loom-no-remap' apply false
 }
@@ -14,7 +8,6 @@ group = "dev.dryaides.minuit.bench"
 version = "0"
 base { archivesName = "minuit-frame-bench-1.20.1" }
 
-// Game, loader and Fabric API versions come from the repo's 1.20.1 properties.
 def versions = new Properties()
 file("../../gradle/versions/1.20.1.properties").withInputStream { versions.load(it) }
 def modVersion = new Properties()
@@ -65,7 +58,6 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
-// The list of demos the bench looks up by name: the game has no folder to scan.
 def demoList = tasks.register("demoList") {
     def out = layout.buildDirectory.file("generated/bench-demos.txt")
     def dir = file("../bench/demos")

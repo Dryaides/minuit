@@ -4,14 +4,14 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CommandPaletteComponent;
-import dev.dryaides.minuit.CommandPaletteComponent.Command;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CommandPaletteComponent;
+import dev.dryaides.minuit.widget.CommandPaletteComponent.Command;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -103,9 +103,9 @@ public final class CommandPaletteDemo implements Demo {
         stage.state("minecraft_items_rows_of_18", W, H, s -> {
             CommandPaletteComponent c = s.add(new CommandPaletteComponent(new Box("area", 0, 0, W, H), s.panel())
                     .group("Give",
-                            Command.of("Diamond", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:diamond")).shortcut("D"),
-                            Command.of("Iron ingot x12", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:iron_ingot", 12)),
-                            Command.of("Bread (off)", null).iconArt(dev.dryaides.minuit.ItemView.of("minecraft:bread")),
+                            Command.of("Diamond", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:diamond")).shortcut("D"),
+                            Command.of("Iron ingot x12", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:iron_ingot", 12)),
+                            Command.of("Bread (off)", null).icon(dev.dryaides.minuit.draw.ItemView.of("minecraft:bread")),
                             Command.of("Theme icon", null).icon(Icon.GLOBE)));
             c.disabled("Bread (off)", true);
             c.open();
@@ -280,7 +280,7 @@ public final class CommandPaletteDemo implements Demo {
         stage.state("disabling_closes", W, H, s -> {
             Rig r = new Rig(s);
             r.c.open();
-            r.c.active = false;
+            r.c.active(false);
             s.waitMs(50);
             r.c.open();
         });
@@ -296,11 +296,11 @@ public final class CommandPaletteDemo implements Demo {
             }
         });
         stage.state("copy_paste_in_search", W, H, s -> {
-            TextFieldComponent.clipboard = new TextFieldComponent.Clipboard() {
+            TextFieldComponent.clipboard(new TextFieldComponent.Clipboard() {
                 String value = "theme";
                 @Override public String get() { return value; }
                 @Override public void set(String text) { value = text; }
-            };
+            });
             Rig r = new Rig(s);
             r.c.open();
             s.key(InputKey.PASTE);

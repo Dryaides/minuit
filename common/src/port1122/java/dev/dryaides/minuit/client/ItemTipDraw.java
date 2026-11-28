@@ -1,10 +1,9 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.TipDelay;
-import dev.dryaides.minuit.Themes;
-import dev.dryaides.minuit.internal.ContainerTab;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.internal.TipDelay;
+import dev.dryaides.minuit.internal.GameArea;
 import dev.dryaides.minuit.internal.ItemTipTable;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
@@ -38,7 +37,7 @@ public final class ItemTipDraw {
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 0, 400);
         try {
-            DELAY.draw(new GuiDraw(), MinuitClient.themedItemTips() ? Themes.byId(ContainerTab.THEME_ID) : null,
+            DELAY.draw(new GuiDraw(), MinuitClient.themedItemTips() ? GameArea.TOOLTIPS.look() : null,
                     pick.whole(view), mouseX, mouseY, null);
         } finally {
             GlStateManager.popMatrix();

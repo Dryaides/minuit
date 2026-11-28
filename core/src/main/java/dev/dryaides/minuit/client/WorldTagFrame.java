@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.internal.ImageFamily;
 import dev.dryaides.minuit.internal.ImageSource;
 import dev.dryaides.minuit.internal.ThemeGeneration;
@@ -20,10 +20,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * One frame of {@link WorldTags}: cull, project, size, fade, aim, then draw far to near on the HUD; surface tags
- * also go to the world pass as textured quads. Render thread only.
- */
+// Render thread only.
 final class WorldTagFrame {
 
     static final int CAP = 64;
@@ -37,6 +34,8 @@ final class WorldTagFrame {
     private static final double[] LOOK = new double[3];
     private static final double[] UV = new double[2];
     private static final double[] CORNERS = new double[12];
+    private static final float[] FRAME = new float[2];
+    private static final double TEXT_LIFT = 0.002;
     private static final Map<String, int[]> SPENT = new HashMap<>();
     private static final TileRaster RASTER = new TileRaster();
     private static final List<WorldTag> BAKED = new ArrayList<>();
@@ -45,7 +44,6 @@ final class WorldTagFrame {
     private WorldTagFrame() {
     }
 
-    /** 1 up to {@code range - fade}, then down to 0 at {@code range}; 0 past it. */
     static float alpha(double distance, double range, double fade) {
         if (distance > range) {
             return 0F;
@@ -56,11 +54,6 @@ final class WorldTagFrame {
         return (float) ((range - distance) / fade);
     }
 
-    /**
-     * GUI pixels drawn per tag pixel, rounded to whole screen pixels so pixel art stays crisp. With a world width,
-     * the tag spans what {@code worldWidth} blocks span at that distance: the view's height covers
-     * {@code 2 * distance * tan(fov / 2)} blocks over {@code guiHeight} pixels.
-     */
     static float scale(WorldTag t, double distance, CameraPose camera, int guiScale) {
         double s = t.size;
         if (t.worldWidth > 0) {
@@ -106,7 +99,6 @@ final class WorldTagFrame {
                 continue;
             }
             if (t.flat) {
-                // the label hangs under the tile: project the middle of its bottom edge
                 double half = SurfaceGeometry.height(t) / 2;
                 WorldAnchor.Face f = t.anchor.face;
                 view.project(POINT[0] - f.vx * half, POINT[1] - f.vy * half, POINT[2] - f.vz * half, NDC);
@@ -130,7 +122,6 @@ final class WorldTagFrame {
         aim(camera, view.crosshairHitDistance());
     }
 
-    /** Keeps the first tags in near order within each mod's budget and the cap; returns how many. */
     private static int keep(int n) {
         for (int[] spent : SPENT.values()) {
             spent[0] = 0;
@@ -152,11 +143,6 @@ final class WorldTagFrame {
         return kept;
     }
 
-    /**
-     * The placed tag the crosshair meets first, nearer than what the crosshair hits: a billboard whose rectangle on
-     * screen holds the screen centre (at its anchor's distance), a surface tag whose rectangle on its face the view
-     * ray crosses from the front (at the ray's distance).
-     */
     private static void aim(CameraPose camera, double hitDistance) {
         double cx = camera.guiWidth() / 2.0;
         double cy = camera.guiHeight() / 2.0;
@@ -207,8 +193,8 @@ final class WorldTagFrame {
             d.pushAlpha(t.alpha);
             BaseComponent c = t.content;
             if (c != null) {
-                int shiftX = left - c.x;
-                int shiftY = top - c.y;
+                int shiftX = left - c.x();
+                int shiftY = top - c.y();
                 int mx = isAimed ? Math.round(camera.guiWidth() / 2F / s) - shiftX : Integer.MIN_VALUE / 2;
                 int my = isAimed ? Math.round(camera.guiHeight() / 2F / s) - shiftY : Integer.MIN_VALUE / 2;
                 d.push(shiftX, shiftY, 1F);
@@ -228,7 +214,6 @@ final class WorldTagFrame {
         }
     }
 
-    /** The aimed surface tag's text: its hint lines on the theme's plate, centred 2 GUI px under the tile. */
     private static void label(Draw d, WorldTag t) {
         String hint = t.hint;
         if (hint == null || hint.isEmpty() || Float.isNaN(t.screenY)) {
@@ -252,7 +237,6 @@ final class WorldTagFrame {
         d.popAlpha();
     }
 
-    /** The world pass: frees the textures of gone tags, places and aims, then one quad per surface tag drawn. */
     static void surfaces(WorldView view, float partial, SurfaceSink sink) {
         ImageSource source = ImageFamily.source();
         sweep(source);
@@ -274,12 +258,34 @@ final class WorldTagFrame {
                 continue;
             }
             String texture = tile(t, t == aimed, partial, source);
-            SurfaceGeometry.corners(t.anchor, SurfaceGeometry.width(t), SurfaceGeometry.height(t), CORNERS);
+            double w = SurfaceGeometry.width(t);
+            double h = SurfaceGeometry.height(t);
+            SurfaceGeometry.corners(t.anchor, w, h, CORNERS);
             sink.quad(texture, Math.round(t.alpha * 255F) << 24 | 0xFFFFFF, CORNERS);
+            texts(t, w, h, sink);
         }
     }
 
-    /** Draws the tag's tile into the raster and bakes it when its pixels changed; returns its texture. */
+    private static void texts(WorldTag t, double w, double h, SurfaceSink sink) {
+        List<TileRaster.Run> runs = RASTER.runs();
+        if (runs.isEmpty()) {
+            return;
+        }
+        int tw = Math.max(1, t.width());
+        int th = Math.max(1, t.height());
+        SurfaceGeometry.frame(t.anchor.face, FRAME);
+        float perPixel = (float) (w / tw);
+        for (TileRaster.Run run : runs) {
+            int a = Math.round((run.argb() >>> 24) * t.alpha);
+            if (a < 4) {
+                continue;
+            }
+            SurfaceGeometry.point(t.anchor, w, h, tw, th, run.x(), run.y(), TEXT_LIFT, POINT);
+            sink.text(run.text(), a << 24 | run.argb() & 0xFFFFFF, POINT, FRAME[0], FRAME[1],
+                    perPixel * run.scale());
+        }
+    }
+
     private static String tile(WorldTag t, boolean aimed, float partial, ImageSource source) {
         int w = Math.max(1, t.width());
         int h = Math.max(1, t.height());
@@ -292,9 +298,9 @@ final class WorldTagFrame {
         }
         BaseComponent c = t.content;
         if (c != null) {
-            int mx = aimed ? t.hoverX + c.x : Integer.MIN_VALUE / 2;
-            int my = aimed ? t.hoverY + c.y : Integer.MIN_VALUE / 2;
-            r.push(-c.x, -c.y, 1F);
+            int mx = aimed ? t.hoverX + c.x() : Integer.MIN_VALUE / 2;
+            int my = aimed ? t.hoverY + c.y() : Integer.MIN_VALUE / 2;
+            r.push(-c.x(), -c.y(), 1F);
             c.draw(r, theme, mx, my, partial);
             r.pop();
         } else {

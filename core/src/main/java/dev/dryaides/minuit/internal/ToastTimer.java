@@ -10,15 +10,10 @@ public final class ToastTimer {
     private boolean restart;
     private long leftMs = Long.MAX_VALUE;
 
-    /** The next {@link #visible} call starts the time again, at the stack's time then. */
     public void restart() {
         this.restart = true;
     }
 
-    /**
-     * Whether the toast still wants to be shown at stack time {@code fullyVisibleForMs}: true until
-     * {@code millis} times the player's Notification Time {@code multiplier} has gone by.
-     */
     public boolean visible(long fullyVisibleForMs, int millis, double multiplier) {
         if (this.restart) {
             this.startMs = fullyVisibleForMs;
@@ -32,12 +27,10 @@ public final class ToastTimer {
         return this.leftMs > 0;
     }
 
-    /** Milliseconds left before the toast leaves, as of the last {@link #visible} call; 0 once it has left. */
     public long leftMs() {
         return this.leftMs;
     }
 
-    /** How long the current text has been shown, for the art's animation. */
     public long age(long fullyVisibleForMs) {
         return Math.max(0, fullyVisibleForMs - this.startMs);
     }

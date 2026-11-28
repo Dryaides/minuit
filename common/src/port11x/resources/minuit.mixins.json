@@ -7,17 +7,24 @@
   "mixins": [],
   "client": [
     "client.AbstractContainerScreenMixin",
+    "client.AdvancementToastMixin",
     "client.ClientTextTooltipMixin",
     "client.CreativeItemTipMixin",
     "client.GameRendererFovMixin",
     "client.GuiChatMixin",
     "client.GuiComponentAccessor",
     "client.GuiHighlightAccessor",
+    "client.LevelSurfacesMixin",
+    "client.MenuLookScreenMixin",
+    "client.TitleScreenLogoMixin",
     "client.MinecraftMixin",
+    "client.PackRepositoryMixin",
+    "client.PlayerTabOverlayMixin",
     "client.ScreenItemTipMixin",
     "client.ScreenTooltipAccessor",
     "client.ScreenTooltipMixin",
-    "client.WorldTagInputMixin"
+    "client.WorldTagInputMixin",
+    "client.WorldTagScrollMixin"
   ],
   "injectors": {
     "defaultRequire": 1

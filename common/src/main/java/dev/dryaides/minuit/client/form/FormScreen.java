@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.client.form;
 
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.TextMeasure;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.draw.TextMeasure;
 import dev.dryaides.minuit.client.MinuitScreen;
 import dev.dryaides.minuit.internal.formui.ClientForms;
 import dev.dryaides.minuit.internal.formui.FormClient;
@@ -17,9 +17,7 @@ import java.util.function.Consumer;
  * The screen of one form. The panel is made once per open and laid out again on every
  * {@code init}, so a resize or a theme change keeps its values. Escape closes it as the player's;
  * the theme tab opens the theme page of the sending mod and comes back to the form; any other
- * screen opening over it replaces it. Not API.
- *
- * <p>Client only.
+ * screen opening over it replaces it.
  */
 public final class FormScreen extends MinuitScreen {
 
@@ -27,7 +25,7 @@ public final class FormScreen extends MinuitScreen {
     public static final FormClient.Host HOST = new FormClient.Host() {
         @Override
         public FormPanel show(ScreenMessage.Open open, Consumer<InputMessage> out) {
-            FormPanel panel = FormPanel.of(FormClient.theme(open.screenId()), words(), TextMeasure.font,
+            FormPanel panel = FormPanel.of(FormClient.theme(open.screenId()), words(), TextMeasure.font(),
                     Platform.screens().guiWidth(), Platform.screens().guiHeight(), open, out);
             MinuitScreen.show(new FormScreen(panel));
             return panel;

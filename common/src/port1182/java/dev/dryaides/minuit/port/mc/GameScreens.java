@@ -1,9 +1,11 @@
 package dev.dryaides.minuit.port.mc;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.dryaides.minuit.mixin.client.GuiHighlightAccessor;
 import net.minecraft.Util;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -79,5 +81,10 @@ public final class GameScreens {
 
     public static boolean subtitles(Options o) {
         return o.showSubtitles;
+    }
+
+    /** Hides the game's held item name while the kit's card shows the held item. */
+    public static void hideHeldName(Gui gui) {
+        ((GuiHighlightAccessor) gui).minuit$toolHighlightTimer(0);
     }
 }

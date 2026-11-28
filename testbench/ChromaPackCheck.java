@@ -1,6 +1,6 @@
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.dryaides.minuit.ThemeFamily;
+import dev.dryaides.minuit.theme.ThemeFamily;
 import dev.dryaides.minuit.internal.ThemeFiles;
 
 import java.io.ByteArrayOutputStream;

@@ -1,18 +1,11 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.Draw;
+import dev.dryaides.minuit.draw.Draw;
 
-/**
- * A dev overlay at the top left of a minuit screen, on with {@code -Dminuit.perf=true}: per frame, averaged over
- * about a second, the frame time, the CPU time of the panel's draw calls, and the fills, gradients, texts and raster
- * cache blits it sent. On 1.12.2 to 1.20.x each fill is one draw call, so the fill count is the frame's cost there.
- * Not API.
- */
 public final class DrawStats {
     public static final boolean ENABLED = Boolean.getBoolean("minuit.perf");
     private static final long WINDOW = 1_000_000_000L;
 
-    /** The renderer whose calls count: recorders and bakes drawing off screen are left out. */
     public static Draw target;
     public static int fills;
     public static int gradients;
@@ -37,7 +30,6 @@ public final class DrawStats {
     private DrawStats() {
     }
 
-    /** Before the panel draws: counts what {@code d} sends from here on. */
     public static long begin(Draw d) {
         target = d;
         fills = 0;
@@ -49,7 +41,6 @@ public final class DrawStats {
         return System.nanoTime();
     }
 
-    /** After the panel drew: folds this frame into the window and draws the last window's averages. */
     public static void end(Draw d, long began) {
         long now = System.nanoTime();
         target = null;

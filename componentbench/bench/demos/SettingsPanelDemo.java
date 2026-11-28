@@ -3,21 +3,21 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.CyclerRowComponent;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FullScreen;
-import dev.dryaides.minuit.Icon;
+import dev.dryaides.minuit.widget.CyclerRowComponent;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.widget.FullScreen;
+import dev.dryaides.minuit.draw.Icon;
 import dev.dryaides.minuit.KeyBinding;
 import dev.dryaides.minuit.KeyPress;
-import dev.dryaides.minuit.MultiStopToggleComponent;
-import dev.dryaides.minuit.Setting;
-import dev.dryaides.minuit.SettingsModel;
-import dev.dryaides.minuit.SettingsPanel;
-import dev.dryaides.minuit.SwatchPickerComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ToggleComponent;
+import dev.dryaides.minuit.widget.MultiStopToggleComponent;
+import dev.dryaides.minuit.widget.Setting;
+import dev.dryaides.minuit.widget.SettingsModel;
+import dev.dryaides.minuit.widget.SettingsPanel;
+import dev.dryaides.minuit.widget.SwatchPickerComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.ToggleComponent;
 
 import java.util.HashMap;
 import java.util.List;
@@ -145,7 +145,8 @@ public final class SettingsPanelDemo implements Demo {
                 .text(nickname, "Nickname", "Shown over your head")
                 .keybind(key, "Punch key", "Plays the punch")
                 .custom("Light", "Sun, glass or moon", 16, box -> new MultiStopToggleComponent(
-                        new Box("stops", box.x(), box.y(), 60, 16), "", 3, light.get(), v -> light.set(v)))
+                        new Box("stops", box.x(), box.y(), 60, 16), "", 3, light.get(), v -> light.set(v))
+                        .stopAccents(0xFF6B7280, 0xFFD9A441, 0xFF3FA66B))
                 .tracks(light)
                 .group("Cards")
                 .block(60, box -> new SwatchPickerComponent(box, SwatchPickerComponent.DYES, card.get(), v -> card.set(v)))

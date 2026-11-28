@@ -1,12 +1,11 @@
 package dev.dryaides.minuit.internal;
 
-import com.google.gson.JsonParser;
-import dev.dryaides.minuit.Draw;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.FrameStyles;
+import dev.dryaides.minuit.draw.Draw;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.theme.FrameStyles;
 import dev.dryaides.minuit.internal.ImageSource;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.Shapes;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.draw.Shapes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +27,46 @@ class ImageFamilyTest {
     @AfterEach
     void uninstall() {
         ImageFamily.install(null);
+    }
+
+    /** What an editor exports reads back as the sheet it wrote: format 2 metrics, a gradient map, frames, a variant. */
+    @Test
+    void writtenSheetReadsBackTheSame() throws Exception {
+        ImageFamily.Sheet sheet = ImageFamily.parse(Json.parse("""
+                {"format": 2, "folder": "art", "scale": 2, "bleed": {"bottom": 2},
+                 "metrics": {"corner": 1, "tabGap": -2, "panelInsets": 4, "pressMs": 80},
+                 "parts": {"button": {"inset": 2, "tint": {"map": ["frame_dark", "face", "frame_light"]}},
+                           "button.disabled": {"tint": "none"},
+                           "knob": {"frames": 4, "frametime": 150, "outset": {"top": 1}, "fill": "stretch"}}}"""));
+        ImageFamily.Sheet again = ImageFamily.parse(Json.parse(ImageFamily.write(sheet).toString()));
+        assertEquals(sheet.folder(), again.folder());
+        assertEquals(sheet.scale(), again.scale());
+        assertEquals(sheet.bleed(), again.bleed());
+        assertEquals(sheet.metrics(), again.metrics());
+        assertEquals(sheet.sprites().keySet(), again.sprites().keySet());
+        for (String name : sheet.sprites().keySet()) {
+            ImageFamily.Sprite a = sheet.sprites().get(name);
+            ImageFamily.Sprite b = again.sprites().get(name);
+            assertEquals(a.inset(), b.inset(), name);
+            assertEquals(a.outset(), b.outset(), name);
+            assertEquals(a.fill(), b.fill(), name);
+            assertEquals(a.tint().kind(), b.tint().kind(), name);
+            assertEquals(List.of(a.tint().roles()), List.of(b.tint().roles()), name);
+            assertEquals(a.frames(), b.frames(), name);
+        }
+    }
+
+    /**
+     * A .mcmeta-style strip of 4 frames at 150 ms: at about 201 ms (clock step 3, 67 ms a step) the second frame
+     * shows; at about 604 ms (step 9) the cycle of 600 ms has restarted on the first.
+     */
+    @Test
+    void framesFollowTheClockLikeAnMcmetaStrip() {
+        ImageFamily.Sprite s = new ImageFamily.Sprite(dev.dryaides.minuit.Insets.NONE, dev.dryaides.minuit.Insets.NONE,
+                ImageFamily.Fill.TILE, ImageFamily.Tint.NONE, 4, 150);
+        assertEquals(0, ImageFamily.frame(s, 0));
+        assertEquals(1, ImageFamily.frame(s, 3));
+        assertEquals(0, ImageFamily.frame(s, 9));
     }
 
     /**
@@ -53,7 +92,7 @@ class ImageFamilyTest {
                 return "baked:" + key;
             }
         });
-        ImageFamily.Sheet sheet = ImageFamily.parse(JsonParser.parseString(
+        ImageFamily.Sheet sheet = ImageFamily.parse(Json.parse(
                 "{\"parts\": {\"button\": {\"inset\": 1, \"tint\": {\"multiply\": \"face\"}}, \"button.disabled\": {\"tint\": \"none\"}}}"));
         ImageFamily family = new ImageFamily(FrameStyles.SLATE, sheet, ROOT);
         Palette p = palette(0xFF4080C0, 0xFF999999);
@@ -97,7 +136,7 @@ class ImageFamilyTest {
                 return "baked:" + key;
             }
         });
-        ImageFamily.Sheet sheet = ImageFamily.parse(JsonParser.parseString(
+        ImageFamily.Sheet sheet = ImageFamily.parse(Json.parse(
                 "{\"scale\": 2, \"parts\": {\"panel\": {}, \"header\": {}}}"));
         ImageFamily family = new ImageFamily(FrameStyles.SLATE, sheet, ROOT);
         Palette p = palette(0xFF4080C0, 0xFF999999);
@@ -147,7 +186,7 @@ class ImageFamilyTest {
             }
         });
         try {
-            ImageFamily.Sheet sheet = ImageFamily.parse(JsonParser.parseString(
+            ImageFamily.Sheet sheet = ImageFamily.parse(Json.parse(
                     "{\"parts\": {\"button\": {\"inset\": 1, \"tint\": {\"multiply\": \"face\"}}}}"));
             ImageFamily family = new ImageFamily(FrameStyles.SLATE, sheet, ROOT);
             Recorder d = new Recorder();
@@ -179,6 +218,56 @@ class ImageFamilyTest {
         }
     }
 
+    /**
+     * An editor rebuilds its family on each of 20 edits and releases the old one: the live baked images stay at one
+     * family's worth (one tinted button, plus the last released one inside its two-step grace), never 20.
+     */
+    @Test
+    void releasedFamiliesFreeTheirImages() throws Exception {
+        long[] now = {100};
+        ImageFamily.clock = () -> now[0];
+        java.util.Set<String> live = new java.util.HashSet<>();
+        Map<String, ImageSource.Pixels> files = new HashMap<>();
+        files.put(ROOT + "button.png", new ImageSource.Pixels(3, 3, fillOf(9, 0xFF808080)));
+        ImageFamily.install(new ImageSource() {
+            @Override
+            public Pixels read(String id) {
+                return files.get(id);
+            }
+
+            @Override
+            public String bake(String key, Pixels image) {
+                live.add("baked:" + key);
+                return "baked:" + key;
+            }
+
+            @Override
+            public void drop(String texture) {
+                assertTrue(live.remove(texture), "dropped twice or never baked: " + texture);
+            }
+        });
+        try {
+            ImageFamily.Sheet sheet = ImageFamily.parse(Json.parse(
+                    "{\"parts\": {\"button\": {\"inset\": 1, \"tint\": {\"multiply\": \"face\"}}}}"));
+            Recorder d = new Recorder();
+            Palette p = palette(0xFF336699, 0xFF999999);
+            ImageFamily shown = null;
+            for (int edit = 0; edit < 20; edit++) {
+                if (shown != null) {
+                    shown.release();
+                }
+                shown = new ImageFamily(FrameStyles.SLATE, sheet, ROOT);
+                for (int frame = 0; frame < 3; frame++) {
+                    shown.raised(d, p, 0, 0, 20, 10, p.primary(), Shapes.Relief.RAISED);
+                    now[0]++;
+                }
+                assertTrue(live.size() <= 2, "edit " + edit + ": " + live.size() + " live images");
+            }
+        } finally {
+            ImageFamily.clock = () -> System.nanoTime() >>> 26;
+        }
+    }
+
     /** Grey 64 and 192 on the stops black, red, white: halfway to red (#800000), then 129/255 of red to white (#FF8181). */
     @Test
     void everyFrameStyleMethodAnswersFromTheBase() throws Exception {
@@ -194,7 +283,7 @@ class ImageFamilyTest {
         assertEquals(List.of(), undeclared, "FrameStyle methods ImageFamily neither draws nor forwards");
 
         ImageFamily family = new ImageFamily(FrameStyles.BEDROCK,
-                ImageFamily.parse(JsonParser.parseString("{\"parts\": {}}")), ROOT);
+                ImageFamily.parse(Json.parse("{\"parts\": {}}")), ROOT);
         // the bedrock family presses for 100 ms and overlaps its tabs by one pixel (FrameStyles.Bedrock)
         assertEquals(100, family.pressMs());
         assertEquals(-1, family.tabGap());
@@ -222,7 +311,7 @@ class ImageFamilyTest {
                 return "baked:" + key;
             }
         });
-        ImageFamily family = new ImageFamily(FrameStyles.BEDROCK, ImageFamily.parse(JsonParser.parseString(
+        ImageFamily family = new ImageFamily(FrameStyles.BEDROCK, ImageFamily.parse(Json.parse(
                 "{\"parts\": {\"button\": {\"inset\": 1, \"tint\": {\"multiply\": \"face\"}}}}")), ROOT);
         FrameStyle twin = family.iconStyle();
         assertTrue(twin != family);

@@ -1,6 +1,4 @@
-// MinecraftForge 1.12.2 on RetroFuturaGradle (MCP names): ModDevGradle and Loom stop at 1.14, and 1.12.2 has
-// no Mojang names for :common. The sources follow the house layout (common/src/port1122 for the adapter,
-// forge/src/port1122 for the entry point); the core comes in as the Java 8 jar of :core-java8, shaded whole.
+// Forge 1.12.2 on RetroFuturaGradle (MCP names): ModDevGradle and Loom do not go back this far.
 
 plugins {
     id 'java'
@@ -25,7 +23,7 @@ sourceSets.main {
     def sharedMain = rootProject.file('common/src/main/java')
     java.srcDirs = [rootProject.file('common/src/port1122/java'), rootProject.file('forge/src/port1122/java'), sharedMain]
     // Of the Mojang-named common sources, only the classes naming no Minecraft type compile here.
-    def shared = ['dev/dryaides/minuit/client/ScreenHost.java', 'dev/dryaides/minuit/client/form/FormScreen.java',
+    def shared = ['dev/dryaides/minuit/client/ScreenHost.java', 'dev/dryaides/minuit/client/HudEditScreen.java', 'dev/dryaides/minuit/client/form/FormScreen.java',
                   'dev/dryaides/minuit/client/form/package-info.java']
     java.exclude { element -> !element.directory && element.file.toPath().startsWith(sharedMain.toPath())
             && !(element.path in shared) }
@@ -96,8 +94,7 @@ processResources {
     filesMatching('mcmod.info') { expand props }
 }
 
-// The mod jar: the compiled glue plus the Java 8 core (with its jvmdg stubs and relocated Gson), then
-// reobfuscated to SRG names. RFG's reobfJar reads the jar task's output, so the core is merged there.
+// The core is merged here because reobfJar reads the output of the jar task.
 tasks.named('jar', Jar) {
     dependsOn java8Core
     manifest.attributes('FMLAT': accessTransformer.name)
@@ -106,8 +103,7 @@ tasks.named('jar', Jar) {
     }
 }
 
-// Oracle tests: LWJGL 3's GLFW class (its constants read from the class file, no natives) for the key
-// table, the vanilla client jar of RFG's cache for the textures the GUI parts point at.
+// The key test reads the GLFW class of LWJGL 3; the GUI parts test reads the vanilla client jar.
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -133,7 +129,6 @@ tasks.named('test', Test) {
 
 java { withSourcesJar() }
 
-// Same coordinates as the other loaders (minuit-<loader>-<mc>, plain semver), the reobfuscated jar as Forge loads it.
 publishing {
     publications {
         register('mod', MavenPublication) {

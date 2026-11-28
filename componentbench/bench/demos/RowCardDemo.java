@@ -2,10 +2,11 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ListComponent;
-import dev.dryaides.minuit.RowCard;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.draw.IconArt;
+import dev.dryaides.minuit.widget.RowCard;
 import java.util.List;
 
 /** Card rows of a list: accent, phase edge, leader ring, muted. */
@@ -21,8 +22,8 @@ public final class RowCardDemo implements Demo {
                 new RowCard("Sky Ruins").subtitle("Round 2 of 5").accent(true).badge("Lobby").trailing(0),
                 new RowCard("Lava Pit").subtitle("Waiting").badge("Open"))));
         stage.state("phase edge colours", W, 70, s -> s.add(list(
-                new RowCard("Sky Ruins").subtitle("Playing").edge(GREEN).badge("Live"),
-                new RowCard("Lava Pit").subtitle("Voting").edge(BLUE).badge("Vote"))));
+                new RowCard("Sky Ruins").subtitle("Playing").tint(GREEN).badge("Live"),
+                new RowCard("Lava Pit").subtitle("Voting").tint(BLUE).titleColour(BLUE).icon(IconArt.item("minecraft:diamond")).badge("Vote"))));
         stage.state("leader ring on the first head", W, 70, s -> {
             AsyncImage steve = AsyncImage.of(AvatarDemo.STEVE, 64, 64);
             s.add(list(
@@ -32,8 +33,8 @@ public final class RowCardDemo implements Demo {
         stage.state("muted row", W, 70, s -> {
             AsyncImage steve = AsyncImage.of(AvatarDemo.STEVE, 64, 64);
             s.add(list(
-                    new RowCard("Sky Ruins").subtitle("Playing").edge(GREEN).heads(List.of(steve)).badge("Live"),
-                    new RowCard("Lava Pit").subtitle("Full").edge(BLUE).heads(List.of(steve, steve)).badge("Full").muted(true)));
+                    new RowCard("Sky Ruins").subtitle("Playing").tint(GREEN).heads(List.of(steve)).badge("Live"),
+                    new RowCard("Lava Pit").subtitle("Full").tint(BLUE).heads(List.of(steve, steve)).badge("Full").muted(true)));
         });
     }
 

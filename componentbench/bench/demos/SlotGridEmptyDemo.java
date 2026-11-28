@@ -3,7 +3,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SlotGridComponent;
+import dev.dryaides.minuit.widget.SlotGridComponent;
 
 /** SlotGridComponent.emptyText: what an empty grid says instead of rows of blank slots. */
 public final class SlotGridEmptyDemo implements Demo {

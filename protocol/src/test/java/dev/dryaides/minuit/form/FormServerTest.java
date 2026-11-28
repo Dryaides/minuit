@@ -127,7 +127,7 @@ class FormServerTest {
         assertEquals(List.of("steve#1"), to);
     }
 
-    /** Rule (ROADMAP, backport): without vanilla dialogs, a client lacking form/1 is closed at once and sent nothing. */
+    /** Rule: without vanilla dialogs, a client lacking form/1 is closed at once and sent nothing. */
     @Test
     void aClientWithoutFormsIsClosedAtOnceWhenFormsAreRequired() {
         List<CloseReason> closed = new ArrayList<>();

@@ -1,6 +1,6 @@
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.Bubble;
-import dev.dryaides.minuit.BubbleStyle;
+import dev.dryaides.minuit.widget.Bubble;
+import dev.dryaides.minuit.theme.BubbleStyle;
 
 import java.io.File;
 import java.util.List;

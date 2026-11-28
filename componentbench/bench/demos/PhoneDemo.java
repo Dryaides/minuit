@@ -3,21 +3,21 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.CheckboxComponent;
-import dev.dryaides.minuit.CoordinatesFieldComponent;
-import dev.dryaides.minuit.DescriptionListComponent;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.PageStackComponent;
-import dev.dryaides.minuit.Picture;
-import dev.dryaides.minuit.PictureComponent;
-import dev.dryaides.minuit.Shapes;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.StatusBarComponent;
-import dev.dryaides.minuit.TextComponent;
-import dev.dryaides.minuit.TextFieldComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.CheckboxComponent;
+import dev.dryaides.minuit.widget.CoordinatesFieldComponent;
+import dev.dryaides.minuit.widget.DescriptionListComponent;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.widget.PageStackComponent;
+import dev.dryaides.minuit.draw.Picture;
+import dev.dryaides.minuit.widget.PictureComponent;
+import dev.dryaides.minuit.draw.Shapes;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.StatusBarComponent;
+import dev.dryaides.minuit.widget.TextComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
 import java.util.List;
 
 /**
@@ -67,7 +67,7 @@ public final class PhoneDemo implements Demo {
         }
 
         /** Body and screen. A few drawn lines: the phone frame is decor, not a kit component. */
-        static void body(dev.dryaides.minuit.Draw d, dev.dryaides.minuit.Theme th) {
+        static void body(dev.dryaides.minuit.draw.Draw d, dev.dryaides.minuit.theme.Theme th) {
             Shapes.rounded(d, 4, 4, W - 8, H - 8, 12, 0xFF000000);
             Shapes.rounded(d, 6, 6, W - 12, H - 12, 10, BODY);
             Shapes.rounded(d, 104, 9, 30, 6, 3, 0xFF000000);
@@ -120,7 +120,7 @@ public final class PhoneDemo implements Demo {
 
         void resultPage() {
             resultTitle = on("result", new TextComponent(new Box("done", SX, 42, SW, 12), "Spawned")
-                    .heading(dev.dryaides.minuit.Heading.SECTION));
+                    .heading(dev.dryaides.minuit.theme.Heading.SECTION));
             facts = on("result", new DescriptionListComponent(new Box("facts", SX, 60, SW, 0)));
             on("result", new ButtonComponent(new Box("again", SX, 192, SW, 18), "Spawn another", pages::home).tint(GREEN));
         }
@@ -149,7 +149,7 @@ public final class PhoneDemo implements Demo {
             facts.row("Entity", who).row("Amount", String.valueOf(amount.value()))
                     .row("Name", name.text().isEmpty() ? "none" : name.text())
                     .row("At", coords.value().command());
-            facts.h = facts.naturalHeight();
+            facts.h(facts.naturalHeight());
             pages.show("result");
         }
     }
@@ -160,7 +160,7 @@ public final class PhoneDemo implements Demo {
             Phone p = new Phone(s);
             p.entity.setText("Pi");
             s.focus(p.pages);
-            p.entity.focused = true;
+            p.entity.focused(true);
             s.waitMs(200);
         });
 
@@ -172,17 +172,17 @@ public final class PhoneDemo implements Demo {
 
         stage.state("amount dragged", W, H, s -> {
             Phone p = new Phone(s);
-            int ty = p.amount.y + SliderComponent.ABOVE + 7;
+            int ty = p.amount.y() + SliderComponent.ABOVE + 7;
             s.move(0, 0);
-            s.press(p.amount.x + p.amount.w * 2 / 3, ty);
-            s.release(p.amount.x + p.amount.w * 2 / 3, ty);
+            s.press(p.amount.x() + p.amount.w() * 2 / 3, ty);
+            s.release(p.amount.x() + p.amount.w() * 2 / 3, ty);
             s.waitMs(200);
         });
 
         stage.state("spawned page", W, H, s -> {
             Phone p = new Phone(s);
             s.focus(p.pages);
-            p.name.focused = true;
+            p.name.focused(true);
             s.type("Bob");
             p.spawn();
             s.waitMs(200);

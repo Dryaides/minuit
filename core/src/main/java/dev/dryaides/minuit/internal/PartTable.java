@@ -3,25 +3,14 @@ package dev.dryaides.minuit.internal;
 import java.util.EnumMap;
 import java.util.Map;
 
-/**
- * Where each {@link GuiPart} lives in a game generation's textures. The variant picks its table and
- * draws what {@link #resolve} returns: a {@link Sprite} through the GUI atlas (the sprite's .mcmeta does
- * the nine-slice), a {@link Region} through {@link NineSlice}. Not API.
- */
 public final class PartTable {
 
-    /** How a part is drawn: a GUI atlas sprite, or a region of a texture cut in nine. */
     public sealed interface Art permits Sprite, Region, Framed {
     }
 
-    /** A sprite of the GUI atlas, {@code namespace:path} under textures/gui/sprites. */
     public record Sprite(String id) implements Art {
     }
 
-    /**
-     * A {@code w} by {@code h} region at ({@code u}, {@code v}) of a {@code texW} by {@code texH} texture, with
-     * the borders {@link NineSlice} keeps on each side, as 1.20.1's {@code blitNineSliced} takes them.
-     */
     public record Region(String texture, int u, int v, int w, int h, int texW, int texH,
                          int left, int top, int right, int bottom) implements Art {
 
@@ -34,10 +23,6 @@ public final class PartTable {
         }
     }
 
-    /**
-     * A {@code frame} whose corners and edges {@link NineSlice} keeps, its centre tiled from {@code fill}, a
-     * plain region of the same texture: the panel of a container texture, whose own middle holds slots.
-     */
     public record Framed(Region frame, Region fill) implements Art {
     }
 
@@ -62,7 +47,6 @@ public final class PartTable {
         this.rows = rows;
     }
 
-    /** Null when this generation has no art for the part: the caller draws its pixel copy. */
     public Art resolve(GuiPart part) {
         return this.rows.get(part);
     }

@@ -1,6 +1,6 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.ToastSpec;
+import dev.dryaides.minuit.widget.ToastSpec;
 import dev.dryaides.minuit.internal.port.Platform;
 
 /**

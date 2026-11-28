@@ -4,11 +4,11 @@ import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.Palette.Role;
-import dev.dryaides.minuit.Span;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.theme.Palette.Role;
+import dev.dryaides.minuit.widget.Span;
+import dev.dryaides.minuit.widget.Tip;
 
 /** The rich tooltip card: a set-bonus reference rebuilt, then smaller cards. */
 public final class TooltipCardDemo implements Demo {
@@ -70,7 +70,7 @@ public final class TooltipCardDemo implements Demo {
 
     @Override
     public void states(Stage stage) {
-        stage.state("set bonus card (owner reference)", 230, 200, s -> show(s, setBonus()));
+        stage.state("set bonus card", 230, 200, s -> show(s, setBonus()));
         stage.state("rule styles", 230, 120, s -> show(s, Tip.card()
             .line(Span.of("Plain", Role.TEXT_SOFT))
             .rule()

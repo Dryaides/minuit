@@ -37,8 +37,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 /**
  * Reads the player's theme choice before any screen asks for a theme, and the theme files on each
  * reload. Sends the hello at join when the server has the {@code minuit:hello} channel, and the form
- * input. Draws the speech bubbles over entities under the chat. Client only: {@link MinuitForge} calls
- * it on the client alone.
+ * input. Draws the speech bubbles over entities under the chat.
  */
 final class MinuitForgeClient {
 
@@ -56,7 +55,11 @@ final class MinuitForgeClient {
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () ->
                 new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new ThemeScreen(parent, ContainerTab.THEME_ID)));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(MinuitClient::themeChoices));
-        modBus.addListener((RegisterKeyMappingsEvent event) -> event.register(ThemeKey.KEY));
+        modBus.addListener((RegisterKeyMappingsEvent event) -> ThemeKey.KEYS.forEach(event::register));
+        // Lowest, so the roll read is the one every other mod left.
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
+                net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.class,
+                event -> dev.dryaides.minuit.internal.port.CameraRoll.degrees(event.getRoll()));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) {
                 ThemeKey.tick();
@@ -77,7 +80,7 @@ final class MinuitForgeClient {
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false,
                 net.minecraftforge.client.event.ClientChatReceivedEvent.class, event -> {
                     if (!event.isSystem()) {
-                        chatBubble(event.getMessageSigner().profileId(), event.getMessage());
+                        dev.dryaides.minuit.client.ChatBubbleHook.heard(event.getMessageSigner().profileId(), event.getMessage());
                     }
                 });
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) ->
@@ -98,20 +101,6 @@ final class MinuitForgeClient {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.send(new ServerboundCustomPayloadPacket(payload.channel(), payload.buf()));
-        }
-    }
-
-    /** A player's chat line, past the game's own hide list, to minuit's chat bubble over that player. */
-    private static void chatBubble(java.util.UUID sender, net.minecraft.network.chat.Component line) {
-        Minecraft client = Minecraft.getInstance();
-        if (sender == null || client.level == null || client.getCameraEntity() == null
-                || client.getPlayerSocialManager().shouldHideMessageFrom(sender)) {
-            return;
-        }
-        net.minecraft.world.entity.player.Player speaker = client.level.getPlayerByUUID(sender);
-        if (speaker != null) {
-            dev.dryaides.minuit.internal.ChatBubbles.heard(speaker.getId(), speaker.getScoreboardName(), line.getString(),
-                    Math.sqrt(client.getCameraEntity().distanceToSqr(speaker)));
         }
     }
 }

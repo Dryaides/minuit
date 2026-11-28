@@ -2,11 +2,11 @@ package bench.demos;
 
 import bench.api.Demo;
 import bench.api.Stage;
-import dev.dryaides.minuit.HudAnchor;
-import dev.dryaides.minuit.HudPart;
-import dev.dryaides.minuit.HudRewardReveal;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.RewardReveal;
+import dev.dryaides.minuit.widget.HudAnchor;
+import dev.dryaides.minuit.widget.HudPart;
+import dev.dryaides.minuit.widget.HudRewardReveal;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.RewardReveal;
 
 /** A crate opening on the HUD: the shake, the lines counting up, five crates folded into one list. */
 public final class HudRewardRevealDemo implements Demo {

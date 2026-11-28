@@ -1,5 +1,6 @@
 package dev.dryaides.minuit.mixin.client;
 
+import dev.dryaides.minuit.internal.GameArea;
 import dev.dryaides.minuit.internal.WholeGame;
 import dev.dryaides.minuit.port.mc.GameScreens;
 import dev.dryaides.minuit.internal.LabelShadow;
@@ -24,7 +25,7 @@ public abstract class PanelTextMixin {
             "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)I"},
             at = @At("HEAD"), argsOnly = true, ordinal = 2, require = 0)
     private int minuit$panelInk(int color) {
-        Screen s = WholeGame.packLoaded() ? GameScreens.current() : null;
+        Screen s = WholeGame.on(GameArea.INVENTORIES) ? GameScreens.current() : null;
         return s instanceof AbstractContainerScreen<?> || s instanceof AdvancementsScreen
                 ? WholeGame.panelText(color) : color;
     }

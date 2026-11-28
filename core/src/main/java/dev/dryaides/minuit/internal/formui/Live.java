@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** A node of the open screen as the client holds it: the open's fields, then every patch and local change. */
 final class Live {
 
     final String kind;
@@ -48,6 +47,19 @@ final class Live {
         return null;
     }
 
+    Live parentOf(String nodeId) {
+        for (Live child : this.children) {
+            if (child.id.equals(nodeId)) {
+                return this;
+            }
+            Live found = child.parentOf(nodeId);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     boolean bool(int tag, boolean otherwise) {
         byte[] raw = this.fields.get(tag);
         return raw == null ? otherwise : read(() -> Fields.readBool(raw), otherwise);
@@ -73,7 +85,6 @@ final class Live {
         return raw == null ? null : read(() -> Fields.readImage(raw), null);
     }
 
-    /** The first node of {@code kind} in this subtree, depth first, or null. */
     Live first(String kind) {
         if (this.kind.equals(kind)) {
             return this;
@@ -102,7 +113,6 @@ final class Live {
         return raw == null ? List.of() : read(() -> Fields.readOptions(raw), List.of());
     }
 
-    /** A field a client cannot read counts as absent, as an unknown one would. */
     private static <T> T read(java.util.function.Supplier<T> reader, T otherwise) {
         try {
             return reader.get();

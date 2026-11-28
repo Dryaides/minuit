@@ -1,7 +1,7 @@
 # minuit API
 
 Mod id `minuit`. Players install minuit as its own mod: depend on it, never bundle it (no jar-in-jar,
-no `include`). Accept any 2.x: `[2.0,3.0)` in `mods.toml` or `neoforge.mods.toml`, `">=2.0.0 <3.0.0"` in
+no `include`). Accept any 3.x: `[3.0,4.0)` in `mods.toml` or `neoforge.mods.toml`, `">=3.0.0 <4.0.0"` in
 `fabric.mod.json`. See the wiki's Getting started page for the Gradle lines per loader.
 
 ## A first screen
@@ -46,7 +46,8 @@ theme page; override `showsThemeTab()` to return false where it must not show (r
 frame, so a screen can hide it while a drawer folds). `MinuitContainerScreen` has the same hook.
 To hide the tab over screens you do not own, call `MinuitClient.hideThemeTab(MyScreen.class)` (the
 class and its subclasses) or `MinuitClient.hideThemeTabIn("com.example.mymod.")` (every screen class in
-that package). Players turn the tab off with `containerTab` in `config/minuit-client.json`.
+that package). On the game's own container screens the tab shows only when the player turns it on (theme page,
+Display) or a modpack does (THEMES.md, "A modpack's settings").
 Override `drawsBackground()` to return false on a screen that must keep the world in view (a paint
 mode over the world): no minuit background, no dim, no blur, whatever background the player picked.
 `PanelComponent.keyboardNav(false)` leaves Tab, the arrows, Enter and Space to a screen that uses
@@ -86,12 +87,13 @@ the tip; `invalid()` with no message clears it. The field still takes the value:
 `FrameStyle.maskGlyph()` (`*` by default), the caret and selection work on the real text, copy and cut do nothing and
 no cut-text tip shows the value; `invalid(...)` still draws its ring.
 
-`ToggleComponent`, `SliderComponent`, `ProgressComponent` and `ListComponent` (`@Incubating`) have a chainable method
-for each public field, same name, with the no-argument getter: `new ProgressComponent(box).fraction(0.4F).color(c)`.
-2.2 adds the same twins to the other widgets with public
-fields, plus `ShopFilter` (not `x`, `y`, `w`, `h`, `tooltip`, `focused` or `VanillaHud`); a twin clamps as the widget does (`StepperComponent.value`, `RangeSliderComponent.low`).
-A value set this way calls no callback. The fields stay until 3.0. `tooltip`, `active` and `disabled` return the
-widget's own type on buttons, toggles, sliders and text fields, so `button.tooltip("x").role(PRIMARY)` compiles.
+Widget state is read and set through methods, never fields: a getter of the state's name and a setter of the same
+name with one argument, which returns the widget so calls chain: `new ProgressComponent(box).fraction(0.4F).color(c)`,
+`if (toggle.value()) ...`. A setter clamps as the widget does (`StepperComponent.value`, `RangeSliderComponent.low`)
+and calls no callback. `BaseComponent.x`, `y`, `w` and `h` are protected fields for the draw code of subclasses;
+other code uses `x()` and `x(int)`. 2.x fields and their methods: MIGRATION-3.0.md section 5.
+`tooltip`, `active` and `disabled` return the widget's own type on buttons, toggles, sliders and text fields, so
+`button.tooltip("x").role(PRIMARY)` compiles.
 
 | Group | Classes |
 |---|---|
@@ -111,7 +113,7 @@ widget's own type on buttons, toggles, sliders and text fields, so `button.toolt
 | Pictures and people | `Picture`, `PictureComponent`, `CarouselComponent`, `LightboxComponent`, `AvatarComponent`, `AvatarGroupComponent`, `BadgeComponent`, `SkeletonComponent` |
 | Data | `ChartComponent`, `DonutChartComponent`, `GaugeComponent`, `HeatmapComponent`, `SparklineComponent`, `TimelineComponent`, `WheelComponent`, `StatComponent`, `DescriptionListComponent` |
 | Settings | `SettingsPanel` (a settings page: tabs in a rail, rows, search, "Changed" filter, undo), `SettingsModel`, `Setting`, `SettingRowComponent`, `ThemePickerPanel` (the theme page, same panel) |
-| Incubating | `AmountFormat`, `AttitudeComponent`, `BalanceComponent`, `BingoBoardComponent`, `Carry`, `Cart`, `CartComponent`, `CheckoutComponent`, `Currency`, `CyclerRowComponent`, `Decor`, `Deselectable`, `DividerComponent`, `EquipmentComponent`, `ExpandableHotbarComponent`, `FullScreen`, `FullScreenPanel`, `Heading`, `HintBarComponent`, `HotbarDrag`, `HudAnchor`, `HudBar`, `HudCountdown`, `HudCounter`, `HudKeyHints`, `HudLayer`, `HudMode`, `HudPanel`, `HudPart`, `HudScoreBar`, `HudTitle`, `HudWidget`, `InputLine`, `MapComponent`, `MapMarker`, `MapSource`, `MapWaypoint`, `MenuComponent`, `Hit3D`, `Mesh3D`, `Minuit`, `ModelPreviewComponent`, `MouseGlyph`, `MultiStopToggleComponent`, `OverlayLayer`, `PagerComponent`, `PictureBytes`, `PressStyle`, `PriceTag`, `PriceTagComponent`, `ProcessComponent`, `Product`, `ProductCardComponent`, `ProductCellComponent`, `RowCard`, `RowItemStrip`, `Scene3DComponent`, `ScreenBackground`, `SeriesPalette`, `Setting`, `SettingRowComponent`, `SettingsModel`, `SettingsPanel`, `ShopFilter`, `ShopFilterBar`, `ShopToast`, `SideRailComponent`, `Skin`, `SlotPlacement`, `Span`, `SpecialSlot`, `StackComponent`, `StackHand`, `TankGaugeComponent`, `TextComponent`, `TierLadderComponent`, `Tip`, `TipInk`, `TipMemo`, `TipPart`, `PlayerEntry`, `PlayerListPart`, `client.ClientPlayers`, `VanillaHud`, `VoxelModel`, `WorldAnchor`, `WorldClick`, `WorldTag`, `WorldTags`, `ZoneGaugeComponent`, `ChecklistComponent`, `DialogueComponent`, `EditableLabelComponent`, `HudRewardReveal`, `LabeledButtonRowComponent`, `NoticeComponent`, `OnceHints`, `RewardReveal`, `RewardStripComponent`, `MaskIcon`, `TextureIcon`, `TileIcon`, `TipCardComponent`, `UnitFrameComponent`, `MapViewComponent`, `OrbitFrame`; members of `AmountFormat` (`compact`), `AtlasIcon` (`mask`, `tinted`), `BadgeComponent` (`multiplier`, `pulse`, `icon`), `BaseComponent` (`background`, `cutTip`, `decor`, `disabled`, `enterFrom`, `menuWells`, `overlay`, `skin`, `tipAt`, `tooltip`, `reasonCaption`, `REASON_CAPTION_HEIGHT`), `ButtonComponent` (`busy`, `clearProgress`, `clickableWhileFilling`, `compact`, `disabled`, `done`, `failed`, `fillAngle`, `fillColor`, `filling`, `fillSpeed`, `fillStep`, `holdToConfirm`, `loading`, `Mode`, `modes`, `pressWeight`, `progress`, `relief`, `small`, `armed`, `clickToConfirm`, `disarm`, `shortcut`), `CardComponent` (`claimable`), `ChartComponent` (`curve`, `seriesPalette`), `CheckboxComponent` (`chip`, `chipWidth`), `ColorPickerComponent` (`addsToRecent`, `hexEditing`, `onSwatchDrop`, `SwatchDrop`), `ComboBoxComponent` (`disabled`, `invalid`), `BreadcrumbComponent` (`iconSize`), `BreadcrumbComponent.Crumb` (`icon`), `CommandPaletteComponent` (`iconSize`), `ContextMenuComponent` (`iconSize`), `Deselectable` (`deselect`), `DialogComponent` (`holdToConfirm`, `open`, `input`, `inputError`, `inputField`), `DonutChartComponent` (`seriesPalette`, `tooltips`, `Tooltips`), `Draw` (`alpha`, `blitTinted`, `dashedLine`, `line`, `polyline`, `faded`, `imageTinted`, `itemTip`, `maskOf`, `pixelScale`, `popAlpha`, `pushAlpha`, `shadowText`, `spriteTinted`, `tints`, `tip`, `blitTintedTiles`, `fills`), `DrawerComponent` (`footer`, `push`), `DropdownComponent` (`icon`, `iconSize`, `of`, `popupHeight`, `selected`), `FrameStyle` (`disabledButton`, `headingInk`, `headingStyle`, `maskGlyph`), `FullScreen` (`Look`, `Part`, `theme`), `FullScreenPanel` (`look`), `Glyph` (`turned`), `GridComponent` (`columns`, `deselect`, `deselectOnEmpty`, `emptyText`, `minCellWidth`, `onDeselect`, `thumbnails`), `HudCountdown` (`text`), `HudKeyHints` (`status`), `HudPart` (`frameSeconds`, `frameTicks`), `HudScoreBar` (`Member`), `Icon` (`glyph16`, `hasGlyph16`, `USERS`, `withGlyphs16`), `FramedIcon` (`of(Icon, int)`), `IconArt` (`item`, `mask`, `texels`, `texture`, `tile`), `KeyBinding` (`restore`, `state`), `ListComponent` (`deselect`, `deselectOnEmpty`, `emptyText`, `fit`, `max`, `onDeselect`, `rowHeights`, `selected`), `MinuitClient` (`faceOpacity`, `fullScreenBlur`, `fullScreenDim`, `hudMode`, `uiScale`, `uiScaleSteps`), `NumberFieldComponent` (`disabled`, `invalid`), `Palette` (`valueInk`), `PanelComponent` (`deselectAll`, `deselectOnEmpty`, `fullScreen`, `keyboardNav`, `tipAt`, `notice`, `noticeLine`, `noticeOnce`), `Picture` (`fill`, `hasRegion`, `region`, `slice`, `sliced`, `tint`), `PriceTag` (`draw`), `ProgressComponent` (`color`, `fillColor`, `fraction`, `restColor`, `split`), `ReorderListComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`), `RichText` (`parse`), `ScreenBackground` (`image`), `SettingsPanel` (`fullScreen`, `hint`, `look`, `slider`), `SideRailComponent` (`iconSize`), `SidebarComponent` (`iconSize`), `Span` (`icon(IconArt, int)`), `SliderComponent` (`capped`, `disabled`, `notches`, `value`), `SlotComponent` (`large`), `SlotGridComponent` (`emptyText`, `menuKey`, `onPage`, `page`, `paged`, `pager`, `pages`, `shows`, `tipLines`), `SlotLayout` (`hudHotbar`, `playerCellsHud`, `playerMenuEquipment`, `Well`), `SpecialSlot` (`large`), `SparklineComponent` (`curve`), `StatComponent` (`decimals`, `set`, `unit`, `value`), `RichTextComponent` (`naturalHeight`), `SettingRowComponent` (`DESCRIPTION_LINES`, `heightFor`, `textWidth`), `StackComponent` (`Align`, `align`, `padding`, `vertical`), `StepsComponent` (`body`, `state`, `value`), `TableComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`, `rowWidgets`, `widgetsOf`), `TabsComponent` (`accented`, `badge`, `hidden`, `icon`, `iconSize`, `isHidden`, `labelOnShown`, `selectedTint`, `tint`), `TextAreaComponent` (`invalid`), `TextComponent` (`Align`, `align`, `heading`, `preferredHeight`, `text`, `tint`, `wrap`), `TextFieldComponent` (`clearButton`, `disabled`, `iconSize`, `invalid`, `leadingIcon`, `masked`), `Theme` (`withFace`, `withGameHotbar`, `withSkin`), `ThemePickerPanel` (`fullScreenDim`), `TierLadderComponent` (`compact`, `lead`), `Tip` (`Builder`, `Decor`, `RuleStyle`, `titleLines`), `ToastSpec` (`cardWidth`, `cardHeight`, `Count`, `count`, `reward`, `stacked`, `variant`, `keyHint`), `ToggleComponent` (`disabled`, `label`, `value`, `caption`, `CAPTION_HEIGHT`), `ToggleGroupComponent` (`icon`, `selectedTint`, `tint`), `TreeComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`, `iconRole`, `marked`, `tag`), `TreeTableComponent` (`deselectOnEmpty`, `onDeselect`), `UiSound` (`deny`, `press`), `WheelComponent` (`seriesPalette`), `WindowComponent` (`closeIcon`, `resetIcon`, `closing`, `defaultScale`, `dragAnywhere`, `page`, `tabs`, `tabSlide`, `tabTrailing`, `banner`, `hasBanner`, `tabTrailingRow`), `Words` (`count`, `language`), `WorldAnchor` (`at`, `entity`, `Face`, `face`, `lift`, `point`), `WorldClick` (`use`), `WorldTag` (`anchor`, `backFace`, `backing`, `content`, `fade`, `hideWhileSneaking`, `hint`, `horizontalRange`, `life`, `Mode`, `mode`, `onClick`, `Painter`, `range`, `seeThrough`, `size`, `WorldTag`, `worldWidth`), `WorldTags` (`add`, `aimed`, `budget`, `clear`, `get`, `remove`, `themes`) |
+| Incubating | `AmountFormat`, `AttitudeComponent`, `BalanceComponent`, `BarListComponent`, `BingoBoardComponent`, `Carry`, `Cart`, `CartComponent`, `CheckoutComponent`, `Currency`, `CyclerRowComponent`, `Decor`, `Deselectable`, `DividerComponent`, `EquipmentComponent`, `ExpandableHotbarComponent`, `FullScreen`, `FullScreenPanel`, `Heading`, `HintBarComponent`, `HotbarDrag`, `HudAnchor`, `HudBar`, `HudCountdown`, `HudCounter`, `HudKeyHints`, `HudLayer`, `HudMode`, `HudPanel`, `HudPart`, `HudScoreBar`, `HudTitle`, `HudWidget`, `InputLine`, `MapComponent`, `MapMarker`, `MapSource`, `MapWaypoint`, `MenuComponent`, `Hit3D`, `Mesh3D`, `Minuit`, `ModelPreviewComponent`, `MouseGlyph`, `MultiStopToggleComponent`, `OverlayLayer`, `PagerComponent`, `PictureBytes`, `PressStyle`, `PriceTag`, `PriceTagComponent`, `ProcessComponent`, `Product`, `ProductCardComponent`, `ProductCellComponent`, `RowCard`, `RowItemStrip`, `Scene3DComponent`, `ScreenBackground`, `SeriesPalette`, `Setting`, `SettingRowComponent`, `SettingsModel`, `SettingsPanel`, `ShopFilter`, `ShopFilterBar`, `ShopToast`, `SideRailComponent`, `Skin`, `SlotPlacement`, `Span`, `SpecialSlot`, `StackComponent`, `StackHand`, `TankGaugeComponent`, `TextComponent`, `TierLadderComponent`, `Tip`, `TipInk`, `TipMemo`, `TipPart`, `PlayerEntry`, `PlayerListPart`, `client.ClientPlayers`, `VanillaHud`, `VoxelModel`, `WorldAnchor`, `WorldClick`, `WorldTag`, `WorldTags`, `ZoneGaugeComponent`, `ChecklistComponent`, `DialogueComponent`, `EditableLabelComponent`, `HudRewardReveal`, `LabeledButtonRowComponent`, `NoticeComponent`, `OnceHints`, `RewardReveal`, `RewardStripComponent`, `Quest`, `QuestBookComponent`, `HelpPage`, `MaskIcon`, `TextureIcon`, `TileIcon`, `TipCardComponent`, `RecipeComponent`, `UnitFrameComponent`, `MapViewComponent`, `OrbitFrame`; members of `AmountFormat` (`compact`), `AtlasIcon` (`mask`, `tinted`), `BadgeComponent` (`multiplier`, `pulse`, `icon`), `BaseComponent` (`background`, `cutTip`, `decor`, `disabled`, `enterFrom`, `menuWells`, `overlay`, `skin`, `tipAt`, `tooltip`, `reasonCaption`, `REASON_CAPTION_HEIGHT`), `ButtonComponent` (`busy`, `clearProgress`, `clickableWhileFilling`, `compact`, `disabled`, `done`, `failed`, `fillAngle`, `fillColor`, `filling`, `fillSpeed`, `fillStep`, `holdToConfirm`, `loading`, `Mode`, `modes`, `pressWeight`, `progress`, `relief`, `small`, `armed`, `clickToConfirm`, `disarm`, `shortcut`), `CardComponent` (`claimable`), `ChartComponent` (`curve`, `seriesPalette`), `CheckboxComponent` (`chip`, `chipWidth`), `ColorPickerComponent` (`addsToRecent`, `hexEditing`, `onSwatchDrop`, `SwatchDrop`), `ComboBoxComponent` (`disabled`, `invalid`), `BreadcrumbComponent` (`iconSize`), `BreadcrumbComponent.Crumb` (`icon`), `CommandPaletteComponent` (`iconSize`), `ContextMenuComponent` (`iconSize`), `Deselectable` (`deselect`), `DialogComponent` (`holdToConfirm`, `open`, `input`, `inputError`, `inputField`), `DonutChartComponent` (`seriesPalette`, `tooltips`, `Tooltips`), `Draw` (`alpha`, `blitTinted`, `dashedLine`, `line`, `polyline`, `faded`, `imageTinted`, `itemTip`, `maskOf`, `pixelScale`, `popAlpha`, `pushAlpha`, `shadowText`, `spriteTinted`, `tints`, `tip`, `blitTintedTiles`, `fills`), `DrawerComponent` (`footer`, `push`), `DropdownComponent` (`icon`, `iconSize`, `of`, `popupHeight`, `selected`), `FrameStyle` (`disabledButton`, `headingInk`, `headingStyle`, `maskGlyph`), `FullScreen` (`Look`, `Part`, `theme`), `FullScreenPanel` (`look`), `Glyph` (`turned`, `FLIGHT_PATH`, `FLIGHT_PATH_RETRO`), `GridComponent` (`columns`, `deselect`, `deselectOnEmpty`, `emptyText`, `minCellWidth`, `onDeselect`, `thumbnails`), `HudCountdown` (`text`), `HudKeyHints` (`status`), `HudPart` (`frameSeconds`, `frameTicks`), `HudScoreBar` (`Member`), `Icon` (`glyph16`, `hasGlyph16`, `USERS`, `withGlyphs16`, `withGlyphs9`), `FramedIcon` (`of(Icon, int)`), `IconArt` (`item`, `mask`, `texels`, `texture`, `tile`), `KeyBinding` (`restore`, `state`), `ListComponent` (`deselect`, `deselectOnEmpty`, `emptyText`, `fit`, `max`, `onDeselect`, `rowHeights`, `selected`), `Minuit.Features` (`turnOn`), `MinuitClient` (`faceOpacity`, `fullScreenBlur`, `fullScreenDim`, `hudMode`, `uiScale`, `uiScaleSteps`), `NumberFieldComponent` (`disabled`, `invalid`), `Palette` (`valueInk`), `PanelComponent` (`deselectAll`, `deselectOnEmpty`, `fullScreen`, `keyboardNav`, `tipAt`, `notice`, `noticeLine`, `noticeOnce`), `Picture` (`fill`, `hasRegion`, `region`, `slice`, `sliced`, `tint`), `PriceTag` (`draw`), `ProgressComponent` (`color`, `fillColor`, `fraction`, `restColor`, `split`), `ReorderListComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`), `RichText` (`parse`), `ScreenBackground` (`image`), `SettingsPanel` (`fullScreen`, `hint`, `look`, `slider`), `SideRailComponent` (`iconSize`), `SidebarComponent` (`iconSize`), `Span` (`icon(IconArt, int)`), `SliderComponent` (`capped`, `disabled`, `notches`, `value`), `SlotComponent` (`large`), `SlotGridComponent` (`emptyText`, `menuKey`, `onPage`, `page`, `paged`, `pager`, `pages`, `shows`, `tipLines`), `SlotLayout` (`hudHotbar`, `playerCellsHud`, `playerMenuEquipment`, `Well`), `SpecialSlot` (`large`), `SparklineComponent` (`curve`), `StatComponent` (`decimals`, `set`, `unit`, `value`), `RichTextComponent` (`naturalHeight`), `SettingRowComponent` (`DESCRIPTION_LINES`, `heightFor`, `textWidth`), `StackComponent` (`Align`, `align`, `padding`, `vertical`), `StepsComponent` (`body`, `state`, `value`), `TableComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`, `rowWidgets`, `widgetsOf`), `TabsComponent` (`accented`, `badge`, `hidden`, `icon`, `iconSize`, `isHidden`, `labelOnShown`, `selectedTint`, `tint`), `TextAreaComponent` (`invalid`), `TextComponent` (`Align`, `align`, `heading`, `preferredHeight`, `text`, `tint`, `wrap`), `TextFieldComponent` (`clearButton`, `disabled`, `iconSize`, `invalid`, `leadingIcon`, `masked`), `Theme` (`mark`, `withFace`, `withGameHotbar`, `withSkin`), `ThemePickerPanel` (`fullScreenDim`), `TierLadderComponent` (`compact`, `lead`), `Tip` (`Builder`, `Decor`, `RuleStyle`, `titleLines`), `Tip.Builder` (`component`), `TipInk` (`theme`), `ToastSpec` (`cardWidth`, `cardHeight`, `Count`, `count`, `reward`, `stacked`, `variant`, `keyHint`), `ToggleComponent` (`disabled`, `label`, `value`, `caption`, `CAPTION_HEIGHT`), `ToggleGroupComponent` (`icon`, `selectedTint`, `tint`), `TreeComponent` (`deselect`, `deselectOnEmpty`, `onDeselect`, `iconRole`, `marked`, `tag`), `TreeTableComponent` (`deselectOnEmpty`, `onDeselect`), `UiSound` (`deny`, `press`), `WheelComponent` (`seriesPalette`), `WindowComponent` (`closeIcon`, `resetIcon`, `closing`, `defaultScale`, `dragAnywhere`, `page`, `tabs`, `tabSlide`, `tabTrailing`, `banner`, `hasBanner`, `tabTrailingRow`), `Words` (`count`, `language`), `WorldAnchor` (`at`, `entity`, `Face`, `face`, `lift`, `point`), `WorldClick` (`use`), `WorldTag` (`anchor`, `backFace`, `backing`, `content`, `fade`, `hideWhileSneaking`, `hint`, `horizontalRange`, `life`, `Mode`, `mode`, `onClick`, `Painter`, `range`, `seeThrough`, `size`, `WorldTag`, `worldWidth`), `WorldTags` (`add`, `aimed`, `budget`, `clear`, `get`, `remove`, `themes`) |
 
 `ButtonComponent.relief(float)` (incubating) sets the plate depth from 0, completely flat with no outline, to 1, the full plate; a plain button is 1, `Style.GHOST` is 0 and `RAISED` is 1.
 
@@ -134,8 +136,13 @@ Added in 2.2 (`@Incubating`):
 - `TextComponent.heading(Heading.SECTION).tint(Palette.Role.GOOD)`: a role tint now colours a heading too, for a state line.
 - `StatComponent.decimals(2)` reads the value as fixed point (`value(12345)` shows `123.45`; `value(double)` and
   `set(double)` round to the places), and `unit("km/h")` draws a unit after the number at the text size.
-- `AttitudeComponent`: an artificial horizon for a flight or ship HUD, `attitude(pitch, roll)` in degrees (nose up and
-  right wing down positive), `pitchRange(deg)` from the middle to the top edge (30), `colors(sky, ground)`.
+- `AttitudeComponent`: an artificial horizon for a flight or ship HUD, `attitude(-camera.pitch(), camera.roll())` in degrees (nose up and
+  right wing down positive; the game's pitch is positive nose down, hence the minus), `pitchRange(deg)` from the middle to the top edge (30), `colors(sky, ground)`.
+- `BarListComponent`: rows of `label | bar | value`, thin bars (`barHeight(1..4)`) under a label column sized to the
+  widest label. `row(label[, HudBar.Tone])`, `set(row, fraction)`, `warnBelow(row, f)`, `valueFormat(row, f -> text)`,
+  `segments(row, n)`, bare by default (no well; shadowed white text over the world, the panel's text colours on a panel), `bare(false)` (a sunken well), `vertical(true)` (bars side by side,
+  fill from the bottom, value above, label under, `barHeight` is then the width), `captions(row, min, max)` (small
+  captions at the track's ends, off by default). Core only.
 - `TabsComponent.hidden(index, true)` takes a tab out of the strip: the others reflow, clicks, Tab and Ctrl+Tab skip it,
   indexes never change; a hidden shown tab hands over to the nearest shown one and the select callback runs for it.
   `isHidden(index)`. The strip of `WindowComponent.tabs(...)` takes it the same way.
@@ -183,19 +190,21 @@ row.add("x5", () -> boost(5)).role(ButtonComponent.Role.SECONDARY);
 
 `add(label, action)` and `add(ButtonComponent)` return the button; `gap(px)` (2), `labelGap(px)` (6), `labelWidth(px)` (the label's own width when unset; give the rows of a page one column), `buttonHeight(px)` (`BUTTON_H`, 20), `minButtonWidth(px)` (`MIN_BUTTON_W`, 40), `buttons()`. The buttons are focus stops in reading order.
 
-### 16 px icons and icon art (2.2, `@Incubating`)
+### 16 px icons and icon art (3.0, `@Incubating`)
 
-The built-in `Icon` set stays 9 x 9 in 2.2. A 16 x 16 drawing of most icons is there, from "1-bit Pixel Icons" by Nikoichu (CC0), and it is opt-in: no component and no theme uses it until a mod asks.
+In 3.0 every theme draws the built-in icons from their 16 x 16 drawing ("1-bit Pixel Icons" by Nikoichu, CC0). No row, tab, rail or button grows for it: the art fits into the room the layout gives (9 px before a row's text, the row less 2 where an icon stands alone) on whole screen pixels, so 8 px at GUI scale 2. `iconSize(n)` is the room a mod chooses, and a Minecraft item in a row fits that row too instead of making it 18 tall.
 
 ```java
-sidebar.iconArt(Icon.SETTINGS.glyph16());                                          // one slot, by hand
-Themes.register(Icon.withGlyphs16(Themes.defaultTheme()).as("mymod"), "My Mod");   // every slot of a theme
+Themes.register(Icon.withGlyphs9(Themes.defaultTheme()).as("mymod"), "My Mod");    // the 9 x 9 set of 2.x, opt-out
+sidebar.iconSize(16);                                                              // rows of 18 that show the 16 px art whole
 ```
 
 - `Icon.glyph16()` draws the icon at 16 x 16: the pack's white fill in the ink, without its black outline. `CARET`, `DOT` and `LIST` have no 16 x 16 drawing and return their 9 x 9 `glyph()`; `hasGlyph16()` tells which.
-- `Icon.withGlyphs16(Theme)` switches every slot of a theme that still holds the 9 x 9 drawing to its 16 x 16 one; a slot the theme already replaced keeps its art.
+- `Icon.withGlyphs9(Theme)` puts back the 9 x 9 drawing in every slot the theme did not replace; `Icon.withGlyphs16(Theme)` undoes it. `Theme.mark(Icon)` is the icon fitted to 9 px, for a mod's own chrome.
 - `Icon.USERS`: people, for a team or party tab. It exists at 16 x 16 only, so `USERS.glyph()` is 16 x 16.
 - `Icon.COINS`: several coins, for a price list or a wallet; one coin is `Icon.COIN`. 16 x 16 only, like `USERS`.
+- Next version: `Icon.PENCIL` (rename), `Icon.SAVE` (floppy), `Icon.FILM` (a recording), each with a smooth drawing in `SmoothIcons`. `RowCard.icon(Icon)` puts a built-in icon at the row's start in the theme's art. `TitleCountComponent`: a title line with an optional accent icon and a soft count after it; `onScreen(true)` picks inks that read on the dimmed full-screen backdrop (`new TitleCountComponent(box, "Replays").icon(Icon.FILM).count("4 replays")`). `EmptyStateComponent.card(true)` draws the content on a panel card sized to it, the icon on a round accent-tinted badge. `ButtonComponent.fitRow(row, gap, buttons...)` gives each button its label's width, then shares the rest evenly, so no label is cut while the row has room.
+- `Glyph.FLIGHT_PATH` and `Glyph.FLIGHT_PATH_RETRO` (16 x 16, no `Icon`): the flight path marker (ring with a stub left, right and up) and its retrograde twin (an X inside the ring), for a `HudWaypoint` velocity direction and its opposite: `flight.icon("vel", Glyph.FLIGHT_PATH)`.
 - Next version, stat icons for tooltips and stat rows, 16 x 16 only like `USERS`: `Icon.HEART` (health), `SWORD_BIG` (heavy melee), `SWORD_ONE_HAND` (light melee), `SHIELD` (defense, armor), `BOW` (ranged), `STAR` (mana, rating), `DROP` (water, thirst), `BOLT` (energy, speed), `ARROW_SHOT` (pierce, ammunition), `BOOTS` (movement speed). `TipStat.of("Health", "+4").icon(Icon.HEART.glyph16())`.
 - `IconArt.texture("mymod:textures/gui/face.png", 32).size(16)`: a square PNG shown at 16 GUI pixels, untinted (`TextureIcon`). `.base("mymod:textures/gui/face_16.png")` names a 16 px PNG drawn instead where the screen has fewer pixels per GUI pixel than the source has texels (GUI scale 1).
 - `IconArt.mask("mymod:textures/gui/face.png", 32).size(16)` (`MaskIcon`): a greyscale PNG drawn in the slot's ink as levels, white = the ink, grey = a darker step of it, so hover, disabled and accent reach it. A renderer that cannot tint draws the PNG as it is.
@@ -207,7 +216,7 @@ Themes.register(Icon.withGlyphs16(Themes.defaultTheme()).as("mymod"), "My Mod");
   - `TabsComponent.iconSize(n)` caps the tab icon (default 0: the face's height less 4); the tabs keep the box's height, so give them a box `n + 4` tall.
   - `TextFieldComponent.leadingIcon(IconArt)` and `iconSize(n)` (default 9): above 9 the slot takes up to the field's height less 2, an 18 px field holds a 16 px icon.
   - `SideRailComponent.iconSize(n)` (default 0, 16 px tabs): every tab becomes `n + 4` square and kit icons and a mod's art are fitted to `n`.
-  - `BreadcrumbComponent.iconSize(n)` (default 0: the bar's height less 2) and `Crumb.icon(IconArt)`, the same as `iconArt`.
+  - `BreadcrumbComponent.iconSize(n)` (default 0: the bar's height less 2) and `Crumb.icon(IconArt)`.
   - `DropdownComponent.icon(index, art)` puts an icon before line `index`'s name; once a line has one, entry rows grow to the tallest icon plus 2, capped by `iconSize(n)` (16). A list with no icon keeps its 12 px rows.
   - `MenuComponent.icon(IconArt)`: any art on the menu button.
   - `FramedIcon.of(Icon, iconSize)`: a frame `iconSize + 6` square, `of(Icon.SETTINGS, 16)` is `ITEM_SIZE` (22).
@@ -215,7 +224,24 @@ Themes.register(Icon.withGlyphs16(Themes.defaultTheme()).as("mymod"), "My Mod");
   - The theme tab fits a theme's own palette art taller than its face by the same rule, instead of drawing it past the face.
   - `WindowComponent.closeIcon(IconArt)` and `resetIcon(IconArt)`: a mod's art on the title bar's close and reset buttons, in place of the theme's `CLOSE` and `REFRESH`, fitted to the 11 px button. `ToggleGroupComponent`, `AlertComponent`, `CardComponent`, `EmptyStateComponent`, `WheelComponent`, `RadialComponent`, `DonutChartComponent` and `TierLadderComponent` already take any `IconArt`.
 
-### RPG kit, first parts (2.2 or 3.0, `@Incubating`)
+### Smooth shapes and icons (3.0, `@Incubating`)
+
+The smooth family (`FrameStyles.SMOOTH`, id `smooth`) draws in screen pixels instead of GUI pixels, after Just Replay. Its two drawing helpers are open to any mod's own parts.
+
+```java
+RoundShapes.fill(d, x, y, 80, 20, 4F, 0xFF2B2F3A);                       // a card with 4-unit corners
+RoundShapes.ringFor(theme.frame(), d, x, y, 80, 20, 4, theme.palette().primary());
+```
+
+- `RoundShapes.fill(d, x, y, w, h, radius, color)`, and `fill(..., top, bottom)` shaded top to bottom: a rounded rectangle, its corner alpha from a signed distance, baked once per size and drawn as a nine-slice.
+- `RoundShapes.ring(d, x, y, w, h, radius, color)` (also `top, bottom`): a hairline border inside the box, half a GUI pixel thick, at least one screen pixel.
+- `RoundShapes.ringFor(frame, d, x, y, w, h, r, color)`: `ring` when the family is smooth, `Shapes.ring` otherwise, for a focus or selection ring that follows the theme.
+- `RoundShapes.shadow(d, x, y, w, h, radius, blur, color)`: a soft shadow spreading `blur` units around the box. `RoundShapes.circle(d, x, y, side, color)`: a disc.
+- With no image source, no tint or no known GUI scale, each call falls back to the pixel shapes of `Shapes`. Render thread only.
+- `GaugeComponent.smooth(true)` (and any gauge under the smooth family): the arc, the ticks and the line marks are drawn in screen pixels with soft edges. Without it, ticks and line marks are pixel lines with the same pixel count at every angle.
+- `SmoothIcons.of(Icon)`: the icon drawn with rounded strokes, rasterised per screen pixel size so it stays sharp at any GUI scale, in the glyph's box; an icon with no smooth drawing returns its glyph. `Theme.mark(Icon)` returns it under a smooth family.
+
+### RPG kit, first parts (`@Incubating`)
 
 These parts are built and unproven in game. Whether they ship in 2.2 or wait for 3.0 is undecided. Nothing existing changes signature, default or pixels, and the Tree and Divider options draw nothing until set.
 
@@ -228,9 +254,12 @@ goals.progress(1, 5, 12).hint(1, words.get("mymod.hint.iron"));
 
 - `ChecklistComponent`: rows with a tick, a state (`OPEN`, `DONE`, `FAILED`) and an optional counter. `progress(i, have, need)` shows "have/need" and ticks the row at the goal unless `state` set it (`need < 0` removes the counter). `hint(i, text)` is a second line under the current row, `current(i)` (`AUTO` = first open) picks it. `onClick(IntConsumer)` adds Up, Down, Home, End, Enter and Space. The box's height is ignored; `h` follows the rows (`ROW_H` 12, `HINT_H` 9). Also `setLabels`, `add`, `size`, `label`, `state(i)`, `counter`, `tooltip(i, lines...)`, `rowHeight`, `disabled(i, on, reason...)`.
 - `RewardStripComponent` (`HEIGHT` 24, an `ItemSource`): one reward line with `label(text)` (null: lang `minuit.reward.label`; empty: none), `text(text, role)`, `text(icon, text, role)`, `amount(Currency, amount)`, `item(ItemView)`, `clear()`. `claimed(true)` veils the contents and ticks the label. Slots that do not fit leave "+N", whose tip names the hidden items.
+- `QuestBookComponent(box, quests)`: a split pane with status tabs (Active, Done, Failed), a search over titles and categories, the quests folded by `Quest.category` with `tag` on the right and `tracked(quest)` marked; the chosen quest's page holds its title over an ornament rule, a step pager (`stepLabel(i -> text)`), the giver, the lore, the step's goals (counters, the current goal's hint), a track button when `onTrack(q -> ...)` is set, and its reward strip. `Quest(title)` carries `category`, `tag`, `giver`, `lore`, `status`, `step(name).goal(label, have, need).hint(text)` and `reward(currency, n)` / `reward(item)`; the mod changes its quests and calls `refresh()`. Words under `minuit.quest.*`.
 - `DialogueComponent`: `speaker(name)`, `picture(IconArt)` or `skin(AsyncImage)` for the portrait (the names `AvatarComponent` and `UnitFrameComponent` use), `text(words)` ("\n" breaks a line, `PAGE_BREAK` "\f" ends a page where the author puts it, in Java or a JSON lang file; markers at either end or in a row make no empty page, and `keepLines` never moves text across one), `fixedPages(true)` (the author's markers are the only breaks: a written page taller than the box, a translation say, scrolls inside it by wheel, Up, Down, Home and End, with the theme's scroll bar as the mark; a click, Enter or Space scrolls down a view before turning the page, the letters coming in keep the written line in view, and the answers wait for the end), `reveal(charsPerSecond)` (0 or reduced motion: at once), `choice(label, action)`, `choice(icon, label, action)`, `clearChoices()`, `choiceCount()`, `seen(i, on)`, `disabled(i, on, reason...)`, `onContinue(Runnable)`, `keepLines(n)` (lines of a paragraph kept on each side of a page break, default 2, which moves a paragraph that would leave 1 line alone; 1 cuts plain chunks). A click, Enter or Space advances or picks the cursor's answer; Up and Down move over enabled answers; digits 1 to 9 pick. `advance()`, `choose(i)`, `page()`, `pageCount()`, `revealing()`, `choosing()`. Answer rows are `CHOICE_H` (12) high, text lines `LINE` (10).
 - `UnitFrameComponent(box, name)`: a party or ally frame. `skin(AsyncImage)` or `picture(IconArt)`, `tag("12")`, `bar(i, value)` and `bar(i, value, argb)`, read with `bar(i)` and `barCount()` (0 to 1; argb 0 takes the palette: bar 0 bad, 1 accent, others good), `leader`, `selected`, `offline`, `down`, `onClick(Runnable)`. 22 px high holds the name and two bars. On the HUD: `new HudWidget<>(modId, id, anchor, frame)`.
 - `TipCardComponent(box, tip)`: any `Tip` drawn in place with the floating tip's frame, for an item detail or a perk card. `PAD`, `tip(Tip)`, `tip()`; `w` and `h` follow the tip.
+- `Tip.Builder.component(widget)`: any component inside a tip, at its own box's size, in the box's theme (Vanilla in the game's own box); it only shows. With `ItemTipRules.item(id, item -> tip, Mode.APPEND)` it sits under an item's tooltip lines; build the component and tip once so the tip compares equal each frame. `TipInk.theme()` gives a `TipPart` the box's theme (null in the game's box).
+- `RecipeComponent(box)` (`WIDTH` 110, `HEIGHT` 54, an `ItemSource`): a crafting recipe as the crafting table lays it out, `ingredients(items...)` in reading order (null: empty cell) and `result(item)`.
 - `TreeComponent`: `tag(row -> "Lv 8")` right-aligned quiet text per row (the label is cut first), `marked(row -> tracked)` a 2 px bar in the mark colour, `iconRole(row -> role)` the glyph colour by role. The built-in row draws them, a `renderer` does not.
 - `DividerComponent.ornament(true)`: a 5 px diamond mid-rule, for a rule with no label.
 - `PagerComponent.label(i -> "Step " + (i + 1))`: text in place of "n/m", cut with dots.
@@ -238,6 +267,10 @@ goals.progress(1, 5, 12).hint(1, words.get("mymod.hint.iron"));
 - `Rarity` (`COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`): `SlotComponent.rarity(level)` or `rarity(level, argb)`, `SlotGridComponent.rarity(index, level)` frame a slot in the theme's colour for the level (good, link, accent, warn; common draws the plain slot) with 0 to 4 corner pips, so the level reads without colour. Drawn by `FrameStyle.rarity(d, p, x, y, w, h, pips, color)`, which a family can override; an inactive slot shows it at half strength.
 - `UnitFrameComponent.lossTrail(true)` and `ProgressComponent.lossTrail(true)`: the part a bar just lost stays in a paler shade 400 ms, then drains over 500 ms; the motion setting "none" shows the new value at once. Drawn by `FrameStyle.bar(d, p, x, y, w, h, value, color, trail, trailColor)`.
 - `ProgressComponent.segments(5)` (`@Incubating`): a measured bar cut into equal segments, 2 px apart (`segments(count, gap)`), filled left to right, the last reached one in part.
+- Bare components (`BarListComponent` by default; `TapeComponent`, `AttitudeComponent`, `RadarComponent`, `GaugeComponent`, `CentredBarComponent` with `bare(true)`) read what they sit on
+  from their host: on the HUD (`HudLayer`) white ink with a black veil shadow (80 % black), inside a panel or window the theme's
+  `text` and `textSoft`, no shadow. A `PanelComponent` that draws no face, its widgets straight over the world,
+  overrides `protected boolean hasFace()` to return false.
 - `PanelComponent.remove(widget)` (`@Incubating`): takes a widget out of a panel; the keyboard and the keyboard cursor leave it and it hears `panelClosed()`.
 - `StatusBarComponent(box)` (`@Incubating`): one thin row, `left(items...)`, `right(items...)` and `center(text or supplier)`; an item is `icon(...)`, `text(...)` or `meter(supplier)` (a small battery-like bar from 0 to 1). No interaction. New icons `Icon.SIGNAL`, `BATTERY`, `TERMINAL`, `PIN`, `EYE`, `TARGET` (the last three at 16 x 16 only).
 - `SliderComponent.decimal(box, min, max, step, value, onChange, format)` (`@Incubating`): a slider over decimal steps, values rounded to the step's decimals; `SettingsPanel.slider(Setting<Double>, title, description, min, max, step, format)` is its row.
@@ -303,7 +336,7 @@ map.follow("ship");
 
 What the settings ideas need, mostly there already:
 
-- Change tracking: `SettingsModel` (`begin()`, `changesSinceBegin()`, `undoChanges()`, `changedFromDefault()`, `reset(setting)`, `resetAll()`); `SettingsPanel` draws the "Undo changes (n)" header button, the "Changed (n)" filter and the reset glyph on each changed row.
+- Change tracking: `SettingsModel` (`begin()`, `changesSinceBegin()`, `undoChanges()`, `changedFromDefault()`, `reset(setting)`, `resetAll()`); `SettingsPanel` draws the "Undo changes (n)" button under the rows (in the bottom bar when it has one), the "Modified only" filter under the rail's search and the reset glyph on each changed row.
 - Search across every tab, jumping to the row: `SettingsPanel` (search field over the rail, `search(false)` hides it, `keywords(...)` on a row, Enter jumps to the first result).
 - Long text on a row, hover only: `SettingsPanel.details(text)` on the last row (`SettingRowComponent.details`), shown whole in the tooltip of the text column and matched by the search below the description.
 - Sections in one list (`@Incubating`): `section(id, title)` starts a group that `scrollTo(id)` reaches; `railSections(true)` makes the rail list the sections, shows every row in one list, scrolls it to the section clicked and lights the section at the top of the list (`shownSection()`). Tabs stay the default.
@@ -313,6 +346,7 @@ What the settings ideas need, mostly there already:
 - A row's details tooltip sits under the row, right of the pointer, as the game places an item's tooltip; above the row when there is no room under it. Any widget does the same by overriding `BaseComponent.tooltipAvoids(mx, my)` (`@Incubating`); a widget that hosts a panel passes on `PanelComponent.tooltipAvoids`. Containers pass the box on in their own coordinates; a custom container does it with `Box.drawnAt(x, y, scale)` (`@Incubating`). A widget may also name free room beside it with `tooltipRoom(mx, my)`: the tip goes there when it can sit neither under nor above (a settings row in a multi-column layout offers the empty cells of its line).
 - A control above the rows (`@Incubating`): `aboveRows(height, box -> widget)`, shown on every tab and over the search results; the rows scroll under it. `aboveRowsChoice(setting, title, label)` and `aboveRowsToggle(setting, title)` put a kit row there.
 - Live row texts (`@Incubating`): `titleFrom(supplier)` and `descriptionFrom(supplier)` on the last row, read on every frame; `detailsFrom(supplier)` for the hover details; `enabledWhen` is checked on every tick.
+- `picture(image, letter)` (`@Incubating`) puts a 16 px square before the last row's title: the `AsyncImage` once ready, else a tile with `letter`.
 - Wide windows (`@Incubating`): `columns(most, rowMax)` before the rows, edge-to-edge full screen only; the defaults stay 2 columns of at most 340 px.
 - `asDropdown()` and `asSegments()` (`@Incubating`) on the last choice row force its form. A segment label cut with "..." shows whole in its tooltip.
 - Per-row calls reach the row just declared, and `aboveRowsChoice` or `aboveRowsToggle` declares one (`@Incubating`): `details`, `detailsFrom`, `descriptionFrom`, `titleFrom`, `marked`, `asSegments`, `asDropdown` and `keywords` act on the slot's row and rebuild it. `aboveRowsChoice` measures its segments against the full line, not one column, and the slot grows when its row does (a description, `stacked()`). `enabledWhen` greys that row and blocks its input, read on every tick like a list row. `spanColumns` does not apply to it.
@@ -333,6 +367,7 @@ p.tab("world", Icon.CHIP, "World")
 - Launcher rows under section headers: `group("Workspaces")` then `action(title, desc, "Open", run)`.
 - Optional colour: `color(setting, title, desc, swatches)` then `autoColor("Auto", desc)`.
 - Cycler row, master switch, icon rail: `cycler(...)`, `master(setting, label)`, `tab(id, icon, title)` with `railHeading(text)`.
+- Help and support tab (`@Incubating`): `new HelpPage(name, version).link(HelpPage.Link.DISCORD, url)` (also `DONATE`, `WIKI`, `BUG_REPORT`; a missing link shows no row), `.changed(map)` for the settings that differ from their defaults, then `.addTo(page, words)`. "Copy debug info" puts the mod, Minecraft, loader and minuit versions and those settings on the clipboard; `debugInfo()` returns the same text. minuit's own page carries one.
 
 ### 3D scenes: textures, camera, picking, light, lines (2.2, `@Incubating`)
 
@@ -554,6 +589,124 @@ bar keep theirs, widgets their own plates, the game shows sharp between: dimming
 wins over the screen's default; `fixed(FullScreen.Part.FACE_OPACITY, ...)` makes the screen's value win over the
 player. Back to front: the game or the panorama, blur, dimming, background, the face.
 
+### Added in 3.0
+
+A health bar whose last fifth is out of reach, hatched, on a darker track:
+
+```java
+new ProgressComponent(box, 0.6F).locked(0.8F, 1F).lockedPattern(FillPattern.CROSS_HATCH).trackShade(0.3F);
+```
+
+- Bars: `locked(from, to)`, `lockedPattern(pattern)`, `lockedInk(argb)`, `trackColor(argb)` and `trackShade(amount)`
+  on `ProgressComponent`, `HudBar`, `CountdownComponent` and `ZoneGaugeComponent`. Patterns: `FillPattern.HATCH`,
+  `CROSS_HATCH`, `DOTS`, `CHECKER`, or `FillPattern.hatch(spacing, width, rising)`, `crossHatch(spacing, width)`,
+  `checker(cell)`.
+- Sliders: `defaultValue(v)` puts a tick on the track and `resetToDefault()` returns to it; `origin(v)` fills from
+  that value (0 on a -1 to 1 offset fills from the centre); `markChanged(true)` writes a changed value in the accent.
+- Peek: `panel.peekOnDrag(true)`, or `peekOnDrag(true)` on one `SliderComponent`, `RangeSliderComponent` or
+  `ColorPickerComponent`, fades the rest of the panel while the player drags, so the world behind shows.
+- Settings: `SettingsPanel.bottomButton(label, tooltip, run)` and `resetAllButton()` fill a bar under the rows;
+  `density(SettingsPanel.Density.COMFORTABLE | COMPACT)`; `centredIn(screenW, screenH)` keeps the panel centred as
+  its rows change.
+- Titles: `Theme.withTitleFont()` (the built-in pixel font) or `withTitleFont(font)`, `ButtonComponent.titleLabel(true)` for a primary
+  action's label, `Heading.lineHeight(theme)`.
+- Colours on cards: `RowCard.titleColour(argb)`, `HudPanel.titleColour(argb)`, `WindowComponent.bannerTitleColour(argb)`
+  and `bannerIcon(art)`, each kept readable on its plate; `MultiStopToggleComponent.stopAccents(argb...)`;
+  `RowItemStrip.maxIcons(n)`.
+- HUD: `HudWaypoint.waypoint(id, x, y, z, label, argb)` and `hideWithin(blocks)`; `HudCompass.bearing(fromX, fromZ, toX, toZ)`;
+  `HudEventLog.post(key, HudEventLog.Tone.GOOD, icon, amount, text)` merges posts of one key within
+  `mergeWindow(ms)`, `newestOnTop(true)`; `HudCamera.project(x, y, z, width, height, out)`.
+- Node graphs: `NodeGraphComponent.node(id, x, y)`, `unlink(from, to)`, `onActivate(id -> ...)`,
+  `onLinkClick((from, to) -> ...)`, `linkStyle(NodeGraphComponent.LinkStyle.STRAIGHT)`, `miniMap(corner)`,
+  `nodeAt(mx, my)`; `GraphLayout.layered(direction, gapAcross, gapAlong)` places nodes in layers by prerequisite.
+- Footprint grids in a menu: on the server, `FootprintMenus` keeps one slot per cell (`clicked`, `quickMoveInto`,
+  `turnedBits` and `settle` for saving); on the client, `FootprintGridComponent.menu(firstSlot, turned,
+  carriedTurned)`, `onMove(move -> ...)` (false vetoes a drop), `exchanges(true)` (a drop on one piece trades places),
+  `putBack()`.
+- Held item card: `HeldItemCard.showIcon(false)`, `showDurability(false)`, `showAppends(false)` (the lines other
+  mods add).
+- Server: `MinuitServer.playerLists()` sends a player-list card that clients with minuit draw in place of the game's
+  list.
+- Also `Tip.withBody(icon, parts)`, `WorldBubbles.stackOf(entityId)`, `FloatingParticlesComponent.crit()`.
+
+### Instruments: tape, marks, attitude, waypoints, rings (3.0, `@Incubating`)
+
+A speed tape with a cruise bug and a never-exceed line, over the world:
+
+```java
+TapeComponent speed = new TapeComponent(new Box("spd", 0, 0, 34, 90), 80, 10)
+        .minorEvery(2).scaleSide(SurfaceSide.LEFT).readout(TapeComponent.Readout.BOX)
+        .unit("m/s").unitBelow(true).bare(true);
+speed.mark(0, cruise, Mark.BUG);
+speed.mark(1, neverExceed, Mark.LINE);
+speed.setValue(currentSpeed);   // each tick
+```
+
+- `TapeComponent(box, span, step)`: a scale of ticks and numbers scrolls past a fixed readout. `span` is the value
+  across the scale, `step` the value between two ticks. A box taller than wide is vertical, higher values up; a box
+  wider than tall lies on its side, higher values to the right. It only shows: no focus, no keys. NaN or an infinity
+  shows a dash.
+- Scale: `scale(span, step)` (a gauge sets its ticks with `ticks(step)` alone: its span is its range), `labelEvery(n)` (2, 0 for no numbers), `minorEvery(n)` (shorter ticks between steps, 1
+  draws none), `labelFormat(DoubleFunction<String>)`, `wrap(360)` (the scale starts over, for a heading),
+  `inverted(true)` (higher values down, as a depth gauge), `scaleSide(SurfaceSide)` (the edge the ticks stand on,
+  `RIGHT` by default; on a tape lying on its side `LEFT` and `RIGHT` mean top and bottom).
+- Readout: `readout(TapeComponent.Readout.BAND | BOX)` (a strip across the tape, or a box sized to its text with a
+  notch), `readoutScale(1 | 2)` (a whole multiple of the font), `unit(text)`, `unitBelow(true)`,
+  `valueFormat(DoubleFunction<String>)`. `bare(true)` drops the well, the readout fill and the frame: white ticks
+  and text with the black veil shadow over the world, the panel's text colours on a panel.
+- `Mark`: `LINE` is a limit across the scale in the theme's warn colour; `BUG` is a caret on the edge in the accent.
+  `mark(slot, value, Mark)` and `mark(slot, value, Mark, argb)` (argb 0 takes the theme's colour) set one of
+  `TapeComponent.MARK_SLOTS` (8) slots; a value of NaN takes the mark away. A moving mark allocates nothing. The
+  2.x `marker(value)` became `mark(0, value, Mark.LINE)`.
+- `RadarComponent(box)`: a round radar or compass rose, drawn in the largest circle that fits the box (32 by 32 at
+  least). `heading(degrees)` is the bearing of the top of the face, so the ticks and letters turn with it;
+  bearings run clockwise from north, so a blip at bearing 90 sits right of the middle at heading 0 and left of it at
+  heading 180. `blip(slot, bearing, range, Mark, argb)` and `blip(slot, bearing, range, IconArt, argb)` put one of
+  `RadarComponent.BLIP_SLOTS` (32) blips at a range from 0 (the middle) to 1 (the rim); a bigger range is pinned to
+  the rim, a NaN bearing or range (or `clearBlip(slot)`) takes it away, and a moving blip allocates nothing. `Mark.LINE`
+  is a hollow square in the warn colour, `Mark.BUG` a filled cross in the accent. `rings(n)` (2) dashed range rings,
+  `ticks(stepDegrees)` (30), `labelEvery(n)` (3), `labelFormat(DoubleFunction<String>)` (N, E, S, W, then degrees),
+  `cardinals(boolean)`, `needle(bearing)` (a line from the middle to the rim in the accent; NaN removes it),
+  `bare(true)` (no disc or frame: white rings, ticks and text with the black veil shadow). Mob radar, boat sonar,
+  treasure compass. It only shows: no focus, no keys.
+- `AttitudeComponent` options: `bare(true)` (no sky, ground or frame: horizon, ladder and labels in the HUD ink
+  with a shadow over the world, the panel's text colours on a panel), `clip(width, height)` (a ladder window centred in the box; the box stays the handle in the HUD
+  editor), `rungLabels(boolean)` (degrees at both rung ends, on by default), `craftMark(boolean)` (the fixed mark
+  in the middle, on by default), `conformal(fovDegrees, layerHeight)` (rungs placed by the tangent of their angle,
+  so a rung lies on its true world angle when the box is centred on a layer that tall; replaces `pitchRange`).
+- Waypoints that are directions: `HudWaypoint.direction(id, dx, dy, dz, label, argb)` marks a point at infinity
+  along a vector of any length (a velocity, a heading), with no distance text. It updates in place, so it runs every
+  frame without allocating. `distance(id, boolean)` shows or hides the distance of one marker. `within(width,
+  height)` makes the part a movable box (at least 32 by 32, centred), and a marker outside it sticks to its edge with
+  an arrow:
+
+```java
+HudWaypoint flight = HudLayer.main().add(new HudWaypoint("mymod", "fpm").within(120, 90));
+flight.direction("vel", vx, vy, vz, "", 0).icon("vel", myPathSymbol);   // once
+flight.direction("vel", vx, vy, vz, "", 0);                              // each frame
+```
+
+- `HudCamera.projectDirection(dx, dy, dz, width, height, out)` projects a direction the same way and returns
+  false when the camera is not ready or the vector is zero; `Point.distance` is 0. `HudCamera.roll()` is the camera's
+  roll in degrees, positive turning what sits right of the view axis up the screen. A mod that rolls the view gives
+  the HUD its roll once, the same on every loader:
+
+```java
+HudCamera.rollSource(() -> myCraft.rollDegrees());   // once, at client setup
+```
+
+  The source replaces the roll Forge and NeoForge read from the camera-angles event, so a mod that also rolls the
+  world through that event shows one roll, not two; without a source the roll is 0 on Fabric. The last mod to
+  register wins; `rollSource(null)` clears it. It is called on the render thread, possibly several times a frame; it must return the same value within a frame. NaN falls back to
+  the event's roll.
+- `Draw.ring(cx, cy, radius, thickness, startDeg, sweepDeg, argb)` draws an arc or a whole ring of whole GUI pixels,
+  centred on the corner between four pixels at `(cx, cy)`, its outer edge `radius` pixels out. Angles are degrees
+  clockwise from 12 o'clock; a sweep of 360 or more is the whole ring, a negative one runs anticlockwise.
+  `ringDashed(cx, cy, radius, thickness, startDeg, sweepDeg, on, off, argb)` cuts it in dashes `on` pixels long with
+  `off` pixels between, counted along the middle from the arc's anticlockwise end: `startDeg` for a positive
+  sweep, `startDeg + sweepDeg` for a negative one. Both are cached per radius and thickness,
+  so a moving sweep allocates nothing, and every renderer shows the same pixels.
+
 ## Minecraft parts
 
 - `ItemPickerComponent`: a search grid of every item. Plain words search the name, `@mod` the
@@ -680,7 +833,8 @@ widget joins by overriding `navigable` and `activate`. Animations read `BaseComp
 stop under `BaseComponent.reducedMotion()`, which the player sets in `config/minuit-client.json`.
 
 UI scale (`@Incubating`): the player's `uiScale` in `config/minuit-client.json` is a number of GUI scale steps relative
-to the game's GUI Scale (0 follows it, whole steps only, clamped to 1 and the largest scale the window holds).
+to the game's GUI Scale (0 follows it, whole steps only, clamped to 1 and the largest scale the window holds). `MinuitClient.UI_SCALE_AUTO`
+(1000) is Auto: 2 at 1280x720, 3 at 1920x1080, 4 at 2560x1440, within 3 steps of the game's GUI Scale.
 `MinuitClient.uiScaleSteps()` reads it, `MinuitClient.uiScale(gameGuiScale, guiWidth, guiHeight)` gives the scale to
 draw at, and `Draw.pixelScale()` gives screen pixels per drawn pixel inside pushes, for `crispScale` and `snap`.
 On 1.20.1, 1.21.1 and 26.x a `MinuitScreen` draws its panel, tab and tooltips at that scale; `build` then gets the
@@ -918,19 +1072,25 @@ WorldTags.add(new WorldTag("mymod", "plate:" + x + ":" + z,
 - Size: `worldWidth(blocks)` is the tile's width on the face; with none set, one tag pixel per block texel (16 per
   block), so a 16 x 16 box covers the face like a block texture. The height follows the content's aspect.
 - Content: a component or a painter, drawn into a texture that lies on the face. It can hold fills, `Icon` glyphs,
-  textures, sprites and item icons. It cannot hold text: the face shows none, so put words in `hint`, which shows
-  on a theme plate under the tile while it is aimed. Entities, the game's own GUI art and images a family baked
-  itself do not reach the tile either.
+  textures, sprites, item icons and, from 3.0, text: each string is drawn over the texture in the game's font, so
+  any language and resource pack shows. A line half out of a scroll box is left out rather than spill over its
+  edge. Entities, the game's own GUI art and images a family baked itself do not reach the tile. `hint` still
+  shows on a theme plate under the tile while it is aimed.
 - Aim: the crosshair ray against the tile's rectangle, nearer than the block the crosshair hits; the content gets
   the hit point as its mouse point, so hover looks work.
+- Panels (3.0): a component tree as content (a `StackComponent` with buttons, a list, text) is a panel on the
+  face. The attack and use keys both press the widget at the hit point as a left click; the mouse wheel scrolls
+  it. When no widget takes the click, `onClick` gets it. No keyboard and no drag. Density is `width /
+  worldWidth` tag pixels per block: the font is 8 pixels high, so a panel with text reads well at 48 to 64 pixels
+  per block (`worldWidth(2)` for a 120 pixel wide panel).
 - `backing(false)` drops the theme's raised face, for a painter that draws its own tile.
 - The tile is drawn at full brightness; the world's light does not reach it yet.
 
 `WorldTags.budget(modId, n)` draws and aims at most the nearest `n` tags of that mod each frame, before the global cap
 of 64 tags; 0 clears the budget. It applies to both modes.
 
-Versions: `SURFACE` is drawn flat on 1.20.1, 1.21.1 and 26.1.2 to 26.3. On 1.12.2 and 1.16.5 to 1.19.2 the same tag
-is drawn as a `FACING` billboard, so it stays visible and clickable there.
+Versions: `SURFACE` is drawn flat on every version, 1.12.2 to 26.3 (1.12.2 and 1.16.5 to 1.19.2 from 3.0; before,
+they drew the tag as a `FACING` billboard).
 
 ## Checking a layout
 
@@ -996,7 +1156,7 @@ package, so its copy never resolves to another plugin's classes:
 ```groovy
 plugins { id 'com.gradleup.shadow' version '<current>' }
 dependencies {
-    implementation 'dev.dryaides:minuit-paper-26.1.2:2.0.1'
+    implementation 'dev.dryaides:minuit-paper-26.1.2:3.0.0'
     compileOnly 'io.papermc.paper:paper-api:26.1.2.build.74-stable'
 }
 shadowJar {
@@ -1017,15 +1177,73 @@ one in place; split it into tabs or several forms.
 `DialogCommand` shows any of the plugin's forms as the vanilla dialog, to check the fallback:
 register it under a command such as `/minuit dialog <form id> [player]` (permission `minuit.dialog`).
 
+## What lights by use
+
+Installed alone, minuit shows nothing in the game but its theme page (Config button in the mods list, and an
+unbound key). Each part below draws only once a mod uses it, with no declaration:
+
+- HUD parts: the ones a mod adds with `HudLayer.main().add`.
+- Speech bubbles and world tags: what a mod says or tags.
+- Kit screens over game menus: the menus a mod registered a factory for (`MinuitMenuScreens`).
+- Server forms: the forms a server sends.
+- A mod's own screens wear its theme.
+
+The game-wide looks start off, so a pack that installs minuit only because your mod requires it sees no change:
+the theme tab on the game's container screens (`THEME_TAB`), themed game tooltips (`GAME_TOOLTIPS`) and toasts
+(`GAME_TOASTS`), the whole-game theme (`WHOLE_GAME`), minuit's player list (`PLAYER_LIST`), the held item's card
+(`HELD_ITEM_CARD`), chat bubbles (`CHAT_BUBBLES`) and the Bedrock hotbar (`BEDROCK_HOTBAR`). A mod reads each with
+`Minuit.features().on(Feature.THEME_TAB)` (`@Incubating`; `MENUS` is the modpack's menu look).
+
+A mod that wants one of them for its players asks for it. The ask turns the look on only for players who have not
+set it, in a modpack that has not set it: the player's file wins, then the modpack's `settings.json`, then any mod's
+ask, else off. The player turns it back off on the theme page, and that choice holds.
+
+In the mod's metadata, read by minuit at its own start, before any mod's code runs (no class reference, so it
+suits an optional dependency):
+
+```json
+"custom": {"minuit_features": ["theme_tab", "game_tooltips"]}
+```
+
+```toml
+[modproperties.mymod]
+minuit_features = ["theme_tab", "game_tooltips"]
+```
+
+The first is `fabric.mod.json`, the second Forge's `mods.toml` or NeoForge's `neoforge.mods.toml`. On Forge 1.12.2:
+`@Mod(customProperties = @Mod.CustomProperty(k = "minuit_features", v = "theme_tab,game_tooltips"))`. Names are the
+`Feature` names in lower case; minuit logs and skips a name it does not know.
+
+Or in code, at client start, once the loader says minuit is there:
+
+```java
+Minuit.features().turnOn("mymod", Feature.THEME_TAB);
+```
+
+A late call applies from the next frame, `WHOLE_GAME` from the next resource reload, so the metadata is the safer
+place for it. `MENUS` cannot be asked: it is the modpack's art. `HeldItemCard.turnOn` and `turnOff` go through the
+same asks; `turnOff` still keeps the card off for everyone.
+
+The player sees each asking mod on the "Other mods" tab of minuit's theme page, with the features it asked
+for and one switch: off withholds that mod's asks (saved as `withheldMods` in `config/minuit-client.json`, a modpack
+may set the same key), so they turn nothing on while another mod's ask still counts. The page names a mod with the
+display name and icon from its metadata (fabric.mod.json `icon`, `logoFile` in mods.toml or mcmod.info), or its
+initial on a tile when it has no icon. The tab also lists each mod that registered a theme, with a second switch:
+off keeps that mod's screens in the theme it registered whatever the player picked (saved as `ownScreenMods`, a
+modpack may set it too). Its first row, "Apply this theme everywhere", gives the page's pick to every mod, clears
+`ownScreenMods` and turns the whole-game theme on as a flip of its row would, so its reset still lands on the
+modpack's value. Mod pages can show the same tab:
+`ThemePickerPanel.modsUsingMinuit(mods, (id, on) -> themed, (id, on) -> granted)` (`@Incubating`).
+
 ## What is API
 
-The API is stable within 2.x: no 2.x minor release breaks it. That covers public types in
-`dev.dryaides.minuit`, `dev.dryaides.minuit.client`, `dev.dryaides.minuit.server` and
-`dev.dryaides.minuit.form` (forms and `ClientInfo`). Not API: anything in a package named `internal`,
+The API is stable within 3.x: no 3.x minor release breaks it. That covers public types in
+`dev.dryaides.minuit`, `.widget`, `.theme`, `.draw`, `.client`, `.server` and `.form` (forms and `ClientInfo`).
+Moving from 2.x: `MIGRATION-3.0.md`. Not API: anything in a package named `internal`,
 `dev.dryaides.minuit.wire` (see `FORMS_WIRE.md`), and types marked `@Internal`, which are minuit's host and
 loader glue, public only because another minuit package names them. Host state (sound cues, clock, held
 keys, motion) is read through `BaseComponent`'s static getters; only minuit's host sets it. Methods added to `Draw` or `PanelComponent`
-within 2.x always have a body, so subclasses keep compiling.
+within 3.x always have a body, so subclasses keep compiling.
 
 Types marked `@Incubating` may change in a minor release; they leave incubation by losing the mark.
 `FrameStyle` parts added after 1.0 (`plate`, `dot`, `row`, `popup`, the mixed `checkbox`, `radio`)
@@ -1038,7 +1256,7 @@ chroma, drawn by `FrameStyles.ORBIT` (`OrbitFrame`) (Nightside is the dim night 
 `Themes.register(Themes.ORBIT.as("mymod"), "My Mod")`; THEMES.md, "Orbit", shows how a screen keeps it whatever the
 player picked.
 
-Also added in 2.2 (`@Incubating`): `HudRewardReveal`, `LabeledButtonRowComponent`, the opt-in 16 px icon set, window banners and trailing rows, `ButtonComponent.clickToConfirm` and `shortcut`, `DialogComponent.input`, `EditableLabelComponent`, `Words.count`, `OnceHints` and `notice`; the RPG kit parts ship in 2.2 or wait for 3.0. See the 2.2 sections under Components.
+Also added in 2.2 (`@Incubating`): `HudRewardReveal`, `LabeledButtonRowComponent`, the opt-in 16 px icon set, window banners and trailing rows, `ButtonComponent.clickToConfirm` and `shortcut`, `DialogComponent.input`, `EditableLabelComponent`, `Words.count`, `OnceHints` and `notice`. See the 2.2 sections under Components.
 
 ## Credits
 

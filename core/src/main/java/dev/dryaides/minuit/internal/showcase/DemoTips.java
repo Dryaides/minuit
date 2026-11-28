@@ -1,12 +1,11 @@
 package dev.dryaides.minuit.internal.showcase;
 
-import dev.dryaides.minuit.ItemTipRules;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.Box;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.widget.ItemTipRules;
+import dev.dryaides.minuit.widget.RecipeComponent;
+import dev.dryaides.minuit.widget.Tip;
 
-/**
- * The item tip rules the demo screen declares the first time it opens, so a player who never opens the demo keeps
- * the game's tooltips. Not API.
- */
 public final class DemoTips {
 
     private static boolean installed;
@@ -14,7 +13,6 @@ public final class DemoTips {
     private DemoTips() {
     }
 
-    /** {@code planksTag}: the planks tag as this game names it ({@code minecraft:planks}, or 1.12.2's ore name). */
     public static synchronized void install(String planksTag) {
         if (installed) {
             return;
@@ -23,5 +21,14 @@ public final class DemoTips {
         ItemTipRules.item("minecraft:golden_sword", item -> Tip.card().title("Ruby edge")
                 .line("A demo tip in place of the game's.").build());
         ItemTipRules.tag(planksTag, item -> Tip.of("Craft fuel"), ItemTipRules.Mode.APPEND);
+        Tip furnace = Tip.card().component(furnaceRecipe()).build();
+        ItemTipRules.item("minecraft:furnace", item -> furnace, ItemTipRules.Mode.APPEND);
+    }
+
+    static RecipeComponent furnaceRecipe() {
+        ItemView c = ItemView.of("minecraft:cobblestone");
+        return new RecipeComponent(new Box("furnace", 0, 0, 0, 0))
+                .ingredients(c, c, c, c, null, c, c, c, c)
+                .result(ItemView.of("minecraft:furnace"));
     }
 }

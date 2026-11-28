@@ -14,6 +14,12 @@ public final class Caps {
     /** The client draws the shop nodes {@code product}, {@code balance} and {@code cart}. */
     public static final String FORM_SHOP = "form.shop";
 
+    /** The client draws {@code footprints} grids and sends their moves. */
+    public static final String FORM_FOOTPRINT = "form.footprint";
+
+    /** The client reads {@code minuit:hud}: the player list card, and the text styles good and bad. */
+    public static final String PLAYERLIST_1 = "playerlist/1";
+
     private Caps() {
     }
 }

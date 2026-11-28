@@ -13,7 +13,7 @@ import java.nio.IntBuffer;
 
 /**
  * Records the posed vertices of one entity draw through GL feedback mode: 1.12.2 models are display lists
- * transformed on the GPU, so no Java buffer ever sees a transformed vertex. Client only, not API.
+ * transformed on the GPU, so no Java buffer ever sees a transformed vertex.
  */
 final class ModelRecorder {
 

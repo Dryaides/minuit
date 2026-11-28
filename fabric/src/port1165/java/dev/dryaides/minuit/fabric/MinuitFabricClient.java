@@ -42,9 +42,8 @@ public final class MinuitFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         dev.dryaides.minuit.client.ItemTipDraw.mixinPath = true;
         Bridges.install();
-        dev.dryaides.minuit.client.ModIcons.source(FabricModIcons::file);
         Platform.development(FabricLoader.getInstance().isDevelopmentEnvironment());
-        KeyBindingHelper.registerKeyBinding(ThemeKey.KEY);
+        ThemeKey.KEYS.forEach(KeyBindingHelper::registerKeyBinding);
         ClientTickEvents.END_CLIENT_TICK.register(client -> ThemeKey.tick());
         MinuitClient.themeChoices();
         ResourceLocation themes = GameIds.of("minuit", ThemeReload.ID);
@@ -69,10 +68,12 @@ public final class MinuitFabricClient implements ClientModInitializer {
             WirePayload payload = WirePayload.of(channel, bytes);
             ClientPlayNetworking.send(payload.channel(), payload.buf());
         }, FormScreen.HOST);
-        ClientPlayNetworking.registerGlobalReceiver(WirePayload.SCREEN, (client, handler, buf, sender) -> {
-            byte[] bytes = WirePayload.read(buf);
-            client.execute(() -> ClientForms.screen(bytes));
-        });
+        for (ResourceLocation channel : new ResourceLocation[] {WirePayload.SCREEN, WirePayload.HUD}) {
+            ClientPlayNetworking.registerGlobalReceiver(channel, (client, handler, buf, sender) -> {
+                byte[] bytes = WirePayload.read(buf);
+                client.execute(() -> ClientForms.receive(channel.getPath(), bytes));
+            });
+        }
         // No chat event in this Fabric API: the Gui.handleChat mixin feeds the chat bubbles.
         dev.dryaides.minuit.internal.ChatBubbles.fromGameChat = true;
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

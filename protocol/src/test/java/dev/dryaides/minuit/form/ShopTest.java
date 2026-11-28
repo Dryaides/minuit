@@ -30,6 +30,21 @@ class ShopTest {
     private boolean bankDown;
     private int seq;
 
+    private boolean noCart;
+
+    @Test
+    void aProductPressOnAScreenWithoutACartChargesNothingAndKeepsTheScreen() {
+        this.noCart = true;
+        this.coins = 100;
+        FormSession s = open();
+
+        press(s, "bread");
+
+        org.junit.jupiter.api.Assertions.assertTrue(s.isOpen());
+        assertEquals(List.of(), this.paid);
+        assertEquals(100, this.coins);
+    }
+
     private FormSession open() {
         this.catalogue.put("bread", new Shop.Offer("bread", Text.lit("Bread"), new Image.Item("minecraft:bread"), 12, -1, 3));
         Shop shop = new Shop(this.catalogue::get, new Shop.Till() {
@@ -56,7 +71,7 @@ class ShopTest {
         Form form = Form.custom("test:shop")
                 .balance("coins", Text.lit("Coins"), this.coins, null)
                 .product("bread", Text.lit("Bread"), new Image.Item("minecraft:bread"), 12).stock(3)
-                .cart("cart", Text.lit("Buy"), lines -> { })
+                .cart(this.noCart ? "basket" : "cart", Text.lit("Buy"), lines -> { })
                 .build();
         return this.server.open("p", form, shop);
     }

@@ -1,7 +1,7 @@
 package dev.dryaides.minuit.client;
 
 import dev.dryaides.minuit.Incubating;
-import dev.dryaides.minuit.PlayerEntry;
+import dev.dryaides.minuit.widget.PlayerEntry;
 import dev.dryaides.minuit.internal.port.Platform;
 
 import java.util.List;

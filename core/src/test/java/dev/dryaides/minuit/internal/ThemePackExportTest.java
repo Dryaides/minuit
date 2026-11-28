@@ -1,9 +1,9 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.FrameStyles;
-import dev.dryaides.minuit.Palette;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
+import dev.dryaides.minuit.theme.FrameStyles;
+import dev.dryaides.minuit.theme.Palette;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

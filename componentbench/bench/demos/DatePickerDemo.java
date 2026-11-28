@@ -4,10 +4,10 @@ import dev.dryaides.minuit.internal.HostState;
 import bench.api.Demo;
 import bench.api.Scene;
 import bench.api.Stage;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DatePickerComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DatePickerComponent;
 import dev.dryaides.minuit.InputKey;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -39,7 +39,7 @@ public final class DatePickerDemo implements Demo {
     }
 
     private static void clickField(Scene s, DatePickerComponent d) {
-        s.click(d.x + 20, d.y + d.h / 2);
+        s.click(d.x() + 20, d.y() + d.h() / 2);
     }
 
     /**

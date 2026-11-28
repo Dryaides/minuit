@@ -11,6 +11,7 @@ public final class FabricDev implements ModInitializer {
     @Override
     public void onInitialize() {
         Registry.register(BuiltInRegistries.MENU, DevMenus.ID, DevMenus.TYPE);
+        Registry.register(BuiltInRegistries.MENU, DevMenus.FOOTPRINT_ID, DevMenus.FOOTPRINT_TYPE);
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
                 dispatcher.register(DevMenus.command()));
     }

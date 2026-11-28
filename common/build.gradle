@@ -1,12 +1,9 @@
-// Loader-agnostic module: the Minecraft side of the kit (draw adapter, screen host, player choice).
-// Compiled against plain vanilla via NeoForm; the loader modules recompile these sources.
 
 plugins {
     id 'multiloader-common'
 }
 
-// Compile common against plain vanilla with official names: NeoForm, or on 1.20.1 (no NeoForm there)
-// ModDevGradle's legacy mode with Forge's MCP config of that version.
+// NeoForm; on 1.20.1 and older, the legacy mode of ModDevGradle.
 def legacy = project.hasProperty('forge_version')
 // 1.16.5 (Java 8): neither NeoForm nor ModDevGradle sets up a Minecraft before 1.17, so :common only hands its
 // sources to the loaders, which compile them against their own Minecraft and the Java 8 core jar.
@@ -36,18 +33,15 @@ configurations {
     }
 }
 
-// The port dirs of this Minecraft version (gradle/versions/<mc>.properties), generation first:
-// their sources are the only ones besides src/main that may differ between versions.
 def portDirs = port_dirs.split(',')*.trim()
 if (portDirs.last() != port_variant) {
     throw new GradleException("port_dirs ${port_dirs} must end with port_variant ${port_variant}")
 }
 portDirs.each { dir ->
-    sourceSets.main.java.srcDir "src/port${dir}/java"
+    sourceSets.main.java.srcDir portJava(dir)
     sourceSets.main.resources.srcDir "src/port${dir}/resources"
 }
 
-// A version dir's copy of a src/main class (main_overrides) stands in for it; the loaders filter the same way.
 def mainOverrides = (project.findProperty('main_overrides') ?: '').toString().split(',')*.trim().findAll()
 if (mainOverrides) {
     def mainDir = file('src/main/java')
@@ -57,12 +51,14 @@ if (mainOverrides) {
 }
 
 artifacts {
-    sourceSets.main.java.sourceDirectories.each { commonJava it }
+    sourceSets.main.java.sourceDirectories.each { dir ->
+        def rename = portRenameTasks[dir]
+        rename ? commonJava(dir) { builtBy rename } : commonJava(dir)
+    }
     sourceSets.main.resources.sourceDirectories.each { commonResources it }
 }
 
 repositories {
-    // The mixin annotations, for mixin/ only; each loader ships its own mixin at runtime.
     maven {
         name = 'Fabric'
         url = 'https://maven.fabricmc.net/'
@@ -71,7 +67,6 @@ repositories {
 }
 
 dependencies {
-    // The pure half. api, so the mods that compile against :common see it too.
     if (!java8) {
         api(project(':core')) {
             capabilities {
@@ -84,7 +79,6 @@ dependencies {
     compileOnly('io.github.llamalad7:mixinextras-common:0.5.4')
 }
 
-// Rules in tools/fence.py.
 tasks.register('fence', Exec) {
     group = 'verification'
     workingDir = rootDir
@@ -95,8 +89,7 @@ tasks.register('fence', Exec) {
 }
 tasks.named('check') { dependsOn 'fence' }
 
-// The dialog codec check runs only when asked (`:common:test`), never as part of an ordinary build.
-// Its tests read the 26x dialogs, so a generation without dialogs compiles none of them.
+// Runs only when asked (`:common:test`).
 if (!portDirs.contains('26x')) {
     sourceSets.test.java.srcDirs = []
 }

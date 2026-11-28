@@ -1,10 +1,10 @@
 package dev.dryaides.minuit.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.dryaides.minuit.BaseComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
 import dev.dryaides.minuit.Internal;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.Tip;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.widget.Tip;
 import dev.dryaides.minuit.internal.TipRuns;
 import dev.dryaides.minuit.mixin.client.ScreenTooltipAccessor;
 import net.minecraft.client.gui.Font;

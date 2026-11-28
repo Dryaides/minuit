@@ -19,12 +19,17 @@ public final class MinuitFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        FabricBundling.check();
+        FabricMods.read();
         ServerForms.sender((player, bytes) -> ServerPlayNetworking.send(player, WirePayload.SCREEN,
                 new WirePayload(WirePayload.SCREEN, bytes).buf()));
+        ServerForms.hudSender((player, bytes) -> ServerPlayNetworking.send(player, WirePayload.HUD,
+                new WirePayload(WirePayload.HUD, bytes).buf()));
         ServerPlayNetworking.registerGlobalReceiver(WirePayload.HELLO, (server, player, handler, buf, sender) -> {
             byte[] bytes = WirePayload.read(buf);
-            server.execute(() -> Handshakes.received(player.getUUID(), bytes, LOG::warn));
+            server.execute(() -> {
+                Handshakes.received(player.getUUID(), bytes, LOG::warn);
+                ServerForms.hello(player);
+            });
         });
         ServerPlayNetworking.registerGlobalReceiver(WirePayload.INPUT, (server, player, handler, buf, sender) -> {
             byte[] bytes = WirePayload.read(buf);

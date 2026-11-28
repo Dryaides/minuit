@@ -1,10 +1,10 @@
 package dev.dryaides.minuit.client;
 
-import dev.dryaides.minuit.ItemView;
+import dev.dryaides.minuit.draw.ItemView;
 import dev.dryaides.minuit.port.mc.GameIds;
 import net.minecraft.world.item.ItemStack;
 
-/** Game stacks as the kit's {@link ItemView}. Client only. */
+/** Game stacks as the kit's {@link ItemView}. */
 public final class MinuitItems {
 
     private MinuitItems() {

@@ -1,26 +1,55 @@
 package dev.dryaides.minuit.internal;
 
-import dev.dryaides.minuit.HudMode;
+import dev.dryaides.minuit.Feature;
+import dev.dryaides.minuit.widget.HudMode;
 
 import dev.dryaides.minuit.HeldKeys;
-import dev.dryaides.minuit.ItemPickerComponent;
+import dev.dryaides.minuit.widget.ItemPickerComponent;
 import dev.dryaides.minuit.MotionStyle;
-import dev.dryaides.minuit.RichTextComponent;
-import dev.dryaides.minuit.Theme;
+import dev.dryaides.minuit.widget.RichTextComponent;
+import dev.dryaides.minuit.theme.Theme;
 import dev.dryaides.minuit.UiSound;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
-/**
- * The host hooks shared by every mod in the game. Only minuit's host glue and benches write them; mods read them
- * through {@link dev.dryaides.minuit.BaseComponent}'s getters.
- */
 public final class HostState {
+
+    public static final int FACE_OPACITY_DEFAULT = 80;
+    public static final int FACE_OPACITY_MIN = 0;
+    public static final int FACE_OPACITY_MAX = 100;
+    public static final int FULL_SCREEN_DIM_DEFAULT = 75;
+    public static final int FULL_SCREEN_DIM_MIN = 0;
+    public static final int FULL_SCREEN_DIM_MAX = 100;
+
+    public static final ClientKey<Boolean> REDUCED_MOTION = ClientKey.flag("reducedMotion", false, false);
+    public static final ClientKey<MotionStyle> MOTION = ClientKey.named("motion", null, false, MotionStyle::parse);
+    public static final ClientKey<HudMode> HUD_MODE = new ClientKey<>("hudMode", HudMode.FULL, true,
+            v -> v instanceof String s && !s.equalsIgnoreCase(HudMode.HIDDEN.name()) ? parseHudMode(s) : null,
+            m -> (m == HudMode.HIDDEN ? HudMode.FULL : m).name().toLowerCase(java.util.Locale.ROOT));
+    public static final ClientKey<Integer> FACE_OPACITY = ClientKey.number("faceOpacity", FACE_OPACITY_DEFAULT,
+            FACE_OPACITY_MIN, FACE_OPACITY_MAX);
+    public static final ClientKey<Boolean> FULL_SCREEN_BLUR = ClientKey.flag("fullScreenBlur", true, false);
+    public static final ClientKey<Integer> FULL_SCREEN_DIM = ClientKey.number("fullScreenDim", FULL_SCREEN_DIM_DEFAULT,
+            FULL_SCREEN_DIM_MIN, FULL_SCREEN_DIM_MAX);
+    public static final ClientKey<String> BACKGROUND = ClientKey.text("background");
+    public static final ClientKey<Boolean> PEEK_ON_DRAG = ClientKey.flag("peekOnDrag", true, false);
+
+    private static HudMode parseHudMode(String name) {
+        for (HudMode m : HudMode.values()) {
+            if (m.name().equalsIgnoreCase(name)) {
+                return m;
+            }
+        }
+        return null;
+    }
 
     private static volatile UiSound sound = UiSound.NONE;
     private static volatile LongSupplier clock = System::currentTimeMillis;
+    private static volatile BooleanSupplier paused = () -> false;
     private static volatile boolean reducedMotion;
     private static volatile int uiScaleSteps;
+    private static volatile long framebuffer;
     private static volatile String language = "en_us";
     private static volatile HudMode hudMode = HudMode.FULL;
     private static volatile ItemTips itemTips = ItemTips.THEMED;
@@ -33,8 +62,38 @@ public final class HostState {
     private static volatile RichTextComponent.LinkOpener links = url -> { };
     private static volatile FullScreenLook fullScreen = FullScreenLook.DEFAULT;
     private static volatile Function<String, Theme> hudThemes;
+    private static volatile int features;
+    private static volatile SettingsStore settings = SettingsStore.memory();
+    private static volatile HudPlaces hudPlaces = HudPlaces.memory();
+
+    private static volatile ColorProfiles colors = ColorProfiles.memory();
 
     private HostState() {
+    }
+
+    public static ColorProfiles colors() {
+        return colors;
+    }
+
+    public static void colors(ColorProfiles profiles) {
+        colors = java.util.Objects.requireNonNull(profiles);
+        ThemeGeneration.bump();
+    }
+
+    public static SettingsStore settings() {
+        return settings;
+    }
+
+    public static void settings(SettingsStore store) {
+        settings = java.util.Objects.requireNonNull(store);
+    }
+
+    public static HudPlaces hudPlaces() {
+        return hudPlaces;
+    }
+
+    public static void hudPlaces(HudPlaces places) {
+        hudPlaces = java.util.Objects.requireNonNull(places);
     }
 
     public static UiSound sound() {
@@ -53,6 +112,19 @@ public final class HostState {
         clock = now;
     }
 
+    public static boolean paused() {
+        return paused.getAsBoolean();
+    }
+
+    public static void paused(BooleanSupplier now) {
+        paused = now;
+    }
+
+    public static void feed(String lang, BooleanSupplier pausedNow) {
+        language(lang);
+        paused(pausedNow);
+    }
+
     public static boolean reducedMotion() {
         return reducedMotion;
     }
@@ -69,7 +141,18 @@ public final class HostState {
         uiScaleSteps = now;
     }
 
-    /** The game's language code (en_us, fr_fr), for layout findings; the game host sets it. */
+    public static void framebuffer(int width, int height) {
+        framebuffer = ((long) width << 32) | (height & 0xFFFFFFFFL);
+    }
+
+    public static int framebufferWidth() {
+        return (int) (framebuffer >>> 32);
+    }
+
+    public static int framebufferHeight() {
+        return (int) framebuffer;
+    }
+
     public static String language() {
         return language;
     }
@@ -86,7 +169,18 @@ public final class HostState {
         hudMode = now == null || now == HudMode.HIDDEN ? HudMode.FULL : now;
     }
 
-    /** Who draws tooltips; benches keep the theme's popup, the game host sets the player's choice. */
+    public static boolean on(Feature feature) {
+        return (features & 1 << feature.ordinal()) != 0;
+    }
+
+    public static void features(java.util.Set<Feature> on) {
+        int bits = 0;
+        for (Feature f : on) {
+            bits |= 1 << f.ordinal();
+        }
+        features = bits;
+    }
+
     public static ItemTips itemTips() {
         return itemTips;
     }
@@ -95,8 +189,6 @@ public final class HostState {
         itemTips = now == null ? ItemTips.THEMED : now;
     }
 
-    /** How a toast minuit draws leaves; the game host sets the player's choice. */
-    /** False when the player keeps every screen whole while a value is dragged; pushed by the client config. */
     public static boolean peekOnDrag() {
         return peekOnDrag;
     }
@@ -153,13 +245,9 @@ public final class HostState {
         links = now;
     }
 
-    /**
-     * The player's full-screen face opacity and dim (percent), blur and background id (null for none). {@link #DEFAULT}
-     * holds what the client config gives with no file.
-     */
     public record FullScreenLook(int faceOpacity, int dim, boolean blur, String background) {
-        public static final FullScreenLook DEFAULT = new FullScreenLook(ClientConfigFile.Settings.FACE_OPACITY_DEFAULT,
-                ClientConfigFile.Settings.FULL_SCREEN_DIM_DEFAULT, true, null);
+        public static final FullScreenLook DEFAULT = new FullScreenLook(FACE_OPACITY_DEFAULT,
+                FULL_SCREEN_DIM_DEFAULT, true, null);
     }
 
     public static FullScreenLook fullScreen() {
@@ -170,7 +258,6 @@ public final class HostState {
         fullScreen = now == null ? FullScreenLook.DEFAULT : now;
     }
 
-    /** The theme a HUD part wears by mod id when its layer has no lookup of its own; null until the game host sets it. */
     public static Function<String, Theme> hudThemes() {
         return hudThemes;
     }

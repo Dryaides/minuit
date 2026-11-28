@@ -1,30 +1,30 @@
 import dev.dryaides.minuit.internal.HostState;
-import dev.dryaides.minuit.AsyncImage;
+import dev.dryaides.minuit.draw.AsyncImage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.FrameStyle;
-import dev.dryaides.minuit.PlayerHeadComponent;
-import dev.dryaides.minuit.StepperComponent;
-import dev.dryaides.minuit.ButtonComponent;
-import dev.dryaides.minuit.DropdownComponent;
-import dev.dryaides.minuit.GridComponent;
+import dev.dryaides.minuit.theme.FrameStyle;
+import dev.dryaides.minuit.widget.PlayerHeadComponent;
+import dev.dryaides.minuit.widget.StepperComponent;
+import dev.dryaides.minuit.widget.ButtonComponent;
+import dev.dryaides.minuit.widget.DropdownComponent;
+import dev.dryaides.minuit.widget.GridComponent;
 import dev.dryaides.minuit.InputKey;
-import dev.dryaides.minuit.Icon;
-import dev.dryaides.minuit.ItemView;
-import dev.dryaides.minuit.SpriteIcon;
-import dev.dryaides.minuit.ListComponent;
-import dev.dryaides.minuit.PanelComponent;
-import dev.dryaides.minuit.ScrollComponent;
-import dev.dryaides.minuit.SectionComponent;
-import dev.dryaides.minuit.SliderComponent;
-import dev.dryaides.minuit.TabsComponent;
-import dev.dryaides.minuit.TextFieldComponent;
-import dev.dryaides.minuit.ToggleComponent;
-import dev.dryaides.minuit.BaseComponent;
-import dev.dryaides.minuit.Theme;
-import dev.dryaides.minuit.ThemeChoice;
-import dev.dryaides.minuit.ThemeFamily;
-import dev.dryaides.minuit.ThemePickerPanel;
-import dev.dryaides.minuit.Themes;
+import dev.dryaides.minuit.draw.Icon;
+import dev.dryaides.minuit.draw.ItemView;
+import dev.dryaides.minuit.draw.SpriteIcon;
+import dev.dryaides.minuit.widget.ListComponent;
+import dev.dryaides.minuit.widget.PanelComponent;
+import dev.dryaides.minuit.widget.ScrollComponent;
+import dev.dryaides.minuit.widget.SectionComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
+import dev.dryaides.minuit.widget.TabsComponent;
+import dev.dryaides.minuit.widget.TextFieldComponent;
+import dev.dryaides.minuit.widget.ToggleComponent;
+import dev.dryaides.minuit.widget.BaseComponent;
+import dev.dryaides.minuit.theme.Theme;
+import dev.dryaides.minuit.theme.ThemeChoice;
+import dev.dryaides.minuit.theme.ThemeFamily;
+import dev.dryaides.minuit.widget.ThemePickerPanel;
+import dev.dryaides.minuit.theme.Themes;
 import dev.dryaides.minuit.internal.ThemeFiles;
 import dev.dryaides.minuit.Words;
 
@@ -59,7 +59,7 @@ public final class WidgetBench {
     /** @param args the shots folder, then optionally the looks to shoot, e.g. {@code glass/green,bubbly/lilac} */
     public static void main(String[] args) throws IOException {
         Themes.load(ThemeFiles.assemble(ThemeFiles.fromDirectory(THEMES, "minuit"), problems::add));
-        dev.dryaides.minuit.ItemLookup.plugIn(McScenes.LOOKUP);
+        dev.dryaides.minuit.widget.ItemLookup.plugIn(McScenes.LOOKUP);
         File out = new File(args[0]);
         out.mkdirs();
         BenchDraw.McFont font = new BenchDraw.McFont();
@@ -122,7 +122,7 @@ public final class WidgetBench {
         s.put(new ButtonComponent(s.place(78, 56, 60, 14), "Leave", () -> { }).role(ButtonComponent.Role.DESTRUCTIVE));
         s.put(new StepperComponent(s.place(12, 78, 70, 14), 1, 10, 1, v -> { }).label(v -> "Rounds " + v));
         StepperComponent at = s.put(new StepperComponent(s.place(88, 78, 70, 14), 2, 16, 16, v -> { }));
-        at.focused = true;
+        at.focused(true);
         s.put(StepperComponent.delta(s.place(164, 78, 70, 14), d -> { }).caption("90 s"));
         s.put(new SliderComponent(s.place(12, 100, 146, 12), 0, 300, 120, v -> { }).step(30)
                 .label(v -> "Time " + v + "s"));
@@ -166,16 +166,16 @@ public final class WidgetBench {
         Scene s = new Scene(theme, "Controls");
         DropdownComponent mode = s.put(new DropdownComponent(s.place(12, 84, 130, 20), "Normal", (W - 300) / 2 + 12, 200,
                 s::show));
-        mode.lines = List.of(new DropdownComponent.Header("Difficulty"),
+        mode.lines(List.of(new DropdownComponent.Header("Difficulty"),
                 entry("Peaceful", DropdownComponent.State.SELECTABLE), entry("Normal", DropdownComponent.State.SELECTED),
-                entry("Hard", DropdownComponent.State.DISABLED));
+                entry("Hard", DropdownComponent.State.DISABLED)));
         s.put(new ToggleComponent(s.place(12, 28, 130, 20), "Checkbox off", false, v -> { }));
         s.put(new ToggleComponent(s.place(150, 28, 130, 20), "Checkbox on", true, v -> { }));
         s.put(new SliderComponent(s.place(12, 56, 130, 20), 0, 100, 40, v -> { }).label(v -> "Volume: " + v + "%"));
         s.put(new SliderComponent(s.place(150, 56, 130, 20), 0, 8, 6, v -> { }));
-        s.put(new ToggleComponent(s.place(150, 84, 130, 20), "Checkbox off", false, v -> { })).active = false;
+        s.put(new ToggleComponent(s.place(150, 84, 130, 20), "Checkbox off", false, v -> { })).active(false);
         if (open) {
-            mode.mouseClicked(mode.x + 4, mode.y + 4, 0);
+            mode.mouseClicked(mode.x() + 4, mode.y() + 4, 0);
         }
         return s;
     }
@@ -187,9 +187,9 @@ public final class WidgetBench {
         s.put(new ToggleComponent(s.place(12, 50, 200, 12), "Show coordinates", true, v -> { }));
         DropdownComponent model = s.put(new DropdownComponent(s.place(12, 70, 160, 14), "Normal", (W - 300) / 2 + 12, 276,
                 s::show));
-        model.lines = List.of(new DropdownComponent.Header("Difficulty"),
+        model.lines(List.of(new DropdownComponent.Header("Difficulty"),
                 entry("Peaceful", DropdownComponent.State.SELECTABLE), entry("Normal", DropdownComponent.State.SELECTED),
-                entry("Hard", DropdownComponent.State.DISABLED));
+                entry("Hard", DropdownComponent.State.DISABLED)));
         s.put(new ButtonComponent(s.place(180, 70, 108, 14), "Delete", () -> { }).active(false));
         s.put(new SliderComponent(s.place(12, 92, 200, 12), 0, 8, 4, v -> { }));
         s.put(new ButtonComponent(s.place(12, 150, 90, 16), "Done", () -> { }).style(ButtonComponent.Style.PRIMARY));
@@ -254,7 +254,7 @@ public final class WidgetBench {
         Scene tabs = new Scene(theme, "t");
         int[] picked = {-1};
         TabsComponent row = tabs.put(new TabsComponent(tabs.place(12, 28, 276, 14), List.of("A", "B", "C"), 0, i -> picked[0] = i));
-        tabs.mouseClicked(row.x + row.w - 5, row.y + 5, 0);
+        tabs.mouseClicked(row.x() + row.w() - 5, row.y() + 5, 0);
         expect("tab clicked", 2, picked[0]);
         expect("tab shown", 2, row.index());
 
@@ -264,7 +264,7 @@ public final class WidgetBench {
         TextFieldComponent field = f.put(new TextFieldComponent(f.place(12, 28, 200, 16), "", changes::add).maxLength(5));
         f.charTyped('x');
         expect("keys before a click go nowhere", "", field.text());
-        f.mouseClicked(field.x + 3, field.y + 3, 0);
+        f.mouseClicked(field.x() + 3, field.y() + 3, 0);
         expect("click focuses", field, f.focus());
         type(f, "abc");
         f.keyPressed(InputKey.LEFT, false);
@@ -286,9 +286,9 @@ public final class WidgetBench {
         expect("escape is used", true, f.keyPressed(InputKey.ESCAPE, false));
         expect("escape unfocuses", null, f.focus());
         expect("escape then closes the screen", false, f.keyPressed(InputKey.ESCAPE, false));
-        f.mouseClicked(field.x + 3, field.y + 3, 0);
-        f.mouseClicked(field.x + 3, field.y + 60, 0);
-        expect("click elsewhere unfocuses", false, field.focused);
+        f.mouseClicked(field.x() + 3, field.y() + 3, 0);
+        f.mouseClicked(field.x() + 3, field.y() + 60, 0);
+        expect("click elsewhere unfocuses", false, field.focused());
 
         // Scroll: wheel moves by a step a notch, a child that uses the wheel goes first, clicks reach scrolled children.
         Scene sc = new Scene(theme, "s");
@@ -302,21 +302,21 @@ public final class WidgetBench {
                 (d, t, item, r, h, sel) -> { }, x -> { }));
         inner.setItems(List.of("1", "2", "3", "4", "5", "6"));
         expect("content height", 4 + 12 * 18 + 30, scroll.contentHeight());
-        sc.mouseScrolled(scroll.x + 20, scroll.y + 20, -3);
+        sc.mouseScrolled(scroll.x() + 20, scroll.y() + 20, -3);
         expect("three notches", 30, scroll.scroll());
-        int rowThree = scroll.y + 4 + 3 * 18 - 30 + 5;
-        sc.mouseClicked(scroll.x + 20, rowThree, 0);
+        int rowThree = scroll.y() + 4 + 3 * 18 - 30 + 5;
+        sc.mouseClicked(scroll.x() + 20, rowThree, 0);
         expect("click reaches the row under the mouse after scrolling", 1, hits[3]);
-        expect("tooltip of a scrolled child", List.of("tip 3"), sc.tooltipAt(scroll.x + 20, rowThree));
+        expect("tooltip of a scrolled child", List.of("tip 3"), sc.tooltipAt(scroll.x() + 20, rowThree));
         scroll.setScroll(10_000);
-        expect("scroll stops at the end", scroll.contentHeight() - scroll.h, scroll.scroll());
+        expect("scroll stops at the end", scroll.contentHeight() - scroll.h(), scroll.scroll());
         double before = inner.scroll();
-        sc.mouseScrolled(inner.x + 5, inner.y + 5, -1);
+        sc.mouseScrolled(inner.x() + 5, inner.y() + 5, -1);
         expect("the inner list takes the wheel first", true, inner.scroll() > before);
         int end = scroll.scroll();
-        sc.mouseClicked(scroll.x + scroll.w - 3, scroll.y + scroll.h - 6, 0);
-        sc.mouseDragged(scroll.x + scroll.w - 3, scroll.y + 6, 0, 0, -scroll.h);
-        sc.mouseReleased(scroll.x + scroll.w - 3, scroll.y + 6, 0);
+        sc.mouseClicked(scroll.x() + scroll.w() - 3, scroll.y() + scroll.h() - 6, 0);
+        sc.mouseDragged(scroll.x() + scroll.w() - 3, scroll.y() + 6, 0, 0, -scroll.h());
+        sc.mouseReleased(scroll.x() + scroll.w() - 3, scroll.y() + 6, 0);
         expect("dragging the thumb to the top", 0, scroll.scroll());
         expect("drag started at the end", true, end > 0);
 
@@ -326,14 +326,14 @@ public final class WidgetBench {
         int[] toggled = {0};
         SectionComponent sec = se.put(new SectionComponent(se.place(12, 28, 200, 0), "S", true).onToggle(() -> toggled[0]++));
         sec.add(new ButtonComponent(se.place(16, 46, 100, 16), "b", () -> pressed[0]++));
-        expect("open height", 36, sec.h);
-        se.mouseClicked(sec.x + 20, sec.y + 4, 0);
-        expect("folded height", SectionComponent.HEADER, sec.h);
+        expect("open height", 36, sec.h());
+        se.mouseClicked(sec.x() + 20, sec.y() + 4, 0);
+        expect("folded height", SectionComponent.HEADER, sec.h());
         expect("fold told the panel", 1, toggled[0]);
-        se.mouseClicked(sec.x + 20, sec.y + 22, 0);
+        se.mouseClicked(sec.x() + 20, sec.y() + 22, 0);
         expect("a folded child gets no click", 0, pressed[0]);
-        se.mouseClicked(sec.x + 20, sec.y + 4, 0);
-        se.mouseClicked(sec.x + 20, sec.y + 22, 0);
+        se.mouseClicked(sec.x() + 20, sec.y() + 4, 0);
+        se.mouseClicked(sec.x() + 20, sec.y() + 22, 0);
         expect("an open child gets the click", 1, pressed[0]);
 
         // Grid: a click on a cell gives its item; the gap between cells holds none.
@@ -341,7 +341,7 @@ public final class WidgetBench {
         List<String> clicked = new ArrayList<>();
         GridComponent<String> grid = g.put(new GridComponent<>(g.place(12, 28, 276, 0), 3, 40, 8, 8, List.of("a", "b", "c", "d", "e"),
                 (d, t, item, cell, h, sel) -> { }, clicked::add));
-        expect("two rows", 88, grid.h);
+        expect("two rows", 88, grid.h());
         Box e = grid.cell(4);
         g.mouseClicked(e.x() + 2, e.y() + 2, 0);
         g.mouseClicked(grid.cell(0).right() + 3, grid.cell(0).y() + 5, 0);
@@ -365,7 +365,7 @@ public final class WidgetBench {
         n.keyPressed(InputKey.TAB, false);
         expect("Tab skips the disabled button", below, n.cursor());
         n.keyPressed(InputKey.SPACE, false);
-        expect("Space flips the toggle", true, below.value);
+        expect("Space flips the toggle", true, below.value());
         n.keyPressed(InputKey.TAB, false);
         expect("Tab wraps to the first stop", first, n.cursor());
         n.keyPressed(InputKey.TAB, true);
@@ -375,7 +375,7 @@ public final class WidgetBench {
         n.back(() -> backs[0]++);
         n.keyPressed(InputKey.ESCAPE, false);
         expect("Escape goes back", 1, backs[0]);
-        n.mouseClicked(first.x + 2, first.y + 2, 0);
+        n.mouseClicked(first.x() + 2, first.y() + 2, 0);
         expect("a click puts the keyboard where it clicked", first, n.cursor());
 
         // A field reached by Tab takes the typing; Up leaves it, Left stays in it.
@@ -390,7 +390,7 @@ public final class WidgetBench {
         expect("Left moves the text cursor, not the focus", field, f.cursor());
         f.keyPressed(InputKey.UP, false);
         expect("Up leaves the field", before, f.cursor());
-        expect("the field lets the keyboard go", false, field.focused);
+        expect("the field lets the keyboard go", false, field.focused());
 
         // A grid in a scroll box: the arrows walk the cards, the box follows, past the last row the keyboard leaves.
         Scene g = new Scene(theme, "g");
@@ -411,12 +411,12 @@ public final class WidgetBench {
         // A dropdown: Enter opens it, Down skips what cannot be clicked, Enter picks, Escape only closes the list.
         Scene dd = new Scene(theme, "d");
         List<String> chosen = new ArrayList<>();
-        dd.put(new DropdownComponent(dd.place(12, 28, 120, 14), "pick", (W - 300) / 2 + 12, 200, dd::show)).lines = List.of(
+        dd.put(new DropdownComponent(dd.place(12, 28, 120, 14), "pick", (W - 300) / 2 + 12, 200, dd::show)).lines(List.of(
                 new DropdownComponent.Header("h"),
                 new DropdownComponent.Entry("now", "", "", "", DropdownComponent.State.SELECTED, -1F, List.of(), () -> chosen.add("now")),
                 new DropdownComponent.Entry("off", "", "", "", DropdownComponent.State.DISABLED, -1F, List.of(), () -> chosen.add("off")),
                 new DropdownComponent.Entry("other", "", "", "", DropdownComponent.State.SELECTABLE, -1F, List.of(),
-                        () -> chosen.add("other")));
+                        () -> chosen.add("other"))));
         dd.keyPressed(InputKey.TAB, false);
         dd.keyPressed(InputKey.ENTER, false);
         expect("Enter opens the list", true, dd.overlay() != null);
@@ -437,7 +437,7 @@ public final class WidgetBench {
         sl.keyPressed(InputKey.RIGHT, false);
         expect("Right raises the slider by one a press", 7, value[0]);
         sl.keyPressed(InputKey.END, false);
-        expect("End goes to the top", 10, slider.value);
+        expect("End goes to the top", 10, slider.value());
     }
 
     // --- shots --------------------------------------------------------------------------------
@@ -450,7 +450,7 @@ public final class WidgetBench {
         List<BaseComponent> raised = new ArrayList<>();
         for (BaseComponent w : panel.widgets()) {
             if (w instanceof ScrollComponent scroll) {
-                scroll.children().stream().filter(c -> bleeds(c) && c.box().y() >= scroll.y && c.box().bottom() <= scroll.y + scroll.h)
+                scroll.children().stream().filter(c -> bleeds(c) && c.box().y() >= scroll.y() && c.box().bottom() <= scroll.y() + scroll.h())
                         .forEach(raised::add);
             } else if (bleeds(w)) {
                 raised.add(w);
@@ -459,7 +459,7 @@ public final class WidgetBench {
         Box frame = panel.bounds();
         for (int i = 0; i < raised.size(); i++) {
             Box a = raised.get(i).box();
-            if (!raised.get(i).visible) {
+            if (!raised.get(i).visible()) {
                 continue;
             }
             int edge = Math.min(Math.min(a.x() - frame.x(), a.y() - frame.y()), Math.min(frame.right() - a.right(), frame.bottom() - a.bottom()));
@@ -472,7 +472,7 @@ public final class WidgetBench {
                 boolean column = a.x() < b.right() && b.x() < a.right();
                 int gap = row == column ? Integer.MAX_VALUE : row ? Math.max(b.x() - a.right(), a.x() - b.right())
                         : Math.max(b.y() - a.bottom(), a.y() - b.bottom());
-                if (raised.get(j).visible && gap < FrameStyle.BLEED_AXIS) {
+                if (raised.get(j).visible() && gap < FrameStyle.BLEED_AXIS) {
                     problems.add(name + ": " + a + " and " + b + " " + gap + " px apart");
                 }
             }
@@ -481,7 +481,7 @@ public final class WidgetBench {
 
     static boolean bleeds(BaseComponent w) {
         return w instanceof ButtonComponent || w instanceof DropdownComponent || w instanceof TabsComponent
-                || w instanceof dev.dryaides.minuit.ToggleGroupComponent;
+                || w instanceof dev.dryaides.minuit.widget.ToggleGroupComponent;
     }
 
     static long now = 10_000;

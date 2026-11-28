@@ -47,7 +47,7 @@ core: see `ingame/build.gradle`, which also takes the game, loader and Fabric AP
 
 ## Add a component
 
-1. Put the component in `core/src/main/java/dev/dryaides/minuit/`. Core is Java 17 with no Minecraft on the classpath. Use the public package only, not `internal`, `client` or `port`.
+1. Put the component in `core/src/main/java/dev/dryaides/minuit/widget/` (package `dev.dryaides.minuit.widget`). Core is Java 17 with no Minecraft on the classpath. Use the public package only, not `internal`, `client` or `port`.
 2. Put one demo class in `bench/demos/`, package `bench.demos`. It is found on its own.
 
 ```java
@@ -56,7 +56,7 @@ package bench.demos;
 import bench.api.Demo;
 import bench.api.Stage;
 import dev.dryaides.minuit.Box;
-import dev.dryaides.minuit.SliderComponent;
+import dev.dryaides.minuit.widget.SliderComponent;
 
 public final class SliderDemo implements Demo {
     @Override
@@ -86,4 +86,4 @@ Each state is drawn once per theme. Coordinates start at the picture's top left.
 - **Items and entities:** items are the library's stand-ins, entities do not draw. Textures not found show in magenta and black.
 - **Tooltips:** an approximation of the game's position and wrapping.
 - **Time:** simulated, so pictures repeat exactly. The clock starts at a fixed value.
-- **Package-private access:** components share the library's package, so `javac` allows package-private members. Those are not public API: do not use them.
+- **Package-private access:** a component in `widget` shares its package with the other components, so `javac` allows their package-private members. Those are not public API: do not use them.
