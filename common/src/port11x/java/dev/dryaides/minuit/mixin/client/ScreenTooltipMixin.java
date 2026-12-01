@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * dropped and the frame draws right after the game uploads the batch, before the text. The look ends on every
  * return, a tooltip Forge cancelled included, so later text keeps its own colours.
  */
-@Mixin(Screen.class)
+@Mixin(value = Screen.class, priority = 500)
 public abstract class ScreenTooltipMixin {
 
     @Unique
@@ -51,7 +51,7 @@ public abstract class ScreenTooltipMixin {
 
     @Redirect(method = "renderTooltipInternal", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/screens/Screen;fillGradient(Lcom/mojang/math/Matrix4f;Lcom/mojang/blaze3d/vertex/BufferBuilder;IIIIIII)V"),
-            require = 9)
+            require = 0)
     private void minuit$boxFill(Matrix4f pose, BufferBuilder buffer, int x0, int y0, int x1, int y1, int z, int from,
                                 int to) {
         if (this.minuit$fills++ == 0) {

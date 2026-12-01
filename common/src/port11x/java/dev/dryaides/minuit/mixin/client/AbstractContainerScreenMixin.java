@@ -2,8 +2,6 @@ package dev.dryaides.minuit.mixin.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.dryaides.minuit.widget.SlotPlacement;
-import dev.dryaides.minuit.draw.SpriteIcon;
 import dev.dryaides.minuit.client.GuiDraw;
 import dev.dryaides.minuit.client.MinuitContainerScreen;
 import dev.dryaides.minuit.client.GuiDraw;
@@ -14,9 +12,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import com.mojang.datafixers.util.Pair;
-import net.minecraft.resources.ResourceLocation;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -111,28 +106,8 @@ public abstract class AbstractContainerScreenMixin {
         }
     }
 
-    /** The game's empty-slot outline of the slot being drawn, kept for the theme to draw at its end; the game's is never drawn. */
-    @Unique
-    private Pair<ResourceLocation, ResourceLocation> minuit$ghost;
-
-    @Redirect(method = "renderSlot", require = 0, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/inventory/Slot;getNoItemIcon()Lcom/mojang/datafixers/util/Pair;"))
-    private Pair<ResourceLocation, ResourceLocation> minuit$themeGhost(Slot slot) {
-        if ((Object) this instanceof MinuitContainerScreen<?> screen && screen.placement() != SlotPlacement.NONE) {
-            this.minuit$ghost = slot.getNoItemIcon();
-            return null;
-        }
-        return slot.getNoItemIcon();
-    }
-
     @Inject(method = "renderSlot", at = @At("RETURN"))
     private void minuit$movedSlotBack(PoseStack pose, Slot slot, CallbackInfo ci) {
-        Pair<ResourceLocation, ResourceLocation> ghost = this.minuit$ghost;
-        this.minuit$ghost = null;
-        if (ghost != null && (Object) this instanceof MinuitContainerScreen<?>) {
-            ((MinuitContainerScreen<?>) (Object) this).placement().drawGhost(new GuiDraw(pose), slot.index,
-                    new SpriteIcon(ghost.getFirst().toString(), ghost.getSecond().toString(), 16, 16), slot.x, slot.y);
-        }
         if (this.minuit$slotMoved) {
             this.minuit$slotMoved = false;
             RenderSystem.getModelViewStack().popPose();

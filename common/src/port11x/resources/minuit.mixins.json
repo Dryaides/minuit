@@ -10,6 +10,7 @@
     "client.AdvancementToastMixin",
     "client.ClientTextTooltipMixin",
     "client.CreativeItemTipMixin",
+    "client.ContainerGhostMixin",
     "client.GameRendererFovMixin",
     "client.GuiChatMixin",
     "client.GuiComponentAccessor",

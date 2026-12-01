@@ -25,7 +25,7 @@ import java.util.List;
  * through Forge's own drawing and its events instead. The fills are dropped and the frame drawn once the batch is
  * uploaded, then each line takes the look's ink.
  */
-@Mixin(Screen.class)
+@Mixin(value = Screen.class, priority = 500)
 public abstract class ScreenTooltipMixin {
 
     private static final String FABRIC = "renderTooltip(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;II)V";

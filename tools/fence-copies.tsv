@@ -1,7 +1,8 @@
 # class	code lines in copies beyond the first, at 85% similarity	at 95%	groups at 85% (root:port dir); only goes down
-AbstractContainerScreenMixin	138	0	common:1165,common:11x
+AbstractContainerScreenMixin	112	0	common:1165,common:11x
 AdvancementToastMixin	39	0	common:1165-11x,common:1201
 ClientTextTooltipMixin	25	25	common:11x,common:12x
+ContainerGhostMixin	24	0	common:1165-11x,common:12x
 GameBasics	26	0	common:1165,common:11x,common:12x-26x
 GameBind	7	0	common:1165,common:11x
 GameIds	32	0	common:1165,common:11x

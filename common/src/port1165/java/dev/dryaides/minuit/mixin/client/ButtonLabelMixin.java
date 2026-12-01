@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * ({@link WholeGame#buttonText}), shadowed by {@link WholeGame#labelShadow}: the game writes it white on a face the
  * pack may have made light. Optional, so a mod that rewrites the draw keeps its own.
  */
-@Mixin(AbstractWidget.class)
+@Mixin(value = AbstractWidget.class, priority = 500)
 public abstract class ButtonLabelMixin {
 
     @Redirect(method = "renderButton", require = 0, at = @At(value = "INVOKE",

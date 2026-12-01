@@ -7,7 +7,7 @@
 Rules for code that uses minuit:
 
 - Depend on minuit, never bundle it. Gradle: Dryaides Maven `https://maven.dryaides.com/releases`, coordinates
-  `dev.dryaides:minuit-<loader>-<mc>:3.0.0` (loader `fabric`, `forge`, `neoforge`; Paper `minuit-paper-<mc>`).
+  `dev.dryaides:minuit-<loader>-<mc>:3.0.1` (loader `fabric`, `forge`, `neoforge`; Paper `minuit-paper-<mc>`).
   Version range `[3.0,4.0)`.
 - API: public types in `dev.dryaides.minuit`, `.widget`, `.theme`, `.draw`, `.client`, `.server`, `.form`. Never use
   `internal` packages or `wire`. `@Incubating` types may change in a minor release. From 2.x: MIGRATION-3.0.md

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * As {@link ScreenItemTipMixin}, for the creative screen's override of the stack overload: on the search tab it
  * builds its own lines (the tab names) and calls the stack-less overload; other tabs go through the super call.
  */
-@Mixin(CreativeModeInventoryScreen.class)
+@Mixin(value = CreativeModeInventoryScreen.class, priority = 500)
 public abstract class CreativeItemTipMixin {
 
     @Redirect(method = "renderTooltip(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemStack;II)V",

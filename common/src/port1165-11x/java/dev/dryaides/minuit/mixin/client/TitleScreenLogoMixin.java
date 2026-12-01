@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * ({@link MenuLook#hideSplash}), on 1.16.5 to 1.19.2: the title screen draws both itself there, the logo in two
  * outlined halves plus the edition strip, the splash only while its text is set.
  */
-@Mixin(TitleScreen.class)
+@Mixin(value = TitleScreen.class, priority = 500)
 public abstract class TitleScreenLogoMixin {
 
     @Shadow

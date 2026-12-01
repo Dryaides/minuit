@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * overload, which the container screens call with the hovered slot's stack. Only on Fabric; Forge patches this
  * overload and fires its own event, so the redirect may not apply there.
  */
-@Mixin(Screen.class)
+@Mixin(value = Screen.class, priority = 500)
 public abstract class ScreenItemTipMixin {
 
     @Redirect(method = "renderTooltip(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemStack;II)V",

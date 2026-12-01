@@ -9,6 +9,8 @@
     "client.AbstractContainerScreenMixin",
     "client.AdvancementToastMixin",
     "client.ButtonLabelMixin",
+    "client.ContainerGhostMixin",
+    "client.ContainerHoverMixin",
     "client.GameRendererFovMixin",
     "client.GuiComponentInvoker",
     "client.GuiComponentBatchInvoker",

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * the containers (see {@link AbstractContainerScreenItemTipMixin}). Only on Fabric; Forge and NeoForge patch this
  * path and fire their own event.
  */
-@Mixin(GuiGraphics.class)
+@Mixin(value = GuiGraphics.class, priority = 500)
 public abstract class GuiGraphicsItemTipMixin {
 
     @Redirect(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",

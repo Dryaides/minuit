@@ -30,11 +30,11 @@ repositories {
     }
 }
 dependencies {
-    implementation "dev.dryaides:minuit-neoforge-26.1.2:3.0.0" // minuit-<loader>-<mc>
+    implementation "dev.dryaides:minuit-neoforge-26.1.2:3.0.1" // minuit-<loader>-<mc>
 }
 ```
 
-Paper plugins take `dev.dryaides:minuit-paper-<mc>:3.0.0` from `https://maven.dryaides.com/releases`.
+Paper plugins take `dev.dryaides:minuit-paper-<mc>:3.0.1` from `https://maven.dryaides.com/releases`.
 Per-loader setup: [docs/getting-started](docs/getting-started/README.md). From 2.x: [MIGRATION-3.0.md](MIGRATION-3.0.md).
 Code assistants: [llms.txt](llms.txt).
 

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * through the stack-less overload, so the stack comes from the hovered slot. Creative tabs go through here too.
  * Only on Fabric; Forge and NeoForge pass the stack and fire their own event.
  */
-@Mixin(AbstractContainerScreen.class)
+@Mixin(value = AbstractContainerScreen.class, priority = 500)
 public abstract class AbstractContainerScreenItemTipMixin {
 
     @Shadow

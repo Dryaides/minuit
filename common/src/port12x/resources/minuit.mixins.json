@@ -15,6 +15,7 @@
     "client.GuiGraphicsItemTipMixin",
     "client.GameRendererFovMixin",
     "client.ContainerBlendMixin",
+    "client.ContainerGhostMixin",
     "client.GuiGraphicsMixin",
     "client.GuiSubtitlesAccessor",
     "client.LogoRendererMixin",
